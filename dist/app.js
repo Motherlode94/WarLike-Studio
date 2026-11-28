@@ -117,6 +117,7 @@ import {ROLL_TYPES,ROLL_CURVES,toggleRoll,stepHasRoll} from './drum-rolls.js';
 import {normaliseVcas} from './trim-vca.js';
 import {applyTce,ELASTIC_MODES,elasticMode,clipStretch} from './elastic-audio.js';
 import {decorateTrimVca,installTrimVca} from './trim-vca-ui.js';
+import {installStripSilence} from './strip-silence.js';
 import {normaliseMarkers,renderMarkerFlags,installMarkers} from './markers.js';
 import {normaliseGroups,linkVolume,linkState,linkAutomationMode} from './mix-groups.js';
 import {decorateGroups,installGroups} from './mix-groups-ui.js';
@@ -1637,6 +1638,7 @@ const ioSetup=installIoSetup({project:()=>project,engine:()=>engine,assets:()=>a
 engine.outputDevice=()=>{try{return localStorage.getItem(OUTPUT_DEVICE_KEY)||'';}catch{return '';}};
 document.addEventListener('click',e=>{if(e.target.closest?.('[data-io-open]'))ioSetup.open();});
 const markers=installMarkers({project:()=>project,modal,checkpoint,changed,toast,uid,seek:step=>{engine.seek(step);updateTransport();},position:()=>engine.getPosition()});
+const stripSilence=installStripSilence({project:()=>project,track:()=>currentTrack(),clip:()=>currentClip(),assets:()=>assets,stretch:clipStretch,modal,close:()=>$('modal').close(),checkpoint,changed,toast,uid});
 const mixGroups=installGroups({project:()=>project,modal,checkpoint,changed,toast,uid});
 // Alt / Option suspends group links for the current gesture (Pro Tools).
 let groupSuspend=false;document.addEventListener('pointerdown',e=>{groupSuspend=e.altKey;},true);document.addEventListener('keydown',e=>{if(e.key==='Alt')groupSuspend=true;},true);document.addEventListener('keyup',e=>{if(e.key==='Alt')groupSuspend=false;},true);
@@ -1692,6 +1694,7 @@ document.addEventListener('contextmenu',e=>{
   show(clip.name,[
    G('clip-edit','Édition',[A('clip-copy','Copier',copySelectedClip,false,'Ctrl+C'),A('clip-cut','Couper',()=>{copySelectedClip();deleteClip();},false,'Ctrl+X'),A('clip-paste','Coller au curseur',pasteClip,!clipClipboard),A('clip-duplicate','Dupliquer',duplicateClip,false,'Ctrl+D')]),
    G('clip-split','Découpage',[A('clip-split-here','Découper ici',()=>performSplit(at),!inside(at)),A('clip-split-cursor','Découper au curseur',()=>performSplit(cursor),!inside(cursor),'B')]),
+   A('clip-strip','Strip Silence…',()=>stripSilence.open(),!clip.audioId),
    A('clip-delete','Supprimer le clip',deleteClip,false,'Suppr')
   ],clipNode);return;
  }
@@ -1764,7 +1767,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-group-clips]'))
 $('sessionRoot').innerHTML=['Do','Do♯','Ré','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'].map((name,i)=>`<option value="${i}">${name}</option>`).join('');
 for(const id of ['sessionRoot','sessionScale'])$(id).onchange=()=>{checkpoint();project.pianoKey=Number($('sessionRoot').value);project.pianoScale=$('sessionScale').value;delete project.keyName;changed(true);toast('Tonalité mise à jour pour le piano roll. Les notes existantes restent à leur hauteur.');};
 function copySelectedClip(){if(!currentClip())return;const items=selectedAudioClips();clipClipboard=items.length>1?{group:items.map(a=>({trackId:a.track.id,clip:clone(a.clip)})),origin:Math.min(...items.map(a=>a.clip.start))}:{clip:clone(currentClip()),type:currentTrack().type};toast('Clip copié.');}
-installAppMenus({command:action=>{if(recording||recordFinalizing)return toast('Termine la prise avant cette action.');const buttons={new:'newProject',open:'openProject',save:'saveProject',import:'importBtn',export:'exportWav'};if(buttons[action]){$(buttons[action]).click();return;}({io:()=>ioSetup.open(),markers:()=>markers.open(),undo:()=>undo(),redo:()=>undo(true),copy:copySelectedClip,cut:()=>{copySelectedClip();deleteClip();},paste:pasteClip,duplicate:duplicateClip,delete:deleteClip})[action]?.();}});
+installAppMenus({command:action=>{if(recording||recordFinalizing)return toast('Termine la prise avant cette action.');const buttons={new:'newProject',open:'openProject',save:'saveProject',import:'importBtn',export:'exportWav'};if(buttons[action]){$(buttons[action]).click();return;}({stripSilence:()=>stripSilence.open(),io:()=>ioSetup.open(),markers:()=>markers.open(),undo:()=>undo(),redo:()=>undo(true),copy:copySelectedClip,cut:()=>{copySelectedClip();deleteClip();},paste:pasteClip,duplicate:duplicateClip,delete:deleteClip})[action]?.();}});
 installFadeHandles({getProject:()=>project,currentTrack,selectTrack,checkpoint,changed,busy:()=>recording||recordFinalizing});
 signature=installSignature({getProject:()=>project,getAssets:()=>assets,getEngine:()=>engine,currentTrack,currentClip,esc,modal,toast,checkpoint,changed,save,selectTrack,addTrack,setView,setDetailOpen,showTrackProperties,updateTransport,busy:()=>recording||recordFinalizing});
 installAnnotations({toast});

@@ -12,7 +12,7 @@ export const menuSpecs = [
  ['edit','Édition',[
   ['Historique',[['undo','Annuler','Ctrl+Z'],['redo','Rétablir','Ctrl+Maj+Z']]],
   ['Presse-papiers',[['cut','Couper le clip','Ctrl+X'],['copy','Copier le clip','Ctrl+C'],['paste','Coller le clip','Ctrl+V']]],
-  ['Clip',[['duplicate','Dupliquer','Ctrl+D'],['delete','Supprimer','Suppr']]]]],
+  ['Clip',[['duplicate','Dupliquer','Ctrl+D'],['delete','Supprimer','Suppr'],['stripSilence','Strip Silence…','']]]]],
  ['setup','Configuration',[
   ['Studio',[['io','Configuration E/S…',''],['markers','Marqueurs (Memory Locations)…','M']]]]]
 ];
