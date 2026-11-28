@@ -161,3 +161,6 @@ dialog.pr-tool-dialog{position:fixed;inset:auto 24px 24px auto;margin:0;width:33
 .pr-tool-fields .pr-tool-check{flex-direction:row;align-items:center;gap:6px;font-size:11px;color:#cfe0d8}
 .pr-tool-dialog footer{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid #36423e}
 .pr-note.muted{opacity:.38;filter:grayscale(1);background:repeating-linear-gradient(135deg,#8a9a90 0 3px,#5d6a63 3px 6px)!important}
+#prVelocities.bipolar{background:linear-gradient(transparent calc(100% - 30px),#f0c85a55 calc(100% - 30px),#f0c85a55 calc(100% - 29px),transparent calc(100% - 29px))}
+#prVelocities.bipolar button.neutral{opacity:.45}
+.pr-velocity-heading select{font-size:8px;letter-spacing:1px;padding:2px 4px;background:#1b2119;border:1px solid #3f4c3a;border-radius:3px;color:#cfe0c4}

@@ -426,6 +426,9 @@ export class AudioEngine {
   synth(ctx,out,type,midi,t,duration,live=false,params={},velocity=1,sampler=null,note={},at=null) {
     // Base synths: ES2-style "Analog" per-note variance of pitch and level.
     if(at&&['bass','keys','lead','pad','pluck'].includes(type)&&params.analog>0){const nv=noteVariance(params.analog,at.seed,at.position);midi+=nv.cents/100;velocity*=nv.gain;}
+    // Piano roll note properties (FL event editor): fine pitch in cents and per-note pan. Absent = unchanged.
+    if(Number.isFinite(note?.fine)&&note.fine)midi+=Math.max(-100,Math.min(100,note.fine))/100;
+    if(Number.isFinite(note?.pan)&&note.pan&&type!=='instrument'){const pn=ctx.createStereoPanner();pn.pan.value=Math.max(-1,Math.min(1,note.pan));pn.connect(out);out=pn;}
     if(type==='instrument')return;
     if(type==='sampler')return samplerVoice(ctx,out,this.getAssets().get(sampler?.assetId)?.buffer,midi,t,duration,sampler||{},params,velocity,live?o=>this.remember(o):null);
     if(ACOUSTIC_INSTRUMENTS[type]){if(velocity<=0)return;return acousticVoice(ctx,out,type,midi,t,duration,params,velocity,this.instrumentBanks?.get(type),live?o=>this.remember(o):null);}
