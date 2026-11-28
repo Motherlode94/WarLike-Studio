@@ -82,6 +82,18 @@ export class AudioEngine {
     if(acousticDrums){
       this.recordedDrums=await loadRecordedDrumKit(ctx,{onProgress:(done,total)=>{if(done===total)this.onSampleStatus?.({type:'drums',done,total});}});
     }}
+  latencySwitchPending(want=this.latencyNeed?.()||'interactive'){return !!(this.ctx&&this.ctx.state!=='closed'&&this.ctxLatencyHint&&this.ctxLatencyHint!==want&&!this.playing&&!this.recordingTrackId&&!this.initPromise);}
+  /** Switch the audio buffer mode ('interactive' | 'playback') while stopped. Never during a take. */
+  async ensureLatency(want=this.latencyNeed?.()||'interactive'){
+    if(!this.ctx||this.ctx.state==='closed'){this.wantedLatency=want;return false;}
+    // Only contexts this engine created (known mode) are switched; injected/test contexts are left alone.
+    if(!this.ctxLatencyHint||this.ctxLatencyHint===want||this.playing||this.recordingTrackId||this.initPromise)return false;
+    this.resetSession();
+    const old=this.ctx;this.ctx=null;this.graph=null;this.master=null;this.masterAnalyser=null;this.channels=new Map();
+    await old.close().catch(()=>{});
+    this.wantedLatency=want;this.onContextRebuilt?.(want);
+    return true;
+  }
   async init() {
     if(this.initPromise)return this.initPromise;
     const pending=this.initialiseContext();this.initPromise=pending;
@@ -89,7 +101,10 @@ export class AudioEngine {
   }
   async initialiseContext() {
     if(!this.ctx||this.ctx.state==='closed') {
-      this.ctx=new AudioContext({latencyHint:'interactive'});
+      // Audio buffer like Pro Tools' H/W Buffer Size: small while recording/monitoring (latency), large for
+      // playback and mixing (stability: no dropouts/crackles with many channels and plug-ins).
+      const hint=this.wantedLatency||this.latencyNeed?.()||'interactive';this.wantedLatency=null;
+      this.ctx=new AudioContext({latencyHint:hint});this.ctxLatencyHint=hint;
       try{await prepareStudioContext(this.ctx);this.graph=this.buildGraph(this.ctx);}catch(error){await this.ctx.close().catch(()=>{});this.ctx=null;this.graph=null;throw error;}
       this.master=this.graph.master; this.masterAnalyser=this.graph.analyser; this.channels=this.graph.channels;
     }
@@ -121,7 +136,7 @@ export class AudioEngine {
     const eqLow=ctx.createBiquadFilter(),eqMid=ctx.createBiquadFilter(),eqHigh=ctx.createBiquadFilter(),compressor=null,compressDry=ctx.createGain(),compressWet=ctx.createGain(),compressDelay=ctx.createDelay(.1),makeup=ctx.createGain();
     eqLow.type='lowshelf';eqLow.frequency.value=120;eqMid.type='peaking';eqMid.frequency.value=1500;eqMid.Q.value=.8;eqHigh.type='highshelf';eqHigh.frequency.value=8000;
     drive.oversample='2x';highpass.type='highpass';highpass.Q.value=.5;
-    reverb.buffer=this.impulse(ctx);
+    // The impulse is loaded by syncEffects only while AURA is audible: an idle convolver costs nothing.
     filter.type='lowpass'; filter.frequency.value=tr.tone??18000; filter.Q.value=.5;
     const compInput=ctx.createGain(),echoInput=ctx.createGain(),echoOutput=ctx.createGain(),auraInput=ctx.createGain(),auraOutput=ctx.createGain();
     // Added controls (neutral defaults keep older projects identical): COLOR tone, ECHO tone, AURA pre-delay/tone.
@@ -165,8 +180,19 @@ export class AudioEngine {
      set(ch.filter.Q,e.sculpt.enabled?e.sculpt.resonance:.5);set(ch.highpass.Q,e.sculpt.enabled?Math.min(e.sculpt.resonance,8):.5);
      set(ch.echoTone.frequency,toneHz(e.echo.tone));
      set(ch.auraPreDelay.delayTime,(e.aura.preDelay||0)/1000);set(ch.auraTone.frequency,toneHz(e.aura.tone));
+    }
+    // CPU: every channel owns a convolution reverb. With AURA off its output was only muted, yet the browser
+    // still convolved every track with a 1.8 s stereo impulse (21 channels in a vocal demo = audio dropouts,
+    // heard as crackles). Load the impulse only while the reverb is audible; release it after the wet fade.
+    const auraOn=e.aura.enabled&&e.aura.mix>0;
+    if(auraOn){
+     clearTimeout(ch.auraRelease);ch.auraRelease=0;
      const decay=Math.round(Math.min(6,Math.max(.4,e.aura.decay??1.8))*10)/10;
      if(ch.auraDecay!==decay){ch.auraDecay=decay;ch.reverb.buffer=this.impulse(ch.input.context,decay);}
+    }else if(ch.auraDecay!==undefined&&!ch.auraRelease){
+     const release=()=>{ch.auraRelease=0;if(!(tr.effects?.aura?.enabled&&tr.effects.aura.mix>0)){ch.reverb.buffer=null;ch.auraDecay=undefined;}};
+     // Offline renders have no wall clock to wait on: the wet gain is already 0, release at once.
+     if(initial||typeof setTimeout!=='function')release();else ch.auraRelease=setTimeout(release,400);
     }
     for(const [node,key] of [[ch.eqLow,'low'],[ch.eqMid,'mid'],[ch.eqHigh,'high']])set(node.gain,e.prism.enabled?e.prism[key]:0);
     set(ch.eqLow.frequency,e.prism.lowFreq);set(ch.eqMid.frequency,e.prism.midFreq);set(ch.eqHigh.frequency,e.prism.highFreq);set(ch.eqMid.Q,e.prism.q);
@@ -258,7 +284,7 @@ export class AudioEngine {
   playbackLoopBounds(){const p=this.getPlaybackProject();return loopBounds(this.takePreview?.range||(this.patternMode||this.clipPreview||this.takePreview?null:p.loopRange),p.bars);}
   async play({startAt}={}) {
     this.stopPreview();this.stopReference();
-    const request=this.playRequest=(this.playRequest||0)+1;await this.init(); if(request!==this.playRequest||this.playing)return;await this.prepareInstruments(this.ctx,this.getPlaybackProject());if(request!==this.playRequest)return;
+    const request=this.playRequest=(this.playRequest||0)+1;if(!this.recordingTrackId&&this.latencySwitchPending())await this.ensureLatency();await this.init(); if(request!==this.playRequest||this.playing)return;await this.prepareInstruments(this.ctx,this.getPlaybackProject());if(request!==this.playRequest)return;
     if(this.loop&&!this.recordingTrackId){const b=this.playbackLoopBounds();if(this.position<b.start||this.position>=b.end)this.position=b.start;}
     const when=startAt??this.ctx.currentTime+.06;
     if(!Number.isFinite(when)||when<this.ctx.currentTime+.02)throw Error('Le départ audio prévu est dépassé. Relance la prise.');

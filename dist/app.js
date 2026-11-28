@@ -320,6 +320,9 @@ function showProjectLibrary(){
 }
 
 const engine=new AudioEngine(()=>project,()=>assets);
+// Pro Tools-style buffer: small while a take is armed, monitored or running; large for playback and mixing.
+engine.latencyNeed=()=>recording||recordFinalizing||micPending||project?.audioSetup?.monitor||project?.tracks?.some(t=>t.recordArm)?'interactive':'playback';
+engine.onContextRebuilt=()=>{try{closeAllPluginWindows();}catch{}};
 const sidechainUI=installSidechainUI({getProject:()=>project,checkpoint,changed});
 const divinityUI=createDivinityUI({getProject:()=>project,getTrack:()=>currentTrack(),engine,checkpoint,changed,toast,renderMastering,renderLibrary});
 engine.onSampleStatus=({type,done,total,error})=>toast(error||((done===total?'Sons prêts : ':'Chargement des sons : ')+(ACOUSTIC_INSTRUMENTS[type]?.name||INSTRUMENTS[type]?.name||'Instruments')));

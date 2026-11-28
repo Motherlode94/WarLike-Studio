@@ -224,7 +224,7 @@ export function installStudioWorkflow(d){
       button.disabled=true;
       let stream,graph,capture;
       try{
-        await engine().init();
+        await engine().ensureLatency?.('interactive');await engine().init();
         const ctx=engine().ctx;
         stream=await navigator.mediaDevices.getUserMedia(recordingInputConstraints(a));
         validateRecordingInputChannels(stream.getAudioTracks()[0]?.getSettings?.()||{},[],a.channel);
@@ -269,7 +269,7 @@ export function installStudioWorkflow(d){
     let stream,graph,capture,journal,activeRec=null,previousLoop;
     d.setFlags({micPending:true});d.updateTransport();
     try{
-      stopTest();await engine().init();
+      stopTest();await engine().ensureLatency?.('interactive');await engine().init();
       checkRequest();
       if(!navigator.mediaDevices?.getUserMedia||!engine().ctx.audioWorklet)throw Error('La capture PCM nécessite HTTPS et AudioWorklet.');
       const a=setup(),assignments=armedRecordingTracks(p());
