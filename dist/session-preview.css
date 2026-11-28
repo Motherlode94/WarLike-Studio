@@ -23,3 +23,17 @@
 .project-composition-actions{flex-shrink:0}
 .project-composition-actions button{min-height:34px;font-size:11px;padding:7px 9px}
 @media(max-width:550px){.project-composition-row{align-items:stretch;flex-direction:column;gap:8px}.project-composition-actions button{flex:1}.project-home-compositions .session-dashboard-pager{font-size:11px;gap:5px}.project-home-compositions .session-dashboard-pager button{padding:6px}}
+
+/* Démos: grouped catalogue (2026-11-28) */
+.project-demo-group{display:grid;gap:8px;margin-bottom:16px}
+.project-demo-group-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.project-demo-group-head h3{margin:0;font-size:14px}
+.project-demo-group-head small{color:var(--wl-text-muted);font-size:11px}
+.project-demo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.project-demo-tile{display:grid;gap:4px;text-align:left;padding:10px 12px;border:1px solid var(--wl-border);border-radius:8px;background:var(--wl-surface-alt,transparent);color:var(--wl-text);cursor:pointer;min-height:58px}
+.project-demo-tile:hover,.project-demo-tile:focus-visible{border-color:var(--wl-accent,#d9d28b)}
+.project-demo-tile strong{font-size:13px}
+.project-demo-tile small{font-size:11px;color:var(--wl-text-muted);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.project-genre-chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.project-genre-chips button{min-height:28px;padding:4px 10px;font-size:11px;border-radius:999px}
+.project-genre-chips button[aria-pressed=true]{background:var(--wl-accent,#d9d28b);color:var(--wl-accent-contrast,#1f251a);border-color:transparent}
