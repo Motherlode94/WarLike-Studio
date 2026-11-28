@@ -36,17 +36,18 @@ const styles={
    ['flute','FLUTE · ANSWERS',-19,{brightness:4800,attack:.02,release:.16,output:0}],
    ['drums','HI-HAT · AIR TRIPLETS',-16,{kit:0,punch:.5,decay:.1,hat:.34}]
   ]},
- // Rage (2022 Yeat-era productions such as SKY / teefaygoo): bell lead, detuned saw stabs, an 808 used as
- // a distorted lead (FORGE HEAT + CRUSH), hard drums and deliberate holes in the arrangement.
- rage:{label:'Rage · cloches',name:'WARLIKE · Rage Cloches',bpm:150,swing:0,keyName:'Sol mineur',key:7,scale:'minor',
-  description:'Cloches en tête, synthés saturés et désaccordés, 808 distordue jouée comme un lead, batterie dure et trous volontaires.',
+ // Rage (Yeat / Playboi Carti era): 155 BPM half-time, G minor with the Phrygian bII, a heavily detuned saw
+ // lead in short stabs pushed through fuzz, an 808 split into a clean mono sub and a driven/clipped layer,
+ // a quiet bell layer an octave up drowned in reverb, sparse hats with rolls, and whole beats left empty.
+ rage:{label:'Rage',name:'WARLIKE · Rage',bpm:155,swing:0,keyName:'Sol mineur (phrygien)',key:7,scale:'minor',
+  description:'Lead saw très désaccordé en stabs saturés, 808 sale (sub propre + couche distordue), batterie en half-time, rolls et trous volontaires.',
   palette:[
-   ['drums','RAGE · KICK / CLAP',-8,{kit:0,punch:.96,decay:.12,hat:.45}],
-   ['bass','808 · DISTORDUE',-9,{body:.92,harmonics:.5,release:.05}],
-   ['hardicelesta','CLOCHES · LEAD',-9,{}],
-   ['wlvirtual','SYNTH · RAGE DÉSACCORDÉ',-20,{detune:.35,cutoff:3800,resonance:1.2,attack:.004,release:.18,width:.8,output:0}],
-   ['vibes','CLOCHES · RÉPONSE',-19,{}],
-   ['drums','HI-HAT · RAGE ROLLS',-15,{kit:0,punch:.5,decay:.1,hat:.36}]
+   ['drums','RAGE · KICK / CLAP',-7,{kit:0,punch:1,decay:.1,hat:.42}],
+   ['bass','808 · SUB PROPRE',-9,{body:1,harmonics:0,release:.06}],
+   ['wlvirtual','LEAD · RAGE SAW',-11,{detune:32,cutoff:5200,resonance:1.6,attack:.002,release:.09,pulse:0,width:1,output:0}],
+   ['bass','808 · COUCHE SALE',-14,{body:.75,harmonics:.5,release:.06,analog:.3}],
+   ['hardicelesta','CLOCHES · NUAGE',-25,{attack:.01,release:2.5,tone:5200,body:.35,motion:.5,output:-6}],
+   ['drums','HI-HAT · RAGE ROLLS',-16,{kit:0,punch:.5,decay:.1,hat:.32}]
   ]},
  funk:{label:'Funk brésilien',name:'WARLIKE · Baile Tamborzão',bpm:130,swing:0,keyName:'Fa mineur',key:5,scale:'minor',
   description:'Tamborzão à toms, congas et slaps secs, sub court et motif synthétique minimal.',
@@ -185,42 +186,41 @@ function bailePart(role,section){
  if(role===2)for(let b=0;b<4;b++)phrase(out,b*16,b%2?[[2,72,.6,.6],[6,68,.65,.65],[12,65,.8,.68]]:[[0,65,.7,.65],[3,68,.55,.57],[6,72,.7,.7],[12,68,.8,.6]],section===2?.65:1);
  return out;
 }
-// Rage in G minor (i – VI – i – VII): a two-bar bell hook that answers itself, short saw stabs on the
-// off-beats, and an 808 that doubles the roots with octave slides.
-const rageBells=[
- [[0,79,1,.82],[2,77,1,.6],[4,74,1,.72],[6,77,1,.6],[8,79,2,.8],[11,82,1,.62],[12,81,2,.66]],
- [[0,79,1,.82],[2,77,1,.6],[4,74,1,.72],[6,72,1,.55],[8,74,3,.72],[12,70,2,.55]],
- [[0,79,1,.82],[2,77,1,.6],[4,74,1,.72],[6,77,1,.6],[8,79,2,.8],[11,82,1,.62],[12,84,2,.66]],
- [[0,79,1,.82],[2,77,1,.6],[4,74,1,.72],[6,77,1,.6],[8,75,2,.7],[10,74,2,.6],[12,72,3,.6]]
-];
-const rageChords=[[55,58,62],[51,55,58],[55,58,62],[53,57,60]],rageRoots=[31,27,31,29];
+// Rage in G minor / Phrygian: i (Gm) – bII (Ab) stabs with beat 4 left empty, the 808 doubling the roots.
+const rageStab=[[55,58,62,67],[55,58,62,67],[56,60,63,68],[55,58,62,67]],rageRoots=[31,31,32,31];
+const rageTop=[[[0,79,6,.5],[8,82,6,.45]],[[0,80,6,.5],[8,79,6,.45]],[[0,80,6,.5],[8,77,6,.45]],[[0,79,12,.5]]];
 function ragePart(role,section){
  const out=[],intro=section===0,brk=section===2,hook=section===3;
- if(role===1&&!intro)for(let b=0;b<4;b++){const r=rageRoots[b];phrase(out,b*16,brk&&b<2?[]:[[0,r,3,.92],[4,r,1.2,.8],[6,r+12,1.4,.82,-12],[10,r,2.5,.88],[14,r+3,1.6,.78]]);}
- if(role===2)for(let b=0;b<4;b++)phrase(out,b*16,rageBells[b],intro?.8:hook?1:.92);
- if(role===3&&!brk)for(let b=0;b<4;b++)phrase(out,b*16,rageChords[b].flatMap(m=>[[2,m,1.4,.34],[10,m,1.4,.3],...(hook?[[6,m,.9,.26],[14,m,.9,.24]]:[])]));
- if(role===4&&!intro)phrase(out,0,[[13,91,1,.38],[29,89,1,.34],[45,91,1,.38],[61,86,1.5,.34]],hook?1:.7);
+ for(let b=0;b<4;b++){
+  if((role===1||role===3)&&!intro){const r=rageRoots[b];phrase(out,b*16,brk&&b%2?[[0,r,8,.9]]:[[0,r,2.5,.95],[3,r,1,.85],[6,r+12,1.5,.85,-12],[10,r,2.2,.9]]);}
+  if(role===2&&!brk&&!(intro&&b<2)){const stab=rageStab[b],hits=hook?[0,3,6,8,10]:[0,3,6,10];phrase(out,b*16,hits.flatMap(st=>stab.map(m=>[st,m,st===10?1.6:.7,st===0?.8:.66])));}
+  if(role===4)phrase(out,b*16,rageTop[b],intro?.9:hook?1:.75);
+ }
  return out;
 }
 function rageDrums(section,phase){
  const p=rows(),brk=section===2,intro=section===0;
  for(let b=0;b<4;b++){
-  if(phase){if(!intro&&(b%2===1||section===3))hit(p,'hat',b,[[12,.3],[13,.26],[14,.32],[15,.28]]);continue;}
-  if(intro&&b<2)continue;
-  if(brk){if(b===3){hit(p,'clap',b,[[8,.85]]);hit(p,'kick',b,[[14,.9]]);}continue;}
-  hit(p,'kick',b,b%2?[[0,1],[7,.84],[10,.9]]:[[0,1],[3,.78],[10,.9]]);
-  hit(p,'clap',b,[[8,.95]]);
-  hit(p,'hat',b,[0,2,4,6,8,10,12,14].map((s,i)=>[s,i%2?.26:.4]));
-  hit(p,'open',b,[[14,.32]]);
+  // Rolls close each two-bar phrase, velocity ramping up (triplet clips on their offset grid).
+  if(phase){if(!intro&&!brk&&b%2===1)hit(p,'hat',b,[[12,.2],[13,.26],[14,.32],[15,.4]]);continue;}
+  // Intro: silence, then a pickup kick into the verse (an abrupt entrance).
+  if(intro){if(b===3)hit(p,'kick',b,[[12,.95],[14,1]]);continue;}
+  if(brk){if(b===3)hit(p,'kick',b,[[0,1]]);continue;}
+  hit(p,'kick',b,b%2?[[0,1],[10,.92],[11,.7]]:[[0,1],[6,.85],[10,.92]]);
+  hit(p,'clap',b,[[8,1]]);
+  // Sparse main hats with velocity movement; beat 4 thins out to leave space.
+  hit(p,'hat',b,[[0,.42],[2,.26],[4,.38],[6,.24],[8,.4],[10,.3]].concat(section===3?[[13,.22]]:[]));
+  if(b===1||b===3)hit(p,'open',b,[[14,.3]]);
  }
  return p;
 }
 const composers={drill:drillPart,rage:ragePart,trap808:(r,s)=>atlantaPart(false,r,s),'trap-air':(r,s)=>atlantaPart(true,r,s),funk:bailePart};
 function demoEffects(track,style,role){
  if(style==='rage'){
-  if(role===1){placeInsert(track,0,'forgeheat');Object.assign(track.effects.forgeheat,{crossover:140,lowStyle:1,lowDrive:6,highStyle:2,highDrive:16,highLevel:-2,presence:2,mix:.85,output:-4});placeInsert(track,1,'forgecrush');Object.assign(track.effects.forgecrush,{crush:.3,crunch:.25,darkness:.35,release:1,mix:.25,output:-6});}
-  if(role===2||role===4){placeInsert(track,0,'sculpt');Object.assign(track.effects.sculpt,{highpass:260,cutoff:12000});placeInsert(track,1,'aura');track.effects.aura.mix=role===2?.2:.3;placeInsert(track,2,'echo');Object.assign(track.effects.echo,{mix:role===2?.12:.2,feedback:.3});}
-  if(role===3){placeInsert(track,0,'sculpt');Object.assign(track.effects.sculpt,{highpass:200,cutoff:9000});placeInsert(track,1,'forgeheat');Object.assign(track.effects.forgeheat,{crossover:1200,lowStyle:1,lowDrive:4,highStyle:3,highDrive:10,highLevel:-6,mix:.35,output:-2});}
+  if(role===1){placeInsert(track,0,'sculpt');Object.assign(track.effects.sculpt,{highpass:25,cutoff:300,resonance:.5});}
+  if(role===3){track.pan=0;placeInsert(track,0,'sculpt');Object.assign(track.effects.sculpt,{highpass:90,cutoff:9000});placeInsert(track,1,'forgeheat');Object.assign(track.effects.forgeheat,{crossover:400,lowStyle:2,lowDrive:18,lowLevel:-2,highStyle:3,highDrive:24,highLevel:-4,presence:-2,mix:1,output:-6});placeInsert(track,2,'forgecrush');Object.assign(track.effects.forgecrush,{crush:.55,crunch:.6,darkness:.45,release:0,mix:.6,output:-8});}
+  if(role===2){placeInsert(track,0,'sculpt');Object.assign(track.effects.sculpt,{highpass:220,cutoff:11000});placeInsert(track,1,'forgeheat');Object.assign(track.effects.forgeheat,{crossover:1500,lowStyle:2,lowDrive:10,highStyle:3,highDrive:16,highLevel:-5,mix:.7,output:-4});placeInsert(track,2,'aura');track.effects.aura.mix=.18;placeInsert(track,3,'echo');Object.assign(track.effects.echo,{mix:.1,feedback:.25});}
+  if(role===4){track.pan=0;placeInsert(track,0,'sculpt');Object.assign(track.effects.sculpt,{highpass:800,cutoff:12000});placeInsert(track,1,'aura');Object.assign(track.effects.aura,{mix:.7,decay:4.5});placeInsert(track,2,'echo');Object.assign(track.effects.echo,{mix:.25,feedback:.35});}
   return;
  }
  const melodic=style==='drill'?role===3:style==='trap808'||style==='trap-air'?role===2||role===4:false;
