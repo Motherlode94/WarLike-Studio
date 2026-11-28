@@ -119,6 +119,7 @@ import {applyTce,ELASTIC_MODES,elasticMode,clipStretch} from './elastic-audio.js
 import {decorateTrimVca,installTrimVca} from './trim-vca-ui.js';
 import {installStripSilence} from './strip-silence.js';
 import {installTabToTransient} from './tab-to-transient.js';
+import {installDemoMode} from './demo-mode.js';
 import {normaliseMarkers,renderMarkerFlags,installMarkers} from './markers.js';
 import {normaliseGroups,linkVolume,linkState,linkAutomationMode} from './mix-groups.js';
 import {decorateGroups,installGroups} from './mix-groups-ui.js';
@@ -1640,6 +1641,7 @@ engine.outputDevice=()=>{try{return localStorage.getItem(OUTPUT_DEVICE_KEY)||'';
 document.addEventListener('click',e=>{if(e.target.closest?.('[data-io-open]'))ioSetup.open();});
 const markers=installMarkers({project:()=>project,modal,checkpoint,changed,toast,uid,seek:step=>{engine.seek(step);updateTransport();},position:()=>engine.getPosition()});
 const stripSilence=installStripSilence({project:()=>project,track:()=>currentTrack(),clip:()=>currentClip(),assets:()=>assets,stretch:clipStretch,modal,close:()=>$('modal').close(),checkpoint,changed,toast,uid});
+const demoMode=installDemoMode({toast});
 const tabToTransient=installTabToTransient({project:()=>project,track:()=>currentTrack(),clip:()=>currentClip(),assets:()=>assets,stretch:clipStretch,toast,active:()=>view==='arrange'&&!$('modal').open&&!recording,seek:step=>{engine.seek(step);updateTransport();},position:()=>engine.getPosition()});
 const mixGroups=installGroups({project:()=>project,modal,checkpoint,changed,toast,uid});
 // Alt / Option suspends group links for the current gesture (Pro Tools).
@@ -1769,7 +1771,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-group-clips]'))
 $('sessionRoot').innerHTML=['Do','Do♯','Ré','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'].map((name,i)=>`<option value="${i}">${name}</option>`).join('');
 for(const id of ['sessionRoot','sessionScale'])$(id).onchange=()=>{checkpoint();project.pianoKey=Number($('sessionRoot').value);project.pianoScale=$('sessionScale').value;delete project.keyName;changed(true);toast('Tonalité mise à jour pour le piano roll. Les notes existantes restent à leur hauteur.');};
 function copySelectedClip(){if(!currentClip())return;const items=selectedAudioClips();clipClipboard=items.length>1?{group:items.map(a=>({trackId:a.track.id,clip:clone(a.clip)})),origin:Math.min(...items.map(a=>a.clip.start))}:{clip:clone(currentClip()),type:currentTrack().type};toast('Clip copié.');}
-installAppMenus({command:action=>{if(recording||recordFinalizing)return toast('Termine la prise avant cette action.');const buttons={new:'newProject',open:'openProject',save:'saveProject',import:'importBtn',export:'exportWav'};if(buttons[action]){$(buttons[action]).click();return;}({stripSilence:()=>stripSilence.open(),io:()=>ioSetup.open(),markers:()=>markers.open(),undo:()=>undo(),redo:()=>undo(true),copy:copySelectedClip,cut:()=>{copySelectedClip();deleteClip();},paste:pasteClip,duplicate:duplicateClip,delete:deleteClip})[action]?.();}});
+installAppMenus({command:action=>{if(recording||recordFinalizing)return toast('Termine la prise avant cette action.');const buttons={new:'newProject',open:'openProject',save:'saveProject',import:'importBtn',export:'exportWav'};if(buttons[action]){$(buttons[action]).click();return;}({demo:()=>demoMode.toggle(),stripSilence:()=>stripSilence.open(),io:()=>ioSetup.open(),markers:()=>markers.open(),undo:()=>undo(),redo:()=>undo(true),copy:copySelectedClip,cut:()=>{copySelectedClip();deleteClip();},paste:pasteClip,duplicate:duplicateClip,delete:deleteClip})[action]?.();}});
 installFadeHandles({getProject:()=>project,currentTrack,selectTrack,checkpoint,changed,busy:()=>recording||recordFinalizing});
 signature=installSignature({getProject:()=>project,getAssets:()=>assets,getEngine:()=>engine,currentTrack,currentClip,esc,modal,toast,checkpoint,changed,save,selectTrack,addTrack,setView,setDetailOpen,showTrackProperties,updateTransport,busy:()=>recording||recordFinalizing});
 installAnnotations({toast});

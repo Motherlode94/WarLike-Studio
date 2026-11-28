@@ -194,3 +194,14 @@ dialog{background:#303747;border:1px solid #9883b2;color:#dce3f0;border-radius:5
 /* Tab to Transient toggle (tab-to-transient.js), Pro Tools edit-window style */
 .nudge-controls .tab-transient-toggle{width:auto;padding:0 6px;font:9px Consolas,monospace;letter-spacing:.04em}
 .nudge-controls .tab-transient-toggle[aria-pressed="true"]{background:#5c7aa0;border-color:#9fbbe0;color:#fff}
+
+/* Mode démo (demo-mode.js): keystroke / click captions for screen recordings */
+body.demo-mode .warlike-update-notice{display:none}
+.demo-keys{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:90;display:flex;gap:8px;pointer-events:none}
+.demo-keys[hidden],.demo-badge[hidden]{display:none}
+.demo-key{display:flex;align-items:center;gap:9px;padding:7px 13px;border-radius:10px;background:#0d1117e6;border:1px solid #5c7aa0;box-shadow:0 6px 20px #0007;color:#e9eef7;font:600 14px/1.2 system-ui,sans-serif;transition:opacity .35s,transform .35s;animation:demoKeyIn .14s ease-out}
+.demo-key b{font:700 13px Consolas,monospace;padding:3px 8px;border-radius:6px;background:#2a3446;border:1px solid #7d95bb;color:#fff;white-space:nowrap}
+.demo-key span:empty{display:none}
+.demo-key.out{opacity:0;transform:translateY(6px)}
+@keyframes demoKeyIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.demo-badge{position:fixed;left:12px;bottom:28px;z-index:90;padding:2px 9px;border-radius:9px;background:#b3262680;color:#ffd9d9;font:700 10px Consolas,monospace;letter-spacing:.08em;pointer-events:none}

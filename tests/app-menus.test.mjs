@@ -21,7 +21,7 @@ test('menu shortcuts ignore Alt chords, repeats and composition',()=>{
 import {menuSpecs,menuPosition} from '../dist/app-menus.js';
 test('hierarchical menus retain every existing command exactly once',()=>{
  const actions=menuSpecs.flatMap(([, ,groups])=>groups.flatMap(([,items])=>items.map(([id])=>id)));
- assert.deepEqual(actions.sort(),['new','open','save','import','export','undo','redo','cut','copy','paste','duplicate','delete','io','markers','stripSilence'].sort());
+ assert.deepEqual(actions.sort(),['new','open','save','import','export','undo','redo','cut','copy','paste','duplicate','delete','io','markers','stripSilence','demo'].sort());
 });
 test('submenu flips at right edge and clamps bottom',()=>{
  assert.deepEqual(menuPosition({left:700,right:790,top:550,bottom:580},190,200,800,600,true),{left:510,top:396});
