@@ -23,6 +23,7 @@ import {normaliseRouting,audibleIds,compensationDelays,routingLatency,fadeValue}
 import {bindings,automateParam} from './automation.js?v=0.14.0';
 import {READS_CURVES,holdKey} from './automation-modes.js';
 import {trackOffsetGain} from './trim-vca.js';
+import {voicePlan,needsRender,clipStretch,elasticMode,elasticKey} from './elastic-audio.js';
 import {reaches} from './studio-model.js';
 import {noteVariance,hitVariance} from './humanize.js';
 import {encodeWav} from './wav.js?v=0.14.0';
@@ -317,11 +318,11 @@ export class AudioEngine {
       if(clip.muted||tr.id===this.recordingTrackId)continue;
       const clipStep=clip.start*16;
       if(clip.audioId&&clipStep>=position&&clipStep<Math.ceil(position)){
-        const asset=this.getAssets().get(clip.audioId);if(asset)this.audioVoice(this.ctx,this.channels.get(tr.id).input,asset.buffer,this.startTime+clipStep*stepSec,clip.sourceOffset||0,clip.length*16*stepSec,true,clip.gainDb,clip.id,{...clip,total:clip.length*16*stepSec,elapsed:Math.max(0,(position/16-clip.start)*16*stepSec)});
+        const asset=this.getAssets().get(clip.audioId);if(asset){const v=this.clipVoice(tr,clip,asset);this.audioVoice(this.ctx,this.channels.get(tr.id).input,v.buffer,this.startTime+clipStep*stepSec,v.offset(clip.sourceOffset||0,0),clip.length*16*stepSec,true,clip.gainDb,clip.id,{...clip,total:clip.length*16*stepSec,elapsed:Math.max(0,(position/16-clip.start)*16*stepSec),rate:v.rate});}
       }
       if(clip.audioId&&position>clip.start*16&&position<(clip.start+clip.length)*16) {
         const asset=this.getAssets().get(clip.audioId); if(!asset)continue;
-        this.audioVoice(this.ctx,this.channels.get(tr.id).input,asset.buffer,this.startTime+position*stepSec,(clip.sourceOffset||0)+(position-clip.start*16)*stepSec,((clip.start+clip.length)*16-position)*stepSec,true,clip.gainDb,clip.id,{...clip,total:clip.length*16*stepSec,elapsed:Math.max(0,(position/16-clip.start)*16*stepSec)});
+        const v=this.clipVoice(tr,clip,asset);this.audioVoice(this.ctx,this.channels.get(tr.id).input,v.buffer,this.startTime+position*stepSec,v.offset(clip.sourceOffset||0,(position-clip.start*16)*stepSec),((clip.start+clip.length)*16-position)*stepSec,true,clip.gainDb,clip.id,{...clip,total:clip.length*16*stepSec,elapsed:Math.max(0,(position/16-clip.start)*16*stepSec),rate:v.rate});
       }
     }
   }
@@ -371,7 +372,7 @@ export class AudioEngine {
       const input=channels.get(tr.id)?.input;if(!input)continue;
       if(clip.audioId){
         const start=clip.start*16;
-        if(start>=step&&start<step+1&&time+(start-step)*sd>=minimumTime){const a=this.getAssets().get(clip.audioId);if(a)this.audioVoice(ctx,input,a.buffer,time+(start-step)*sd,clip.sourceOffset||0,clip.length*16*sd,live,clip.gainDb,clip.id,{...clip,total:clip.length*16*sd});}
+        if(start>=step&&start<step+1&&time+(start-step)*sd>=minimumTime){const a=this.getAssets().get(clip.audioId);if(a){const v=this.clipVoice(tr,clip,a);this.audioVoice(ctx,input,v.buffer,time+(start-step)*sd,v.offset(clip.sourceOffset||0,0),clip.length*16*sd,live,clip.gainDb,clip.id,{...clip,total:clip.length*16*sd,rate:v.rate});}}
         continue;
       }
       const phase=clip.patternOffset||0,period=clip.patternSteps||(tr.type==='drums'?16:32);
@@ -440,13 +441,33 @@ export class AudioEngine {
   }
   audioVoice(ctx,out,buffer,t,offset,duration,live=false,gainDb=0,clipId=null,envelope={}) {
     if(offset>=buffer.duration||duration<=0)return;
-    const src=ctx.createBufferSource(),g=ctx.createGain(),level=ctx.createGain();src.buffer=buffer;src.connect(g);g.connect(level);level.connect(out);
-    level.gain.value=dbGain(clampClipGain(gainDb));duration=Math.min(duration,buffer.duration-offset);
+    // Elastic Varispeed / preview: playbackRate scales buffer time; `duration` stays in output seconds.
+    const rate=Number.isFinite(envelope.rate)&&envelope.rate>0?envelope.rate:1;
+    const src=ctx.createBufferSource(),g=ctx.createGain(),level=ctx.createGain();src.buffer=buffer;if(rate!==1)src.playbackRate.value=rate;src.connect(g);g.connect(level);level.connect(out);
+    level.gain.value=dbGain(clampClipGain(gainDb));duration=Math.min(duration,(buffer.duration-offset)/rate);
     const elapsed=envelope.elapsed||0,total=envelope.total??duration,points=new Set([0,duration,Math.max(0,(envelope.fadeIn??.005)-elapsed),Math.max(0,total-(envelope.fadeOut??.005)-elapsed)]);
     if(envelope.fadeCurve==='equalPower'||envelope.fadeInTension||envelope.fadeOutTension)for(let i=1;i<64;i++){const a=(envelope.fadeIn??.005)*i/64-elapsed,b=total-(envelope.fadeOut??.005)*i/64-elapsed;if(a>0&&a<duration)points.add(a);if(b>0&&b<duration)points.add(b);}
     const times=[...points].filter(x=>x>=0&&x<=duration).sort((a,b)=>a-b);times.forEach((delta,i)=>g.gain[i?'linearRampToValueAtTime':'setValueAtTime'](fadeValue(envelope,elapsed+delta,total),t+delta));
     if(live&&clipId){if(!this.audioLevels.has(clipId))this.audioLevels.set(clipId,new Set());this.audioLevels.get(clipId).add(level);src.addEventListener('ended',()=>{const nodes=this.audioLevels.get(clipId);nodes?.delete(level);if(nodes?.size===0)this.audioLevels.delete(clipId);});}
-    src.start(t,offset,duration);if(live)this.remember(src);
+    src.start(t,offset,duration*rate);if(live)this.remember(src);
+  }
+  clipVoice(tr,clip,asset){const plan=voicePlan(tr,clip,asset,this.elasticCache??=new Map());if(plan.preview)this.renderElastic(tr,clip,asset);return plan;}
+  // Background WSOLA render of an elastic clip, cached per file, ratio and algorithm.
+  renderElastic(tr,clip,asset){
+    const cache=this.elasticCache??=new Map(),ratio=clipStretch(tr,clip),mode=elasticMode(tr),key=elasticKey(clip,ratio,mode);
+    if(cache.has(key))return Promise.resolve(cache.get(key));
+    const buffer=asset.buffer,channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i).slice());
+    const job=new Promise((resolve,reject)=>{const worker=new Worker(new URL('./stretch-worker.js?v=0.14.0',import.meta.url),{type:'module'});
+      worker.onmessage=({data})=>{if(data.progress!==undefined)return;worker.terminate();if(data.error)return reject(Error(data.error));
+        const out=new AudioBuffer({numberOfChannels:data.channels.length,length:data.channels[0].length,sampleRate:buffer.sampleRate});data.channels.forEach((c,i)=>out.copyToChannel(c,i));resolve(out);};
+      worker.onerror=e=>{worker.terminate();reject(Error(e.message||'Étirement impossible.'));};
+      worker.postMessage({channels,sampleRate:buffer.sampleRate,ratio,profile:mode},channels.map(c=>c.buffer));})
+      .then(out=>{cache.set(key,out);this.onElasticReady?.(key);return out;},error=>{cache.delete(key);throw error;});
+    cache.set(key,job);job.catch(()=>{});return job;
+  }
+  prepareElastic(project=this.getProject(),assets=this.getAssets()){
+    const jobs=[];for(const tr of project.tracks)for(const clip of tr.clips)if(!clip.muted&&needsRender(tr,clip)){const a=assets.get(clip.audioId);if(a?.buffer)jobs.push(this.renderElastic(tr,clip,a));}
+    return Promise.all(jobs);
   }
   click(t,accent) {const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.frequency.value=accent?1200:850;g.gain.setValueAtTime(.09,t);g.gain.exponentialRampToValueAtTime(.001,t+.035);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+.04);this.remember(o);}
   async preview(type,note=57,trackId=null,velocity=1) {if(this.sessionPreview?.state.status!=='idle')this.stopPreview();if(type==='instrument'){this.onSampleStatus?.({type,error:'Charge un instrument sur cette piste pour jouer les notes.'});return false;}try{await this.init();if(ACOUSTIC_INSTRUMENTS[type])await this.prepareBank(this.ctx,type);const tr=this.getProject().tracks.find(t=>trackId?t.id===trackId:t.type===type);const out=tr?this.channels.get(tr.id).input:this.master;if(Object.hasOwn(DRUM_VOICES,type))this.drum(this.ctx,this.master,type,this.ctx.currentTime,true);else this.synth(this.ctx,out,type,note,this.ctx.currentTime,.6,true,tr?.instrument,velocity,tr?.sampler);}catch(error){this.onSampleStatus?.({type,error:error.message});return false;}}
@@ -463,8 +484,10 @@ export class AudioEngine {
     if(![44100,48000,96000].includes(sampleRate)||![startBar,endBar,duration].every(Number.isFinite)||startBar<0||end<=start||duration<=0)throw Error('Plage ou fréquence de rendu invalide.');
     if(duration*sampleRate*2*8>768*1024*1024)throw Error('Rendu trop volumineux : exporte une plage plus courte ou choisis une fréquence plus basse.');
     for(const tr of p.tracks)for(const clip of tr.clips)if(clip.audioId&&!clip.muted&&clip.start<endBar&&clip.start+clip.length>startBar&&!getAssets().get(clip.audioId)?.buffer)throw Error('Un fichier audio est manquant : '+(clip.name||tr.name||clip.audioId)+'. Réimporte-le avant l’export.');
+    // Exports and prints always use the rendered Elastic Audio, never the Varispeed preview.
+    renderer.elasticCache=this.elasticCache??=new Map();await renderer.prepareElastic(p,getAssets());signal?.throwIfAborted();
     const ctx=new OfflineAudioContext(2,Math.ceil(duration*sampleRate),sampleRate);await renderer.prepareInstruments(ctx,p);await prepareStudioContext(ctx);const graph=renderer.buildGraph(ctx,{captureId,preFader});
-    for(const tr of p.tracks)for(const clip of tr.clips)if(clip.audioId&&!clip.muted&&clip.start*16<start&&(clip.start+clip.length)*16>start){const a=getAssets().get(clip.audioId);if(a)renderer.audioVoice(ctx,graph.channels.get(tr.id).input,a.buffer,.01,(clip.sourceOffset||0)+(start-clip.start*16)*sd,Math.min((clip.start+clip.length)*16-start,end-start)*sd,false,clip.gainDb,clip.id,{...clip,total:clip.length*16*sd,elapsed:(start-clip.start*16)*sd});}
+    for(const tr of p.tracks)for(const clip of tr.clips)if(clip.audioId&&!clip.muted&&clip.start*16<start&&(clip.start+clip.length)*16>start){const a=getAssets().get(clip.audioId);if(a){const v=renderer.clipVoice(tr,clip,a);renderer.audioVoice(ctx,graph.channels.get(tr.id).input,v.buffer,.01,v.offset(clip.sourceOffset||0,(start-clip.start*16)*sd),Math.min((clip.start+clip.length)*16-start,end-start)*sd,false,clip.gainDb,clip.id,{...clip,total:clip.length*16*sd,elapsed:(start-clip.start*16)*sd,rate:v.rate});}}
     renderer.scheduleAutomation(ctx,graph,startBar,endBar,.01);
     try{const buffer=await renderScheduled(ctx,{start,end,stepSeconds:sd,signal,schedule:i=>renderer.scheduleStep(ctx,graph.channels,i,.01+(i-start)*sd,false,.01)});signal?.throwIfAborted();return buffer;}finally{for(const ch of graph.channels.values())renderer.disposeChannel(ch);for(const split of graph.mastering.splitNodes.values())split.dispose();for(const stage of graph.mastering.effects.values())stage.dispose();graph.mastering.peakProcessor?.dispose();graph.mastering.press?.dispose();}
   }

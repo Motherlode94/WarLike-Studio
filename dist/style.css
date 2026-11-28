@@ -95,3 +95,6 @@ select.vca-assign{display:block;flex:0 0 auto}
 .io-patch .io-send.on{background:#5f87ad;color:#0f1b26;border-color:#8eb3d6;font-weight:600}
 .io-patch .io-send.on.pre{background:#c99a2e;border-color:#e6bf5e}
 dialog:has(.io-setup){width:min(980px,calc(100vw - 32px))}
+.track-controls .elastic-select{height:20px;font-size:7px;padding:0 2px;max-width:62px;border:1px solid #465039;border-radius:3px;color:#7f8e70;background:#1d221a}
+.track-controls .elastic-select.on{color:#9fd0c4;border-color:#4f8a7d;background:#1b2a27}
+.clip .stretch-badge{position:absolute;right:22px;bottom:4px;z-index:3;font:7px monospace;color:#9fd0c4;background:#0f1d1a;padding:1px 3px;border-radius:2px;pointer-events:none}

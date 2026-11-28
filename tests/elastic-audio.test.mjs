@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {voicePlan,applyTce,conformClip,clipStretch,needsRender,elasticKey} from '../dist/elastic-audio.js';
+import {changeAudioTempo} from '../dist/studio-model.js';
+import {stretchAudio,ELASTIC_PROFILES} from '../dist/stretch-dsp.js';
+const asset={buffer:{duration:10}};
+test('non-elastic clips play exactly as before',()=>{const v=voicePlan({type:'audio'},{audioId:'a',stretch:1.5},asset,new Map());assert.equal(v.rate,1);assert.equal(v.offset(2,1),3);});
+test('varispeed and preview map source offsets through the ratio',()=>{const tr={elastic:'varispeed'},c={audioId:'a',stretch:2};const v=voicePlan(tr,c,asset,new Map());assert.equal(v.rate,.5);assert.equal(v.offset(1,4),3);assert.equal(needsRender(tr,c),false);
+ const poly={elastic:'polyphonic'},cache=new Map(),p=voicePlan(poly,c,asset,cache);assert.equal(p.preview,true);const rendered={duration:20};cache.set(elasticKey(c,2,'polyphonic'),rendered);const r=voicePlan(poly,c,asset,cache);assert.equal(r.buffer,rendered);assert.equal(r.rate,1);assert.equal(r.offset(1,4),6);});
+test('TCE stretches within 50-200 % and enables Polyphonic',()=>{const tr={type:'audio'},c={audioId:'a',length:2};assert.ok(applyTce(tr,c,3));assert.equal(tr.elastic,'polyphonic');assert.equal(c.stretch,1.5);assert.equal(applyTce(tr,c,7),false);assert.ok(applyTce(tr,c,2));assert.equal('stretch' in c,false);});
+test('elastic tracks follow the tempo, others keep their seconds',()=>{const p={bpm:120,bars:8,tracks:[{type:'audio',elastic:'rhythmic',clips:[{audioId:'a',start:2,length:2}],automation:{curves:{volume:[{bar:4,value:0}]}}},{type:'audio',clips:[{audioId:'b',start:2,length:2}]}]};changeAudioTempo(p,150);
+ assert.deepEqual([p.tracks[0].clips[0].start,p.tracks[0].clips[0].length,p.tracks[0].clips[0].stretch],[2,2,.8]);assert.equal(p.tracks[0].automation.curves.volume[0].bar,4);assert.equal(p.tracks[1].clips[0].start,2.5);assert.equal(conformClip(p.tracks[0],p.tracks[0].clips[0],150,50),false);});
+test('every algorithm profile keeps duration',()=>{const rate=8000,a=Float32Array.from({length:rate/2},(_,i)=>Math.sin(2*Math.PI*220*i/rate));for(const [name,profile] of Object.entries(ELASTIC_PROFILES)){const [out]=stretchAudio([a],rate,1.5,()=>{},profile);assert.equal(out.length,Math.round(a.length*1.5),name);}});
