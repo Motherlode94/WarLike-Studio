@@ -15,7 +15,7 @@ try{
  await sessionTab(page,'demos');
  const demoButtons=page.locator('#modal [data-factory-project-open]');
  assert.equal(await page.locator('.project-public-demos [data-public-demo]').count(),0,'the removed public demo buttons must not return');
- assert.equal(await demoButtons.count(),3,'the project catalog displays three editable compositions per page');
+ assert.equal(await demoButtons.count(),6,'the project catalog displays six editable compositions per page');
  assert.match(await page.locator('#modal [data-composition-page-status]').textContent(),/Page 1 \/ \d+/,'composition pagination is available');
  await page.setViewportSize({width:390,height:844});
  for(const button of await demoButtons.all()){

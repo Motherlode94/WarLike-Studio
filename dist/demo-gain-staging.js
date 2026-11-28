@@ -26,13 +26,20 @@ export const PUBLIC_DEMO_STAGED_DRIVE=Object.freeze({funk:11.5,rock:15.5,pop:14.
 export function stagePublicDemoMix(project,kind){
  const gain=PUBLIC_DEMO_STAGING_DB[kind];
  if(!project?.publicDemo||!gain||project.demoStagingRevision===1)return project;
- const roots=(project.tracks||[]).filter(t=>(t.output||'master')==='master'&&Number.isFinite(t.volume));
- const headroom=Math.min(...roots.map(t=>12-t.volume),gain);
+ // Group buses stay at unity (their faders are the mix structure): the gain goes on the tracks that feed
+ // them, and each bus compressor threshold rises by the same amount, so the bus reacts exactly as before
+ // (feed-forward detector: input and threshold moving together give the same gain reduction).
+ const tracks=project.tracks||[],byOutput=id=>tracks.filter(t=>t.output===id&&t.id!==id);
+ const leaves=[],buses=[];
+ const walk=t=>{if(t.type==='bus'&&byOutput(t.id).length){buses.push(t);for(const s of byOutput(t.id))walk(s);}else if(Number.isFinite(t.volume))leaves.push(t);};
+ for(const t of tracks.filter(t=>(t.output||'master')==='master'))walk(t);
+ const headroom=Math.min(...leaves.map(t=>12-t.volume),gain);
  const onTracks=Math.max(0,Math.round(headroom*4)/4);
- for(const t of roots){
+ for(const t of leaves){
   t.volume=Math.round((t.volume+onTracks)*100)/100;
   for(const s of t.sends||[])if(!s.pre&&Number.isFinite(s.level))s.level=Math.max(-60,Math.round((s.level-onTracks)*100)/100);
  }
+ for(const b of buses)for(const id of b.inserts||[]){const e=id&&b.effects?.[id];if(e&&Number.isFinite(e.threshold))e.threshold=Math.min(0,Math.round((e.threshold+onTracks)*100)/100);}
  const rest=Math.round((gain-onTracks)*100)/100;
  if(rest>0)project.masterVolume=Math.min(12,(Number.isFinite(project.masterVolume)?project.masterVolume:0)+rest);
  const m=project.mastering;

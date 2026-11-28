@@ -158,3 +158,12 @@ html[data-warlike-app=warlike-studio] .floating-plugin:is([data-pack=hardi-mix-m
 html[data-warlike-app=warlike-studio] .floating-plugin:is([data-pack=hardi-mix-master],[data-pack=hardi-vocal],[data-pack=eliana],[data-pack=motion],[data-pack=studio],[data-pack=vocal],[data-pack=voicefx]) .effect-control-group{border-top-width:1px!important}
 /* engraved plates: text always contrasts with the plate */
 html[data-warlike-app=warlike-studio] .floating-plugin:is([data-pack=hardi-mix-master],[data-pack=hardi-vocal],[data-pack=eliana],[data-pack=motion],[data-pack=studio],[data-pack=vocal],[data-pack=voicefx]) .effect-hardware-plate :is(strong,small,span){color:var(--skin-plate-text,var(--skin-text))!important;opacity:1!important}
+
+/* Ivory (light) theme: hardware faceplates keep their own (dark) finish, as plug-ins do in any DAW theme.
+   The CHAYAH CORE plate was built from the theme background, so in Ivory it turned white under light text.
+   It now has a solid dark plate of its own. */
+html[data-warlike-app=warlike-studio][data-warlike-theme=light] .floating-plugin[data-pack=studio]{
+ /* Solid values: var(--fx-bg) is not defined at this level, which made the plate transparent (dark only
+    because the dark window showed through). */
+ --skin-panel:#262d32;--skin-well:#14191c;--skin-line:#5b676f
+}

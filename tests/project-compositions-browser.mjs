@@ -47,9 +47,9 @@ try{
  assert.equal(await page.locator('.project-home-compositions').isVisible(),true);
  assert.equal(await page.locator('.project-home-compositions').isVisible(),true);
  const found=[];
- const pageCount=Math.ceil(SESSION_TEMPLATES.length/3);
+ const pageSize=6,pageCount=Math.ceil(SESSION_TEMPLATES.length/pageSize);
  for(let p=0;p<pageCount;p++){
-  phase='catalog page '+p;const current=await ids();assert.equal(current.length,Math.min(3,SESSION_TEMPLATES.length-p*3));found.push(...current);
+  phase='catalog page '+p;const current=await ids();assert.equal(current.length,Math.min(pageSize,SESSION_TEMPLATES.length-p*pageSize));found.push(...current);
   for(const id of current){const t=SESSION_TEMPLATES.find(t=>t.id===id),row=root.locator('[data-composition='+id+']');assert.match(await row.textContent(),new RegExp(t.bpm+' BPM'));assert.match(await row.textContent(),new RegExp((t.bars||fullSongBars(t.bpm))+' mesures'));}
   if(p<pageCount-1)await root.locator('[data-composition-page=next]').click();
  }
