@@ -18,12 +18,17 @@ function drumScore(style,section){
  for(let bar=0;bar<4;bar++){
   const b=bar*16,intro=section===0,hook=section===3;
   if(style==='nocturne'){
+   // Half-time Atlanta trap after Metro Boomin / Southside practice: kick locked to the 808, snare+clap on
+   // beat 3, hi-hats that change resolution inside the phrase (see trapHatHits for the finer notes).
    for(const s of (intro?[0]:bar%2?[0,5,10,14]:[0,6,11]))hit('kick',b+s,s===0?.95:.76);
    if(!intro||bar>=2)hit('clap',b+8,.86);
-   for(const s of (intro?[2,10]:[0,2,4,6,8,10,12,14]))hit('hat',b+s,s%4===0?.44:.28);
-   if(!intro){for(const s of (bar%2?[13,15]:[7]))hit('hat',b+s,.23);hit('open',b+6,.3);}
-   if(hook&&bar===3)for(const s of [12,13,14,15])hit('hat',b+s,.3+(s-12)*.08);
-   if(!intro&&bar%2)hit('rim',b+15,.27);
+   if(intro){for(const s of [2,10])hit('hat',b+s,.26);continue;}
+   // Grid part of the hats: accented 8ths on beats, softer off-beats; bar 3 leaves beat 4 to the roll.
+   const grid=bar===0?[0,2,4,6,8,10]:bar===1?[0,2,4,5,6,7,8,10,12]:bar===2?[0,2,4,6]:[0,1,2,3,4,6,10];
+   for(const s of grid)hit('hat',b+s,s%4===0?.46:s%2?.2:.3);
+   if(bar%2)hit('open',b+14-(hook?0:8),.28);
+   // Ghost snare before the next bar (the 'pickup' heard on Southside / Wheezy drums).
+   if(bar===1||bar===3&&section===1)hit('rim',b+15,.24);
   }else if(style==='soleil'){
    for(const s of (intro?[0,10]:hook?(bar%2?[0,3,6,10,14]:[0,6,8,11,14]):bar%2?[0,3,8,11]:[0,6,10]))hit('kick',b+s,s===0?.84:.64);
    for(const s of [3,7,11,14])hit('rim',b+s,s===7?.56:.38);
@@ -42,6 +47,35 @@ function drumScore(style,section){
  }
  return rows;
 }
+
+// Finer trap hats and fills (fractional steps), after the references used for Nocturne:
+// - mixed resolution inside a bar: 8ths, 16th triplets (2/3 step), 8th triplets (4/3 step), 32nd rolls (1/2 step)
+//   (MusicRadar / Computer Music 'mixed-resolution trap hi-hats'; Native Instruments 'How to make a trap beat');
+// - the first note of a fast group pushed a 32nd ahead of the beat;
+// - velocity ramps through rolls instead of flat values; a snare roll only into the next section.
+
+/** Remove grid hits of the same voice that sit under a fine hit (avoids accidental flams). */
+export function clearGridUnderHits(pattern,hits,window=.6){
+ for(const h of hits){const row=pattern?.[h.voice];if(!row)continue;for(let i=Math.ceil(h.step-window);i<=Math.floor(h.step+window);i++)if(i>=0&&i<row.length)row[i]=0;}
+ return pattern;
+}
+export function trapHatHits(section){
+ if(section===0)return [];
+ const hits=[],add=(voice,step,velocity)=>hits.push({voice,step:Math.round(step*1000)/1000,velocity:Math.round(velocity*100)/100});
+ const ramp=(voice,from,count,spacing,v0,v1)=>{for(let i=0;i<count;i++)add(voice,from+i*spacing,v0+(v1-v0)*(count>1?i/(count-1):0));};
+ // Bar 1: beat 4 in 16th triplets, pushed a 32nd early, rising.
+ ramp('hat',11.5,6,2/3,.22,.4);
+ // Bar 2: 32nd roll on the last 8th.
+ ramp('hat',16+14,4,.5,.2,.38);
+ // Bar 3: switch to 8th triplets over beats 3-4 (the 'slow-down' feel).
+ ramp('hat',32+8,6,4/3,.34,.26);
+ // Bar 4: 16ths, then 16th triplets on beat 3 (pushed a 32nd), then a 32nd roll into the next bar.
+ ramp('hat',48+7.5,3,2/3,.26,.36);
+ ramp('hat',48+12,8,.5,.18,.44);
+ // Into the next section: snare roll (32nds), rising, on the refrain and the second verse only.
+ if(section===2||section===3)ramp('rim',48+14,4,.5,.18,.42);
+ return hits;
+}
 function melodicScore(style,role,section){
  const spec=FACTORY_STYLES[style],notes=[],intro=section===0,hook=section===3;
  const add=(step,pitch,len,vel)=>notes.push(n(Math.max(0,step),pitch,Math.min(len,64-step),vel));
@@ -49,7 +83,10 @@ function melodicScore(style,role,section){
  for(let bar=0;bar<4;bar++){
   const b=bar*16,ch=spec.chords[bar],root=spec.roots[bar];
   if(style==='nocturne'){
-   if(role===1){if(intro&&bar<2)continue;for(const [s,offset,len,v] of (bar%2?[[0,0,4,.9],[5,0,3,.7],[10,12,1,.7],[12,0,3,.86],[15,7,.6,.63]]:[[0,0,5,.94],[6,0,3,.73],[11,7,2,.8],[14,12,1.5,.73]]))add(b+s,root+offset,len,v);}
+   if(role===1){if(intro&&bar<2)continue;
+    // 808 slides (Southside / 808 Mafia practice): one glide per two bars, on a held note, toward the next root.
+    // Bar 2 of the pair falls an octave on its last note; the refrain adds a fifth-up glide mid-bar.
+    for(const [s,offset,len,v,slide] of (bar%2?[[0,0,4,.9],[5,0,3,.7],[10,12,1,.7],[12,0,3,.86,hook?7:0],[15,7,.6,.63]]:[[0,0,5,.94],[6,0,3,.73],[11,7,2,.8],[14,12,1.5,.73,section>=1?-12:0]])){const at=notes.length;add(b+s,root+offset,len,v);if(slide)notes[at].slide=slide;}}
    if(role===2){const motif=bar%2?[ch[3]+12,ch[1]+12,ch[0]+12,ch[2]+12]:[ch[2]+24,ch[2]+12,ch[1]+12,ch[0]+12];for(let i=0;i<(intro?2:4);i++)add(b+[0,3,7,12][i],motif[i],hook?2:1.6,.57+i%2*.12);if(hook)add(b+14,root+60,1,.5);}
    if(role===3)chord(b+.08,ch,hook?12:7,intro?.45:.58,.025);
    if(role===4)chord(b,ch.map(p=>p-12),15,.42);
@@ -81,7 +118,7 @@ export function createFactoryArrangement(template,makeTrack){
   for(const [section,part] of sections.entries()){
    if(role===5&&section<2)continue;
    const clip={id:uid(),name:part.name+' / '+name,start:part.start,length:part.length,patternSteps:64};
-   if(type==='drums')clip.pattern=drumScore(style,section);else clip.notes=melodicScore(style,role,section);
+   if(type==='drums'){clip.pattern=drumScore(style,section);if(style==='nocturne'){const hits=trapHatHits(section);if(hits.length){clip.hits=hits;clearGridUnderHits(clip.pattern,hits);}}}else clip.notes=melodicScore(style,role,section);
    if(type==='drums'||clip.notes.length)track.clips.push(clip);
   }
   return track;

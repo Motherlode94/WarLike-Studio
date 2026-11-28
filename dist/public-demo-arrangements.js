@@ -20,9 +20,11 @@ function adaptPattern(clip,role,partName,repetition){
    if(voice==='kick'||voice==='open')clip.pattern[voice]=row.map((v,i)=>i>=16||partName==='BREAK'?0:v);
    else if(voice==='hat')clip.pattern[voice]=row.map((v,i)=>i%4?v*.5:v);
   }
+  if(clip.hits)clip.hits=clip.hits.filter(h=>h.voice==='hat').map(h=>({...h,velocity:Math.round(h.velocity*50)/100}));
  }else if(repetition%4===3&&role===0){
   const row=clip.pattern.hat;
-  if(row)for(const i of [59,61,62,63])row[i]=Math.max(row[i]||0,.18+(i-59)*.06);
+  // Clips with programmed rolls (clip.hits) already end the phrase with one.
+  if(row&&!clip.hits?.length)for(const i of [59,61,62,63])row[i]=Math.max(row[i]||0,.18+(i-59)*.06);
  }
 }
 export function extendPublicDemoArrangement(project,kind){

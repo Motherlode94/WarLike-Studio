@@ -1,3 +1,4 @@
+import {trapHatHits,clearGridUnderHits} from './factory-arrangements.js?v=0.14.0';
 // Four arrangements with explicit musical direction. Shared code assembles clips;
 // no shared chord progression, chord-index melody or transposed genre template.
 import {createContentTrack} from './content.js';
@@ -180,6 +181,23 @@ function demoEffects(track,style,role){
  placeInsert(track,1,'aura');track.effects.aura.mix=style==='drill'?.16:style==='trap-air'?.18:.22;
  placeInsert(track,2,'echo');Object.assign(track.effects.echo,{mix:style==='drill'?.07:style==='trap-air'?.1:.08,feedback:.2});
 }
+
+// Drill hats (AXL Beats / 808Melo practice, Native Instruments 'drill' guide): tresillo 16ths on the grid,
+// with 16th-triplet bursts and a 32nd roll closing the two-bar pocket.
+function drillHits(section){
+ if(section===0||section===2)return [];
+ const hits=[],ramp=(from,count,spacing,v0,v1)=>{for(let i=0;i<count;i++)hits.push({voice:'hat',step:Math.round((from+i*spacing)*1000)/1000,velocity:Math.round((v0+(v1-v0)*i/Math.max(1,count-1))*100)/100});};
+ // Bursts sit on beats the offset roll track leaves free (it already rolls on beats 2 and 4).
+ ramp(16+7.5,3,2/3,.2,.32);ramp(48+9.5,3,2/3,.22,.3);
+ return hits;
+}
+
+// Atlanta beats keep their offset roll track (triplets on beat 4); the main track adds what it lacks:
+// a pushed 16th-triplet group (verse), the switch to 8th triplets, and the snare roll into the refrain.
+function atlantaHits(section){
+ const t=trapHatHits(section===2?3:section);
+ return t.filter(h=>h.voice==='rim'?section>=2:section!==2&&(h.step>=40&&h.step<47||section===1&&h.step<16));
+}
 export function createBeatDemoSession(style){
  if(!Object.hasOwn(styles,style))throw Error('Démo musicale inconnue.');
  const x=styles[style],sections=['INTRO','COUPLET','BREAK','REFRAIN'].map((name,i)=>({name,start:i*4,length:4}));
@@ -193,6 +211,8 @@ export function createBeatDemoSession(style){
     const offset=phase/16;
     const clip={id:uid(),name:sections[sec].name+' · '+name,start:sec*4+offset,length:4-offset,patternSteps:64};
     if(type==='drums')clip.pattern=style==='drill'?drillDrums(sec,rolls):style==='funk'?baileDrums(sec,role===3):atlantaDrums(style==='trap-air',sec,phase);
+    // Main drum track of the trap/drill beats: finer hats after the references (see trapHatHits / drillHits).
+    if(type==='drums'&&!rolls&&role===0&&style!=='funk'){const hits=style==='drill'?drillHits(sec):atlantaHits(sec);if(hits.length){clip.hits=hits;clearGridUnderHits(clip.pattern,hits);}}
     else clip.notes=composers[style](role,sec);
     if(type==='drums'||clip.notes.length)t.clips.push(clip);
    }
