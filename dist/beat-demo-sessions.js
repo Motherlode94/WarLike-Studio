@@ -36,6 +36,18 @@ const styles={
    ['flute','FLUTE · ANSWERS',-19,{brightness:4800,attack:.02,release:.16,output:0}],
    ['drums','HI-HAT · AIR TRIPLETS',-16,{kit:0,punch:.5,decay:.1,hat:.34}]
   ]},
+ // Rage (2022 Yeat-era productions such as SKY / teefaygoo): bell lead, detuned saw stabs, an 808 used as
+ // a distorted lead (FORGE HEAT + CRUSH), hard drums and deliberate holes in the arrangement.
+ rage:{label:'Rage · cloches',name:'WARLIKE · Rage Cloches',bpm:150,swing:0,keyName:'Sol mineur',key:7,scale:'minor',
+  description:'Cloches en tête, synthés saturés et désaccordés, 808 distordue jouée comme un lead, batterie dure et trous volontaires.',
+  palette:[
+   ['drums','RAGE · KICK / CLAP',-8,{kit:0,punch:.96,decay:.12,hat:.45}],
+   ['bass','808 · DISTORDUE',-9,{body:.92,harmonics:.5,release:.05}],
+   ['hardicelesta','CLOCHES · LEAD',-9,{}],
+   ['wlvirtual','SYNTH · RAGE DÉSACCORDÉ',-20,{detune:.35,cutoff:3800,resonance:1.2,attack:.004,release:.18,width:.8,output:0}],
+   ['vibes','CLOCHES · RÉPONSE',-19,{}],
+   ['drums','HI-HAT · RAGE ROLLS',-15,{kit:0,punch:.5,decay:.1,hat:.36}]
+  ]},
  funk:{label:'Funk brésilien',name:'WARLIKE · Baile Tamborzão',bpm:130,swing:0,keyName:'Fa mineur',key:5,scale:'minor',
   description:'Tamborzão à toms, congas et slaps secs, sub court et motif synthétique minimal.',
   palette:[
@@ -173,8 +185,44 @@ function bailePart(role,section){
  if(role===2)for(let b=0;b<4;b++)phrase(out,b*16,b%2?[[2,72,.6,.6],[6,68,.65,.65],[12,65,.8,.68]]:[[0,65,.7,.65],[3,68,.55,.57],[6,72,.7,.7],[12,68,.8,.6]],section===2?.65:1);
  return out;
 }
-const composers={drill:drillPart,trap808:(r,s)=>atlantaPart(false,r,s),'trap-air':(r,s)=>atlantaPart(true,r,s),funk:bailePart};
+// Rage in G minor (i – VI – i – VII): a two-bar bell hook that answers itself, short saw stabs on the
+// off-beats, and an 808 that doubles the roots with octave slides.
+const rageBells=[
+ [[0,79,1,.82],[2,77,1,.6],[4,74,1,.72],[6,77,1,.6],[8,79,2,.8],[11,82,1,.62],[12,81,2,.66]],
+ [[0,79,1,.82],[2,77,1,.6],[4,74,1,.72],[6,72,1,.55],[8,74,3,.72],[12,70,2,.55]],
+ [[0,79,1,.82],[2,77,1,.6],[4,74,1,.72],[6,77,1,.6],[8,79,2,.8],[11,82,1,.62],[12,84,2,.66]],
+ [[0,79,1,.82],[2,77,1,.6],[4,74,1,.72],[6,77,1,.6],[8,75,2,.7],[10,74,2,.6],[12,72,3,.6]]
+];
+const rageChords=[[55,58,62],[51,55,58],[55,58,62],[53,57,60]],rageRoots=[31,27,31,29];
+function ragePart(role,section){
+ const out=[],intro=section===0,brk=section===2,hook=section===3;
+ if(role===1&&!intro)for(let b=0;b<4;b++){const r=rageRoots[b];phrase(out,b*16,brk&&b<2?[]:[[0,r,3,.92],[4,r,1.2,.8],[6,r+12,1.4,.82,-12],[10,r,2.5,.88],[14,r+3,1.6,.78]]);}
+ if(role===2)for(let b=0;b<4;b++)phrase(out,b*16,rageBells[b],intro?.8:hook?1:.92);
+ if(role===3&&!brk)for(let b=0;b<4;b++)phrase(out,b*16,rageChords[b].flatMap(m=>[[2,m,1.4,.34],[10,m,1.4,.3],...(hook?[[6,m,.9,.26],[14,m,.9,.24]]:[])]));
+ if(role===4&&!intro)phrase(out,0,[[13,91,1,.38],[29,89,1,.34],[45,91,1,.38],[61,86,1.5,.34]],hook?1:.7);
+ return out;
+}
+function rageDrums(section,phase){
+ const p=rows(),brk=section===2,intro=section===0;
+ for(let b=0;b<4;b++){
+  if(phase){if(!intro&&(b%2===1||section===3))hit(p,'hat',b,[[12,.3],[13,.26],[14,.32],[15,.28]]);continue;}
+  if(intro&&b<2)continue;
+  if(brk){if(b===3){hit(p,'clap',b,[[8,.85]]);hit(p,'kick',b,[[14,.9]]);}continue;}
+  hit(p,'kick',b,b%2?[[0,1],[7,.84],[10,.9]]:[[0,1],[3,.78],[10,.9]]);
+  hit(p,'clap',b,[[8,.95]]);
+  hit(p,'hat',b,[0,2,4,6,8,10,12,14].map((s,i)=>[s,i%2?.26:.4]));
+  hit(p,'open',b,[[14,.32]]);
+ }
+ return p;
+}
+const composers={drill:drillPart,rage:ragePart,trap808:(r,s)=>atlantaPart(false,r,s),'trap-air':(r,s)=>atlantaPart(true,r,s),funk:bailePart};
 function demoEffects(track,style,role){
+ if(style==='rage'){
+  if(role===1){placeInsert(track,0,'forgeheat');Object.assign(track.effects.forgeheat,{crossover:140,lowStyle:1,lowDrive:6,highStyle:2,highDrive:16,highLevel:-2,presence:2,mix:.85,output:-4});placeInsert(track,1,'forgecrush');Object.assign(track.effects.forgecrush,{crush:.3,crunch:.25,darkness:.35,release:1,mix:.25,output:-6});}
+  if(role===2||role===4){placeInsert(track,0,'sculpt');Object.assign(track.effects.sculpt,{highpass:260,cutoff:12000});placeInsert(track,1,'aura');track.effects.aura.mix=role===2?.2:.3;placeInsert(track,2,'echo');Object.assign(track.effects.echo,{mix:role===2?.12:.2,feedback:.3});}
+  if(role===3){placeInsert(track,0,'sculpt');Object.assign(track.effects.sculpt,{highpass:200,cutoff:9000});placeInsert(track,1,'forgeheat');Object.assign(track.effects.forgeheat,{crossover:1200,lowStyle:1,lowDrive:4,highStyle:3,highDrive:10,highLevel:-6,mix:.35,output:-2});}
+  return;
+ }
  const melodic=style==='drill'?role===3:style==='trap808'||style==='trap-air'?role===2||role===4:false;
  if(!melodic)return;
  placeInsert(track,0,'sculpt');Object.assign(track.effects.sculpt,{highpass:style==='drill'?90:140,cutoff:style==='trap-air'?8500:6500});
@@ -205,14 +253,14 @@ export function createBeatDemoSession(style){
   const t=createContentTrack(type,0);Object.assign(t,{name,volume,pan:role===3?-.24:role===4?.24:0});Object.assign(t.instrument,settings);
   demoEffects(t,style,role);
   for(let sec=0;sec<4;sec++){
-   const atl=style==='trap808'||style==='trap-air',rolls=type==='drums'&&role===5;
+   const atl=style==='trap808'||style==='trap-air'||style==='rage',rolls=type==='drums'&&role===5;
    const phases=rolls?(atl?[1/3,2/3]:[.5]):[0];
    for(const phase of phases){
     const offset=phase/16;
     const clip={id:uid(),name:sections[sec].name+' · '+name,start:sec*4+offset,length:4-offset,patternSteps:64};
-    if(type==='drums')clip.pattern=style==='drill'?drillDrums(sec,rolls):style==='funk'?baileDrums(sec,role===3):atlantaDrums(style==='trap-air',sec,phase);
+    if(type==='drums')clip.pattern=style==='rage'?rageDrums(sec,phase):style==='drill'?drillDrums(sec,rolls):style==='funk'?baileDrums(sec,role===3):atlantaDrums(style==='trap-air',sec,phase);
     // Main drum track of the trap/drill beats: finer hats after the references (see trapHatHits / drillHits).
-    if(type==='drums'&&!rolls&&role===0&&style!=='funk'){const hits=style==='drill'?drillHits(sec):atlantaHits(sec);if(hits.length){clip.hits=hits;clearGridUnderHits(clip.pattern,hits);}}
+    if(type==='drums'&&!rolls&&role===0&&style!=='funk'&&style!=='rage'){const hits=style==='drill'?drillHits(sec):atlantaHits(sec);if(hits.length){clip.hits=hits;clearGridUnderHits(clip.pattern,hits);}}
     else clip.notes=composers[style](role,sec);
     if(type==='drums'||clip.notes.length)t.clips.push(clip);
    }

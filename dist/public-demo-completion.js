@@ -24,7 +24,7 @@ function pitchesFor(project,section){
  return numbers.length?numbers:[60,63,67,70];
 }
 export function completePublicDemoVocals(project){
- if(!project?.publicDemo||!['drill','trap808','trap-air','funk'].includes(project.demoGenre))return project;
+ if(!project?.publicDemo||!['drill','trap808','trap-air','funk','rage'].includes(project.demoGenre))return project;
  if(project.demoCompletedVocals===1)return project;
  if(!Number.isInteger(project.bars)||project.bars<16||!Array.isArray(project.sections))throw Error('Arrangement musical de démo invalide.');
  if(project.tracks.some(t=>t.type==='wlvox'&&t.clips?.length))return project;

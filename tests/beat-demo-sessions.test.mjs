@@ -116,11 +116,11 @@ test('drill 1/32 and Atlanta triplet hats schedule between grid events after JSO
  }
 });
 
-test('four arrangements have independent scores and section development',()=>{
+test('five arrangements have independent scores and section development',()=>{
  const scores=Object.keys(BEAT_DEMOS).map(createBeatDemoSession);
- assert.equal(new Set(scores.map(p=>p.bpm)).size,4);
- assert.equal(new Set(scores.map(p=>JSON.stringify(p.tracks[0].clips[1].pattern))).size,4);
- assert.equal(new Set(scores.map(p=>JSON.stringify(p.tracks[1].clips[1].notes.map(({step,midi,len})=>({step,midi,len}))))).size,4);
+ assert.equal(new Set(scores.map(p=>p.bpm)).size,5);
+ assert.equal(new Set(scores.map(p=>JSON.stringify(p.tracks[0].clips[1].pattern))).size,5);
+ assert.equal(new Set(scores.map(p=>JSON.stringify(p.tracks[1].clips[1].notes.map(({step,midi,len})=>({step,midi,len}))))).size,5);
  for(const p of scores){
   assert.notDeepEqual(p.tracks[0].clips[0].pattern,p.tracks[0].clips[3].pattern);
   assert.equal(p.demoRevision,3);

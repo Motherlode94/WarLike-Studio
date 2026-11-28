@@ -19,8 +19,8 @@ const builds=[
  ...Object.keys(NEW_GENRE_DEMOS).map(id=>[id,()=>createGenreDemoSession(id)]),
  ...Object.keys(VOCAL_DEMOS).map(id=>[id,()=>createVocalDemoSession(id)])
 ];
-test('final demo release: 10 public projects preserve real routed mix and bounded active mastering stages',()=>{
- assert.equal(builds.length,10);
+test('final demo release: 11 public projects preserve real routed mix and bounded active mastering stages',()=>{
+ assert.equal(builds.length,11);
  for(const [id,build] of builds){
   const project=build();project.publicDemo=true;
   if(id==='trap808')extendPublicDemoArrangement(project,id);
