@@ -106,6 +106,8 @@ export class AudioEngine {
       // playback and mixing (stability: no dropouts/crackles with many channels and plug-ins).
       const hint=this.wantedLatency||this.latencyNeed?.()||'interactive';this.wantedLatency=null;
       this.ctx=new AudioContext({latencyHint:hint});this.ctxLatencyHint=hint;
+      // Playback engine output device (I/O Setup > Output), kept per browser like Pro Tools' Playback Engine.
+      const sink=this.outputDevice?.();if(sink&&typeof this.ctx.setSinkId==='function')this.ctx.setSinkId(sink).catch(()=>{});
       try{await prepareStudioContext(this.ctx);this.graph=this.buildGraph(this.ctx);}catch(error){await this.ctx.close().catch(()=>{});this.ctx=null;this.graph=null;throw error;}
       this.master=this.graph.master; this.masterAnalyser=this.graph.analyser; this.channels=this.graph.channels;
     }
@@ -148,7 +150,8 @@ export class AudioEngine {
     highpass.connect(filter);eqLow.connect(eqMid);eqMid.connect(eqHigh);
     compressWet.connect(makeup);compInput.connect(compressDelay);compressDelay.delayTime.value=dynamicsLatency(ctx.sampleRate);compressDelay.connect(compressDry);compressDry.connect(makeup);
     // Trim / VCA offset (Pro Tools gold fader): pan → trim → volume fader. Pre-fader sends tap `pan`, so they skip it like the fader.
-    const trim=ctx.createGain();trim.gain.value=trackOffsetGain(this.getProject(),tr);pan.connect(trim);trim.connect(gain);gain.connect(analyser);
+    const trim=ctx.createGain();trim.gain.value=trackOffsetGain(this.getProject(),tr);pan.connect(trim);trim.connect(gain);input.gain.value=tr.polarity===true?-1:1; // Ø: polarity at the channel input, before inserts and every send.
+    gain.connect(analyser);
     const meterSplitter=master&&!(ctx instanceof OfflineAudioContext)?ctx.createChannelSplitter(2):null;
     const meterLeft=meterSplitter?ctx.createAnalyser():null,meterRight=meterSplitter?ctx.createAnalyser():null;
     if(meterSplitter){gain.connect(meterSplitter);meterLeft.fftSize=meterRight.fftSize=256;meterSplitter.connect(meterLeft,0);meterSplitter.connect(meterRight,1);}
@@ -271,6 +274,7 @@ export class AudioEngine {
       const ch=this.channels.get(tr.id);
       ch.gain.gain.setTargetAtTime(this.audible(tr)?dbGain(tr.volume):0,now,.015);
       ch.trim?.gain.setTargetAtTime(trackOffsetGain(this.getProject(),tr),now,.015);
+      ch.input.gain.setTargetAtTime(tr.polarity===true?-1:1,now,.005);
       ch.pan.pan.setTargetAtTime(tr.pan,now,.015);this.syncEffects(ch,tr,now);ch.delay.delayTime.setTargetAtTime(Math.min(2,60/this.getProject().bpm*(tr.effects?.echo?.division??.75)),now,.02);
     }
     this.routeGraph(this.ctx,this.graph);

@@ -21,6 +21,8 @@ export function decorateTrimVca(root,{project}){
       if(auto)auto.insertAdjacentHTML('afterend',html);else routing.insertAdjacentHTML('beforeend',html);
       if(vcas.length)routing.insertAdjacentHTML('afterend',`<select class="vca-assign" data-track-vca="${esc(t.id)}" aria-label="VCA de ${esc(t.name)}" title="VCA Master"><option value="">VCA · aucun</option>${vcas.map(v=>`<option value="${esc(v.id)}" ${t.vca===v.id?'selected':''}>VCA · ${esc(v.name)}</option>`).join('')}</select>`);
     }
+    const buttons=strip.querySelector('.mixer-buttons');
+    if(buttons&&!buttons.querySelector('[data-polarity]'))buttons.insertAdjacentHTML('afterbegin',`<button type="button" class="polarity ${t.polarity?'on':''}" data-polarity="${esc(t.id)}" aria-pressed="${t.polarity===true}" aria-label="Inverser la polarité de ${esc(t.name)}" title="Ø · inverser la polarité (phase) de la piste">Ø</button>`);
     const fader=strip.querySelector('.mixer-fader input[data-volume]');
     const label=strip.querySelector('[data-db]');
     strip.classList.toggle('trim-mode',trimMode(t));
@@ -58,9 +60,10 @@ export function installTrimVca({project,checkpoint,changed,render,toast,uid}){
   });
   document.addEventListener('dblclick',e=>{const el=e.target.closest?.('input[data-trim],input[data-vca-volume]');if(!el)return;e.preventDefault();checkpoint();el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}));},true);
   document.addEventListener('click',e=>{
-    const b=e.target.closest?.('[data-trim-toggle],[data-trim-coalesce],[data-vca-new],[data-vca-mute],[data-vca-coalesce],[data-vca-delete]');if(!b)return;
+    const b=e.target.closest?.('[data-polarity],[data-trim-toggle],[data-trim-coalesce],[data-vca-new],[data-vca-mute],[data-vca-coalesce],[data-vca-delete]');if(!b)return;
     const p=project();
-    if(b.dataset.trimToggle){const t=track(b.dataset.trimToggle);if(!t)return;checkpoint();t.automation??={mode:'off',curves:{}};if(t.automation.trim)delete t.automation.trim;else t.automation.trim=true;changed(true);render();toast(t.automation.trim?'Trim · fader doré : décale le niveau de '+t.name+' sans toucher à son automation.':'Trim désactivé · le décalage reste appliqué jusqu’au Coalesce.');}
+    if(b.dataset.polarity){const t=track(b.dataset.polarity);if(!t)return;checkpoint();if(t.polarity)delete t.polarity;else t.polarity=true;changed(true);render();}
+    else if(b.dataset.trimToggle){const t=track(b.dataset.trimToggle);if(!t)return;checkpoint();t.automation??={mode:'off',curves:{}};if(t.automation.trim)delete t.automation.trim;else t.automation.trim=true;changed(true);render();toast(t.automation.trim?'Trim · fader doré : décale le niveau de '+t.name+' sans toucher à son automation.':'Trim désactivé · le décalage reste appliqué jusqu’au Coalesce.');}
     else if(b.dataset.trimCoalesce){const t=track(b.dataset.trimCoalesce);if(!t)return;checkpoint();const db=coalesceTrim(t);changed(true);render();toast('Trim '+signed(db)+' fusionné dans le volume de '+t.name+'.');}
     else if(b.hasAttribute('data-vca-new')){try{checkpoint();const v=createVca(p,uid());changed(true);render();toast(v.name+' créé · choisis-le sous la sortie des pistes à piloter.');}catch(error){toast(error.message);}}
     else if(b.dataset.vcaMute){const v=vca(b.dataset.vcaMute);if(!v)return;checkpoint();v.mute=!v.mute;changed(true);render();}
