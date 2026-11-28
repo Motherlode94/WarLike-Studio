@@ -1,0 +1,37 @@
+// FORGE: four original processors filling gaps in Studio's rack. They are modelled on
+// how classic third-party studio plug-ins behave (no DAW stock plug-in as reference),
+// with WarLike names, panels and DSP; no vendor code, names or assets.
+// - FORGE PUNCH  : level-independent transient designer (Attack ±15 dB, Sustain ±24 dB,
+//                  output −20…+6 dB), the classic two-knob differential-envelope design.
+// - FORGE BANDS  : three-band compressor with free crossovers and per-band threshold,
+//                  ratio and gain, as in modern multiband dynamics plug-ins.
+// - FORGE CRUSH  : "level destroyer" compressor: Crush drives a brick-wall gain-reduction
+//                  stage with level-dependent release, Crunch adds makeup and transistor
+//                  grit, Darkness low-passes, fast/slow release, Mix for parallel use.
+// - FORGE TREMOR : tempo-synced rhythmic tremolo: Depth, Rate (musical divisions),
+//                  Shape, Groove (shuffle ↔ swing), Feel (rush ↔ drag), Accent, Width.
+const c=(key,name,min,max,step,def,unit='')=>({key,name,min,max,step,default:def,unit});
+const fx=(name,subtitle,description,controls)=>({name,subtitle,description,pack:'forge',color:'#d08a4e',defaultEnabled:false,engraving:name.split(' ')[1],controls});
+export const TREMOR_RATES=[[16,'4 mes.'],[8,'2 mes.'],[4,'1 mes.'],[2,'1/2'],[1,'1/4'],[.5,'1/8'],[.25,'1/16'],[2/3,'1/4 T'],[1/3,'1/8 T'],[1/6,'1/16 T']];
+export const TREMOR_SHAPES=['Sine','Triangle','Square','Saw ↓','Saw ↑','Pulse'];
+export const FORGE_EFFECTS={
+ forgepunch:fx('FORGE PUNCH','TRANSIENT DESIGNER','Façonne l’attaque et le maintien sans seuil : le traitement suit l’enveloppe du son quel que soit son niveau. Plus d’attaque pour faire claquer une caisse claire, moins de sustain pour retirer la pièce ou le repisse.',[
+  c('attack','Attack',-15,15,.5,0,'dB'),c('sustain','Sustain',-24,24,.5,0,'dB'),c('output','Output',-20,6,.5,0,'dB'),c('mix','Mix',0,1,.01,1,'%')]),
+ forgebands:fx('FORGE BANDS','MULTIBAND DYNAMICS','Compresseur trois bandes à filtres de séparation Linkwitz-Riley 24 dB/oct, dont la somme est plate quand rien ne compresse. Chaque bande a son seuil, son ratio et son gain.',[
+  c('lowX','Crossover bas',40,800,5,180,'Hz'),c('highX','Crossover haut',1000,12000,50,3200,'Hz'),
+  c('lowThreshold','Low threshold',-60,0,.5,-18,'dB'),c('lowRatio','Low ratio',1,20,.1,2.5,':1'),c('lowGain','Low gain',-12,12,.25,0,'dB'),
+  c('midThreshold','Mid threshold',-60,0,.5,-18,'dB'),c('midRatio','Mid ratio',1,20,.1,2,':1'),c('midGain','Mid gain',-12,12,.25,0,'dB'),
+  c('highThreshold','High threshold',-60,0,.5,-20,'dB'),c('highRatio','High ratio',1,20,.1,2,':1'),c('highGain','High gain',-12,12,.25,0,'dB'),
+  c('attack','Attack',.1,100,.1,10,'ms'),c('release','Release',10,1000,5,150,'ms'),c('mix','Mix',0,1,.01,1,'%'),c('output','Output',-12,12,.25,0,'dB')]),
+ forgecrush:fx('FORGE CRUSH','LEVEL DESTROYER','Compression extrême et grain de transistor pour batteries énormes, boucles sales ou un halo vintage à petite dose. Crush pousse l’étage de réduction de gain, Crunch rajoute du gain et de la saturation, Darkness arrondit les aigus.',[
+  c('crush','Crush',0,1,.01,.35,'%'),c('crunch','Crunch',0,1,.01,.3,'%'),c('darkness','Darkness',0,1,.01,.2,'%'),c('release','Release',0,1,1,0,'release2'),c('mix','Mix',0,1,.01,1,'%'),c('output','Output',-24,6,.5,-6,'dB')]),
+ forgetremor:fx('FORGE TREMOR','RHYTHMIC TREMOLO','Trémolo calé sur le tempo du morceau : du trémolo d’ampli au découpage rythmique. Groove ajoute shuffle ou swing, Feel fait pousser ou traîner, Accent renforce le premier temps, Width décale gauche et droite.',[
+  c('depth','Depth',0,1,.01,.6,'%'),c('rate','Rate',0,TREMOR_RATES.length-1,1,5,'tdiv'),c('shape','Shape',0,TREMOR_SHAPES.length-1,1,0,'tshape'),c('groove','Groove',-1,1,.05,0,'groove'),c('feel','Feel',-20,20,1,0,'ms'),c('accent','Accent',0,1,.01,0,'%'),c('width','Width',0,1,.01,0,'%'),c('output','Output',-12,12,.25,0,'dB')])
+};
+export const FORGE_PRESETS={
+ forgepunch:[['Caisse qui claque',{attack:8,sustain:-4,output:-2}],['Kick serré',{attack:5,sustain:-10,output:0}],['Room retirée',{attack:0,sustain:-14,output:2}],['Overheads ouverts',{attack:-3,sustain:8,output:-4}],['Guitare acoustique douce',{attack:-6,sustain:2,output:1}],['808 plus long',{attack:0,sustain:9,output:-5}]],
+ forgebands:[['Bus batterie',{lowThreshold:-20,lowRatio:3,midThreshold:-16,midRatio:2,highThreshold:-22,highRatio:2.5}],['Voix dure apprivoisée',{lowX:250,highX:4500,lowThreshold:-24,lowRatio:2,midThreshold:-30,midRatio:3,highThreshold:-32,highRatio:4,highGain:-1}],['Basse tenue',{lowX:120,highX:1500,lowThreshold:-22,lowRatio:4,midThreshold:-18,midRatio:2,midGain:1}],['Master léger',{lowThreshold:-14,lowRatio:1.6,midThreshold:-14,midRatio:1.4,highThreshold:-16,highRatio:1.5,attack:20,release:250}],['De-mud',{lowX:300,highX:6000,lowThreshold:-26,lowRatio:3,lowGain:-1.5}]],
+ forgecrush:[['Pièce énorme',{crush:.7,crunch:.45,darkness:.35,release:1,mix:.55,output:-8}],['Boucle sale',{crush:.85,crunch:.7,darkness:.5,release:0,mix:1,output:-12}],['Halo vintage',{crush:.25,crunch:.15,darkness:.25,release:1,mix:.3,output:-3}],['Gating extrême',{crush:1,crunch:.6,darkness:.1,release:0,mix:1,output:-14}],['Voix grésillante',{crush:.45,crunch:.55,darkness:.6,release:0,mix:.4,output:-6}]],
+ forgetremor:[['Trémolo d’ampli',{depth:.45,rate:5,shape:0}],['Découpe 1/16',{depth:1,rate:6,shape:2}],['Pulsation swing',{depth:.8,rate:5,shape:5,groove:.5}],['Pompe sidechain',{depth:.75,rate:4,shape:3,accent:.2}],['Pan Rhodes',{depth:.5,rate:4,shape:0,width:1}],['Triolets hachés',{depth:.9,rate:8,shape:2,feel:-6}]]
+};
+export const FORGE_PACK={name:'FORGE',label:'FORGE / DYNAMIQUE & RYTHME',color:'#d08a4e',description:'Transitoires, multibande, compression destructrice et trémolo rythmique.',modules:Object.keys(FORGE_EFFECTS),instruments:[]};

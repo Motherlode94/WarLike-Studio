@@ -1,10 +1,10 @@
 // Visual grouping only. No DSP parameters or signal paths are created here.
 const byKind={
  eq:'sculpt prism vectoreq circuiteq voxaireq tilteq notch alterfilter exoair harditilt hardivoice elianaveil',
- dynamics:'glue vectorcomp vectorlimit circuitbus voxlevel hush sibil exostrip exofocus hardibus hardivocalcomp hardideess elianaembrace elianaguard',
+ dynamics:'glue vectorcomp vectorlimit circuitbus voxlevel hush sibil exostrip exofocus hardibus hardivocalcomp hardideess elianaembrace elianaguard forgepunch forgebands forgecrush',
  space:'aura exospace voxambience eliananest',
  echo:'echo slap relay alterecho',
- modulation:'orbit sway phase ring alterdouble voxdoubler hardistage hardidoubler',
+ modulation:'orbit sway phase ring alterdouble voxdoubler hardistage hardidoubler forgetremor',
  drive:'color ember circuitcolor voxwarm harditape',
  vocal:'voxtune voxclean voxmicmodel'
 };
@@ -48,7 +48,7 @@ export function effectHardwareIdentity(id,definition){
   throw Error('Identité matérielle de plugin invalide.');
  const seed=[...id].reduce((n,char)=>((n*33)^char.charCodeAt(0))>>>0,5381);
  const hue=seed%360;
- const engraving=id.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+ const engraving=definition.engraving||id.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
  const serial=String(seed%10000).padStart(4,'0');
  const geometry=['console','rack','pedal','module'][seed%4];
  const accent='hsl('+hue+' 68% 75%)';

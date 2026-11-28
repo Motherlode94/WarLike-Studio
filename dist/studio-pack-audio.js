@@ -16,7 +16,8 @@ export async function prepareStudioContext(ctx){if(!ctx.audioWorklet)return;if(!
  ctx.audioWorklet.addModule(new URL('./vocal-worklet.js?v=0.14.0',import.meta.url)),
  ctx.audioWorklet.addModule(new URL('./voice-shift-worklet.js',import.meta.url)),
  ctx.audioWorklet.addModule(new URL('./vector-limit-worklet.js',import.meta.url)),
- ctx.audioWorklet.addModule(new URL('./compressor-worklet.js',import.meta.url))
+ ctx.audioWorklet.addModule(new URL('./compressor-worklet.js',import.meta.url)),
+ ctx.audioWorklet.addModule(new URL('./forge-worklet.js',import.meta.url))
  ]).catch(error=>{prepared.delete(ctx);throw error;});prepared.set(ctx,task);}await prepared.get(ctx);}
 export function createStudioEffects(ctx,scope,types=null){const modules={},node=(kind,...args)=>scope.node(kind,...args),join=(a,b)=>a.connect(b);
  for(const id of Object.keys(STUDIO_EFFECTS)){if(types&&!types.includes(id))continue;if(id==='voxaireq'||id==='voxambience'){modules[id]=createVoxBC(ctx,scope,id);continue;}const m=modules[id]={input:node('createGain'),output:node('createGain'),bindings:{}};

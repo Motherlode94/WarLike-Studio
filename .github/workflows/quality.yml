@@ -38,6 +38,7 @@ jobs:
           node tests/browser-smoke.mjs
           node tests/reference-workspace-browser.mjs
           node tests/effects-dsp-browser.mjs
+          node tests/forge-dsp-browser.mjs
           node tests/instrument-dsp-browser.mjs
           node tests/recording-browser.mjs
           node tests/recording-count-in-browser.mjs

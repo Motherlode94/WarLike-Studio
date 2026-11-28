@@ -299,7 +299,7 @@ export class AudioEngine {
     if(this.loop&&!this.recordingTrackId){const b=this.playbackLoopBounds();if(this.position<b.start||this.position>=b.end)this.position=b.start;}
     const when=startAt??this.ctx.currentTime+.06;
     if(!Number.isFinite(when)||when<this.ctx.currentTime+.02)throw Error('Le départ audio prévu est dépassé. Relance la prise.');
-    this.playStartAt=when;this.startTime=when-this.position*this.stepDuration;
+    this.playStartAt=when;this.startTime=when-this.position*this.stepDuration;this.applyTransportOrigin(this.graph,this.startTime,this.ctx);
     this.scheduledStep=Math.ceil(this.position); this.playing=true;
     if(!this.patternMode&&!this.clipPreview)this.schedulePartialAudio(this.position);this.scheduleAutomation(this.ctx,this.graph,this.position/16,this.takePreview?.range?.end??this.getProject().bars,when);
     try{this.scheduler();if(this.playing)this.timer=setInterval(()=>{try{this.scheduler();}catch(error){this.pause();this.onError?.(error);}},25);}catch(error){this.pause();throw error;}
@@ -346,7 +346,7 @@ export class AudioEngine {
       if(hardRecovery&&this.loop&&!this.patternMode&&!this.clipPreview){
         const local=loopPosition(this.scheduledStep,this.playbackLoopBounds());
         const resumeAt=now+.03;
-        this.startTime=resumeAt-local*sd;this.scheduledStep=local;
+        this.startTime=resumeAt-local*sd;this.scheduledStep=local;this.applyTransportOrigin(this.graph,this.startTime,this.ctx);
         this.schedulePartialAudio(local);
         this.scheduleAutomation(this.ctx,this.graph,local/16,p.bars,resumeAt);
       }
@@ -454,6 +454,8 @@ export class AudioEngine {
     if(live&&clipId){if(!this.audioLevels.has(clipId))this.audioLevels.set(clipId,new Set());this.audioLevels.get(clipId).add(level);src.addEventListener('ended',()=>{const nodes=this.audioLevels.get(clipId);nodes?.delete(level);if(nodes?.size===0)this.audioLevels.delete(clipId);});}
     src.start(t,offset,duration*rate);if(live)this.remember(src);
   }
+  // Tempo-synced processors (FORGE TREMOR) follow the song grid: origin = context time of step 0.
+  applyTransportOrigin(graph,origin,ctx){if(!graph||!Number.isFinite(origin))return;ctx.__songOrigin=origin;const now=ctx.currentTime,visit=ch=>{for(const m of Object.values(ch.pack?.modules||{}))m.setOrigin?.(origin,now);for(const child of ch.instanceChannels?.values()||[])visit(child);};for(const ch of graph.channels.values())visit(ch);}
   clipVoice(tr,clip,asset){const plan=voicePlan(tr,clip,asset,this.elasticCache??=new Map());if(plan.preview)this.renderElastic(tr,clip,asset);return plan;}
   // Background WSOLA render of an elastic clip, cached per file, ratio and algorithm.
   renderElastic(tr,clip,asset){
@@ -492,6 +494,7 @@ export class AudioEngine {
     const ctx=new OfflineAudioContext(2,Math.ceil(duration*sampleRate),sampleRate);await renderer.prepareInstruments(ctx,p);await prepareStudioContext(ctx);const graph=renderer.buildGraph(ctx,{captureId,preFader});
     for(const tr of p.tracks)for(const clip of tr.clips)if(clip.audioId&&!clip.muted&&clip.start*16<start&&(clip.start+clip.length)*16>start){const a=getAssets().get(clip.audioId);if(a){const v=renderer.clipVoice(tr,clip,a);renderer.audioVoice(ctx,graph.channels.get(tr.id).input,v.buffer,.01,v.offset(clip.sourceOffset||0,(start-clip.start*16)*sd),Math.min((clip.start+clip.length)*16-start,end-start)*sd,false,clip.gainDb,clip.id,{...clip,total:clip.length*16*sd,elapsed:(start-clip.start*16)*sd,rate:v.rate});}}
     renderer.scheduleAutomation(ctx,graph,startBar,endBar,.01);
+    renderer.applyTransportOrigin(graph,.01-start*sd,ctx);
     try{const buffer=await renderScheduled(ctx,{start,end,stepSeconds:sd,signal,schedule:i=>renderer.scheduleStep(ctx,graph.channels,i,.01+(i-start)*sd,false,.01)});signal?.throwIfAborted();return buffer;}finally{for(const ch of graph.channels.values())renderer.disposeChannel(ch);for(const split of graph.mastering.splitNodes.values())split.dispose();for(const stage of graph.mastering.effects.values())stage.dispose();graph.mastering.peakProcessor?.dispose();graph.mastering.press?.dispose();}
   }
   async exportWav(options={}){
