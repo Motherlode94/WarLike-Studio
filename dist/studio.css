@@ -190,3 +190,7 @@ dialog{background:#303747;border:1px solid #9883b2;color:#dce3f0;border-radius:5
 @media(max-width:420px){
  .project-home .project-home-footer{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Tab to Transient toggle (tab-to-transient.js), Pro Tools edit-window style */
+.nudge-controls .tab-transient-toggle{width:auto;padding:0 6px;font:9px Consolas,monospace;letter-spacing:.04em}
+.nudge-controls .tab-transient-toggle[aria-pressed="true"]{background:#5c7aa0;border-color:#9fbbe0;color:#fff}

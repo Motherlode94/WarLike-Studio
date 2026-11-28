@@ -10,6 +10,11 @@
 //                  grit, Darkness low-passes, fast/slow release, Mix for parallel use.
 // - FORGE TREMOR : tempo-synced rhythmic tremolo: Depth, Rate (musical divisions),
 //                  Shape, Groove (shuffle ↔ swing), Feel (rush ↔ drag), Accent, Width.
+// - FORGE RIDE   : automatic level rider (the classic vocal-rider plug-in idea): moves the
+//                  gain toward a Target within a Range, only while the signal is above
+//                  Sensitivity, zero latency, no compression artefacts.
+// - FORGE LOW    : psychoacoustic bass: harmonics of the bass below Frequency so an 808 or
+//                  a sub stays audible on phones and laptops (missing-fundamental effect).
 const c=(key,name,min,max,step,def,unit='')=>({key,name,min,max,step,default:def,unit});
 const fx=(name,subtitle,description,controls)=>({name,subtitle,description,pack:'forge',color:'#d08a4e',defaultEnabled:false,engraving:name.split(' ')[1],controls});
 export const TREMOR_RATES=[[16,'4 mes.'],[8,'2 mes.'],[4,'1 mes.'],[2,'1/2'],[1,'1/4'],[.5,'1/8'],[.25,'1/16'],[2/3,'1/4 T'],[1/3,'1/8 T'],[1/6,'1/16 T']];
@@ -32,7 +37,11 @@ export const FORGE_EFFECTS={
   c('crossover','Crossover',80,5000,10,600,'Hz'),c('lowStyle','Low style',0,3,1,0,'hstyle'),c('lowDrive','Low drive',0,30,.5,6,'dB'),c('lowLevel','Low level',-18,6,.25,0,'dB'),
   c('highStyle','High style',0,3,1,1,'hstyle'),c('highDrive','High drive',0,30,.5,6,'dB'),c('highLevel','High level',-18,6,.25,0,'dB'),c('presence','Presence',-12,12,.5,0,'dB'),c('mix','Mix',0,1,.01,1,'%'),c('output','Output',-18,6,.25,0,'dB')]),
  forgeshards:fx('FORGE SHARDS','GRANULAR PITCH ECHO','Écho granulaire : le son est découpé en fragments (Splice), transposés (Pitch), joués à l’endroit ou à l’envers, retardés (Delay) et recyclés (Recycle) pour des spirales qui montent ou descendent.',[
-  c('pitch','Pitch',-24,24,1,12,'st'),c('splice','Splice',20,1500,5,350,'ms'),c('delay','Delay',0,2000,5,0,'ms'),c('recycle','Recycle',0,.9,.01,.25,'%'),c('reverse','Reverse',0,1,1,1,'direction'),c('mix','Mix',0,1,.01,.3,'%'),c('output','Output',-12,6,.25,0,'dB')])
+  c('pitch','Pitch',-24,24,1,12,'st'),c('splice','Splice',20,1500,5,350,'ms'),c('delay','Delay',0,2000,5,0,'ms'),c('recycle','Recycle',0,.9,.01,.25,'%'),c('reverse','Reverse',0,1,1,1,'direction'),c('mix','Mix',0,1,.01,.3,'%'),c('output','Output',-12,6,.25,0,'dB')]),
+ forgeride:fx('FORGE RIDE','LEVEL RIDER','Pousse ou baisse automatiquement le fader pour garder la voix (ou une basse, un dialogue) au niveau Target, comme un ingé qui suit le texte au fader. Rien ne bouge sous le seuil Sensitivity (respirations, silences). Range limite la course, Speed règle la réactivité. Aucune compression, aucune latence.',[
+  c('target','Target',-40,0,.5,-18,'dB'),c('rangeUp','Range +',0,12,.5,6,'dB'),c('rangeDown','Range −',0,12,.5,6,'dB'),c('sensitivity','Sensitivity',-70,-20,1,-45,'dB'),c('speed','Speed',0,1,.01,.5,'%'),c('output','Output',-12,12,.25,0,'dB')]),
+ forgelow:fx('FORGE LOW','PSYCHOACOUSTIC BASS','Génère les harmoniques de la basse sous Frequency : l’oreille reconstitue la fondamentale, et le 808 ou la sub restent audibles sur téléphone et ordinateur portable. Harmonics dose l’effet, Original règle la vraie basse (à baisser pour gagner de la marge), Character choisit des harmoniques paires (rondes) ou impaires (mordantes).',[
+  c('frequency','Frequency',40,250,1,90,'Hz'),c('harmonics','Harmonics',-24,12,.25,-6,'dB'),c('original','Original',-24,6,.25,0,'dB'),c('character','Character',0,1,.01,.35,'%'),c('output','Output',-12,6,.25,0,'dB')])
 };
 export const FORGE_PRESETS={
  forgepunch:[['Caisse qui claque',{attack:8,sustain:-4,output:-2}],['Kick serré',{attack:5,sustain:-10,output:0}],['Room retirée',{attack:0,sustain:-14,output:2}],['Overheads ouverts',{attack:-3,sustain:8,output:-4}],['Guitare acoustique douce',{attack:-6,sustain:2,output:1}],['808 plus long',{attack:0,sustain:9,output:-5}]],
@@ -42,4 +51,6 @@ export const FORGE_PRESETS={
 };
 FORGE_PRESETS.forgeheat=[['Chaleur à lampes',{lowStyle:0,lowDrive:6,highStyle:0,highDrive:4,mix:1}],['Basse qui grogne',{crossover:200,lowStyle:2,lowDrive:14,lowLevel:-4,highStyle:1,highDrive:2}],['Voix qui mord',{crossover:1800,lowStyle:1,lowDrive:3,highStyle:2,highDrive:12,highLevel:-3,presence:2,mix:.6}],['Batterie bande',{lowStyle:1,lowDrive:9,highStyle:1,highDrive:8,mix:.8,output:-3}],['Fuzz parallèle',{lowStyle:3,lowDrive:20,highStyle:3,highDrive:22,mix:.3,output:-4}]];
 FORGE_PRESETS.forgeshards=[['Échos cristallins',{pitch:12,splice:600,delay:0,recycle:.45,reverse:1,mix:.35}],['Spirale descendante',{pitch:-12,splice:500,recycle:.6,reverse:0,mix:.3}],['Halo de quinte',{pitch:7,splice:180,recycle:.2,reverse:0,mix:.2}],['Reverse voix',{pitch:0,splice:900,delay:150,recycle:.25,reverse:1,mix:.4}],['Paillettes',{pitch:24,splice:80,recycle:.35,reverse:1,mix:.18}]];
-export const FORGE_PACK={name:'FORGE',label:'FORGE / DYNAMIQUE & RYTHME',color:'#d08a4e',description:'Transitoires, multibande, compression destructrice, trémolo rythmique, saturation multibande et écho granulaire.',modules:Object.keys(FORGE_EFFECTS),instruments:[]};
+FORGE_PRESETS.forgeride=[['Voix lead',{target:-18,rangeUp:6,rangeDown:6,sensitivity:-45,speed:.5}],['Rap rapide',{target:-16,rangeUp:4,rangeDown:8,sensitivity:-40,speed:.8}],['Ballade douce',{target:-20,rangeUp:8,rangeDown:4,sensitivity:-50,speed:.25}],['Podcast / dialogue',{target:-20,rangeUp:10,rangeDown:10,sensitivity:-50,speed:.4}],['Basse régulière',{target:-16,rangeUp:4,rangeDown:4,sensitivity:-42,speed:.35}]];
+FORGE_PRESETS.forgelow=[['808 sur téléphone',{frequency:80,harmonics:-3,original:0,character:.3}],['Sub plus propre (marge)',{frequency:70,harmonics:-2,original:-6,character:.2}],['Basse qui mord',{frequency:140,harmonics:-4,original:0,character:.75}],['Kick rond',{frequency:100,harmonics:-8,original:0,character:.1}],['Discret (mix)',{frequency:90,harmonics:-12,original:0,character:.35}]];
+export const FORGE_PACK={name:'FORGE',label:'FORGE / DYNAMIQUE & RYTHME',color:'#d08a4e',description:'Transitoires, multibande, compression destructrice, trémolo rythmique, saturation multibande, écho granulaire, rider de niveau et basse psychoacoustique.',modules:Object.keys(FORGE_EFFECTS),instruments:[]};

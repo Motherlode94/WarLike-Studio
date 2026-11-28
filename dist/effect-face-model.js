@@ -1,11 +1,11 @@
 // Visual grouping only. No DSP parameters or signal paths are created here.
 const byKind={
  eq:'sculpt prism vectoreq circuiteq voxaireq tilteq notch alterfilter exoair harditilt hardivoice elianaveil',
- dynamics:'glue vectorcomp vectorlimit circuitbus voxlevel hush sibil exostrip exofocus hardibus hardivocalcomp hardideess elianaembrace elianaguard forgepunch forgebands forgecrush',
+ dynamics:'glue vectorcomp vectorlimit circuitbus voxlevel hush sibil exostrip exofocus hardibus hardivocalcomp hardideess elianaembrace elianaguard forgepunch forgebands forgecrush forgeride',
  space:'aura exospace voxambience eliananest',
  echo:'echo slap relay alterecho forgeshards',
  modulation:'orbit sway phase ring alterdouble voxdoubler hardistage hardidoubler forgetremor',
- drive:'color ember circuitcolor voxwarm harditape forgeheat',
+ drive:'color ember circuitcolor voxwarm harditape forgeheat forgelow',
  vocal:'voxtune voxclean voxmicmodel'
 };
 const names={eq:'SPECTRE / FILTRES',dynamics:'DYNAMIQUE / CONTRÔLE',space:'ESPACE / RÉVERBÉRATION',echo:'TEMPS / RÉPÉTITIONS',modulation:'MOUVEMENT / STÉRÉO',drive:'HARMONIQUES / GRAIN',vocal:'VOIX / CORRECTION',generic:'TRAITEMENT AUDIO'};

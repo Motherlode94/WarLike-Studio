@@ -118,6 +118,7 @@ import {normaliseVcas} from './trim-vca.js';
 import {applyTce,ELASTIC_MODES,elasticMode,clipStretch} from './elastic-audio.js';
 import {decorateTrimVca,installTrimVca} from './trim-vca-ui.js';
 import {installStripSilence} from './strip-silence.js';
+import {installTabToTransient} from './tab-to-transient.js';
 import {normaliseMarkers,renderMarkerFlags,installMarkers} from './markers.js';
 import {normaliseGroups,linkVolume,linkState,linkAutomationMode} from './mix-groups.js';
 import {decorateGroups,installGroups} from './mix-groups-ui.js';
@@ -1639,6 +1640,7 @@ engine.outputDevice=()=>{try{return localStorage.getItem(OUTPUT_DEVICE_KEY)||'';
 document.addEventListener('click',e=>{if(e.target.closest?.('[data-io-open]'))ioSetup.open();});
 const markers=installMarkers({project:()=>project,modal,checkpoint,changed,toast,uid,seek:step=>{engine.seek(step);updateTransport();},position:()=>engine.getPosition()});
 const stripSilence=installStripSilence({project:()=>project,track:()=>currentTrack(),clip:()=>currentClip(),assets:()=>assets,stretch:clipStretch,modal,close:()=>$('modal').close(),checkpoint,changed,toast,uid});
+const tabToTransient=installTabToTransient({project:()=>project,track:()=>currentTrack(),clip:()=>currentClip(),assets:()=>assets,stretch:clipStretch,toast,active:()=>view==='arrange'&&!$('modal').open&&!recording,seek:step=>{engine.seek(step);updateTransport();},position:()=>engine.getPosition()});
 const mixGroups=installGroups({project:()=>project,modal,checkpoint,changed,toast,uid});
 // Alt / Option suspends group links for the current gesture (Pro Tools).
 let groupSuspend=false;document.addEventListener('pointerdown',e=>{groupSuspend=e.altKey;},true);document.addEventListener('keydown',e=>{if(e.key==='Alt')groupSuspend=true;},true);document.addEventListener('keyup',e=>{if(e.key==='Alt')groupSuspend=false;},true);

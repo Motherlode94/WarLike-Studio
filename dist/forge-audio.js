@@ -32,6 +32,16 @@ export function createForgeEffects(ctx,scope,types=null){
     if(id==='forgepunch'){m.proc=worklet(ctx,scope,'forge-punch');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);}
     if(id==='forgecrush'){m.proc=worklet(ctx,scope,'forge-crush');m.dark=node('createBiquadFilter');m.dark.type='lowpass';m.dark.Q.value=.6;m.input.connect(m.proc);m.proc.connect(m.dark);m.dark.connect(m.wet);m.input.connect(m.dry);}
     if(id==='forgetremor'){m.proc=worklet(ctx,scope,'forge-tremor');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);m.setOrigin=(origin,now)=>m.proc.parameters.get('origin').setValueAtTime(origin,now);if(Number.isFinite(ctx.__songOrigin))m.proc.parameters.get('origin').value=ctx.__songOrigin;}
+    if(id==='forgeride'){m.proc=worklet(ctx,scope,'forge-ride');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);m.ride=0;m.proc.port.onmessage=e=>{if(e.data?.type==='ride')m.ride=e.data.db;};}
+    if(id==='forgelow'){
+      // Bass below Frequency → original level + harmonics generator; above → untouched. LR4 split sums flat.
+      m.lp=lr4(scope,'lowpass',m.input);m.hp=lr4(scope,'highpass',m.input);m.sum=node('createGain');m.hp.out.connect(m.sum);
+      m.original=node('createGain');m.lp.out.connect(m.original);m.original.connect(m.sum);
+      m.proc=worklet(ctx,scope,'forge-low');m.lp.out.connect(m.proc);
+      // Keep harmonics only: high-pass above the fundamental (also removes the T2/T4 offset), low-pass the top.
+      m.hHP=lr4(scope,'highpass',m.proc);m.hLP=lr4(scope,'lowpass',m.hHP.out);m.harm=node('createGain');m.hLP.out.connect(m.harm);m.harm.connect(m.sum);
+      m.sum.connect(m.wet);m.input.connect(m.dry);
+    }
     if(id==='forgeshards'){m.proc=worklet(ctx,scope,'forge-shards');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);}
     if(id==='forgeheat'){
       m.lp=lr4(scope,'lowpass',m.input);m.hp=lr4(scope,'highpass',m.input);m.sum=node('createGain');m.dc=node('createBiquadFilter');m.dc.type='highpass';m.dc.frequency.value=12;m.dc.Q.value=BUTTERWORTH_Q_DB;
@@ -62,6 +72,8 @@ export function syncForgeEffect(id,m,s,bpm,now=0,initial=false){
     // Darkness 0 → open (18 kHz), 1 → 900 Hz, on a log scale.
     set(m.dark.frequency,Math.min(18000*(900/18000)**s.darkness,m.input.context.sampleRate*.45));}
   if(id==='forgetremor'){for(const k of ['depth','groove','feel','accent','width'])set(p(k),s[k]);p('shape').setValueAtTime(s.shape,now);p('rate').setValueAtTime(TREMOR_RATES[Math.round(s.rate)]?.[0]??.5,now);p('bpm').setValueAtTime(bpm||120,now);}
+  if(id==='forgeride'){for(const k of ['target','rangeUp','rangeDown','sensitivity','speed'])set(p(k),s[k]);}
+  if(id==='forgelow'){const nyq=m.input.context.sampleRate*.45,f=Math.min(s.frequency,nyq);m.lp.set(f,now,initial);m.hp.set(f,now,initial);m.hHP.set(f,now,initial);m.hLP.set(Math.min(f*7,nyq),now,initial);set(p('character'),s.character);p('frequency').setValueAtTime(f,now);set(m.original.gain,db(s.original));set(m.harm.gain,on?db(s.harmonics):0);}
   if(id==='forgeshards'){set(p('pitch'),s.pitch);set(p('splice'),s.splice);set(p('delay'),s.delay);set(p('recycle'),on?s.recycle:0);p('reverse').setValueAtTime(s.reverse>=.5?1:0,now);}
   if(id==='forgeheat'){
     const x=Math.min(s.crossover,m.input.context.sampleRate*.4);m.lp.set(x,now,initial);m.hp.set(x,now,initial);set(m.presence.gain,s.presence);

@@ -37,6 +37,17 @@ const r=await p.evaluate(async()=>{
  // SHARDS: +12 semitones forward doubles the frequency.
  const sh=await run('forgeshards',{pitch:12,splice:200,recycle:0,reverse:0,mix:1,delay:0},tone2(440,.3),1);out.shardsOctave=+(harm(sh,880)-harm(sh,440)).toFixed(1);
  const shr=await run('forgeshards',{pitch:0,splice:300,recycle:0,reverse:1,mix:1},tone2(440,.3),1);out.shardsReverse440=+(harm(shr,440)-harm(sh,440)).toFixed(1);
+ // RIDE: a phrase at −30 dB RMS then −10 dB RMS (sine, RMS = peak −3 dB), target −18, range ±6:
+ // quiet part ridden +6 (clamped), loud part −6 (clamped); a −50 dB gap below Sensitivity holds.
+ const steps=(parts)=>ctx=>{const buf=ctx.createBuffer(2,ctx.length,sr);for(let c=0;c<2;c++){const d=buf.getChannelData(c);let t=0;for(const [sec,dbRms] of parts){const a=10**((dbRms+3.01)/20);for(let i=0;i<sec*sr&&t<d.length;i++,t++)d[t]=a*Math.sin(2*Math.PI*220*t/sr);}}return buf;};
+ const ride=await run('forgeride',{target:-18,rangeUp:6,rangeDown:6,sensitivity:-45,speed:.7},steps([[1,-30],[.6,-60],[1.4,-10]]),3);
+ out.ride={quiet:+(rms(ride,.7,.95)+30).toFixed(2),gap:+(rms(ride,1.3,1.55)+60).toFixed(2),loud:+(rms(ride,2.6,2.95)+10).toFixed(2)};
+ const ride2=await run('forgeride',{target:-18,rangeUp:12,rangeDown:12,sensitivity:-45,speed:.7},steps([[2,-24]]),2);out.ride.toTarget=+(rms(ride2,1.5,1.95)).toFixed(2);
+ // LOW: a 60 Hz sine below Frequency gets 120/180 Hz harmonics; a 1 kHz tone passes untouched; Original −24 dB cuts the 60 Hz.
+ const low=await run('forgelow',{frequency:90,harmonics:0,original:0,character:.5},tone2(60,.3),1);out.low={h2:+(harm(low,120)-harm(low,60)).toFixed(1),h3:+(harm(low,180)-harm(low,60)).toFixed(1)};
+ const lowQuiet=await run('forgelow',{frequency:90,harmonics:0,original:0,character:.5},tone2(60,.03),1);out.low.levelProportional=+((harm(low,120)-harm(lowQuiet,120))).toFixed(1);
+ const hi=await run('forgelow',{frequency:90,harmonics:0,original:0},tone2(1000,.3),1);out.low.highPass=+(rms(hi,.4,.9)-rms(await run('forgelow',{mix:0},tone2(1000,.3),1),.4,.9)).toFixed(2);
+ const cut=await run('forgelow',{frequency:90,harmonics:-24,original:-24},tone2(60,.3),1);out.low.originalCut=+(harm(cut,60)-harm(low,60)).toFixed(1);
  return out;});
 try{
  for(const level of ['0.8','0.08']){const x=r['punch'+level];assert.ok(x.attackPeakGain>9&&x.attackPeakGain<13,'punch attack '+level);assert.ok(Math.abs(x.tailGainSustain+18)<1.5,'punch sustain '+level);}
@@ -47,5 +58,7 @@ assert.ok(Math.abs(r['punch0.8'].attackPeakGain-r['punch0.08'].attackPeakGain)<.
  assert.ok(r.tremor.open>-17&&r.tremor.closed<-60&&r.tremor.open2>-17,'tremor follows the beat grid');assert.ok(r.tremorSwing.openLate>-17&&r.tremorSwing.closedLate<-60,'swing delays the second pulse');
  assert.ok(Math.abs(r.heatQuietGain)<.5,'HEAT clean when quiet '+r.heatQuietGain);assert.ok(Math.abs(r.heatSplitFlat)<.1,'HEAT split flat');assert.ok(r.heatTubeH2>-40,'tube adds even harmonics');
  assert.ok(r.shardsOctave>20,'SHARDS +12 st doubles the pitch '+r.shardsOctave);assert.ok(r.shardsReverse440>20,'reverse grains keep pitch 0');
- assert.deepEqual(errors,[]);console.log('PASS: FORGE punch level-independent, bands flat sum, crush levelling/darkness, tremor tempo grid and swing, heat clean/harmonics, shards pitch and reverse',JSON.stringify(r));
+ assert.ok(Math.abs(r.ride.quiet-6)<1,'RIDE lifts a quiet phrase by the +range '+r.ride.quiet);assert.ok(Math.abs(r.ride.loud+6)<1,'RIDE pulls a loud phrase by the −range '+r.ride.loud);assert.ok(Math.abs(r.ride.gap-r.ride.quiet)<1.5,'RIDE holds under Sensitivity '+r.ride.gap);assert.ok(Math.abs(r.ride.toTarget+18)<1,'RIDE reaches Target inside range '+r.ride.toTarget);
+ assert.ok(r.low.h2>-14&&r.low.h3>-14,'LOW generates 2nd/3rd harmonics '+JSON.stringify(r.low));assert.ok(Math.abs(r.low.levelProportional-20)<2,'LOW harmonics follow the bass level');assert.ok(Math.abs(r.low.highPass)<.2,'LOW leaves the top untouched');assert.ok(r.low.originalCut<-10,'LOW Original lowers the band below Frequency (LR4 24 dB/oct slope)');
+ assert.deepEqual(errors,[]);console.log('PASS: FORGE punch level-independent, bands flat sum, crush levelling/darkness, tremor tempo grid and swing, heat clean/harmonics, shards pitch and reverse, ride range/hold/target, low harmonics',JSON.stringify(r));
 }finally{await b.close();}

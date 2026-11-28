@@ -90,7 +90,55 @@ class ForgeShards extends AudioWorkletProcessor{
     return this.alive;
   }
 }
+// Level rider: RMS (30 ms) of the linked channels; while it is above Sensitivity the gain
+// glides (in dB) toward Target − level, clamped to [−Range−, +Range+]; below Sensitivity
+// it holds, so breaths and gaps are not pulled up. Zero latency, gain smoothed per sample.
+class ForgeRide extends AudioWorkletProcessor{
+  static get parameterDescriptors(){const k=(name,def,min,max)=>({name,defaultValue:def,minValue:min,maxValue:max,automationRate:'k-rate'});return [k('target',-18,-40,0),k('rangeUp',6,0,12),k('rangeDown',6,0,12),k('sensitivity',-45,-70,-20),k('speed',.5,0,1)];}
+  constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;};this.ms=0;this.rideDb=0;this.rms=coef(.03,sampleRate);this.report=0;}
+  process(inputs,outputs,params){
+    const input=inputs[0],output=outputs[0];if(!input.length)return this.alive;
+    const target=params.target[0],up=params.rangeUp[0],down=params.rangeDown[0],sens=params.sensitivity[0],speed=params.speed[0];
+    // Speed 0 → 600 ms, 1 → 40 ms (log), the ride time constant.
+    const tau=.6*(.04/.6)**speed,glide=coef(tau,sampleRate),n=input[0].length,ch=Math.min(input.length,output.length);
+    for(let i=0;i<n;i++){
+      let sq=0;for(let c=0;c<ch;c++)sq+=input[c][i]*input[c][i];sq/=Math.max(1,ch);
+      this.ms=sq+(this.ms-sq)*this.rms;
+      const level=10*Math.log10(this.ms+1e-12);
+      if(level>sens){const want=Math.max(-down,Math.min(up,target-level));this.rideDb=want+(this.rideDb-want)*glide;}
+      const g=10**(this.rideDb/20);for(let c=0;c<ch;c++)output[c][i]=input[c][i]*g;
+    }
+    this.report+=n;if(this.report>=2400){this.report=0;this.port.postMessage({type:'ride',db:this.rideDb});}
+    return this.alive;
+  }
+}
+
+// Psychoacoustic bass: input is the band below Frequency. With u = x/env (env = peak
+// follower), Chebyshev polynomials T2..T5 of u turn a sine into its exact 2nd..5th harmonics;
+// multiplying by env restores a level-proportional result (quiet bass, quiet harmonics).
+// Character blends even (round) and odd (biting) series. The constant term of T2/T4 and the
+// fundamental leakage are removed afterwards by the high-pass in forge-audio.js.
+class ForgeLow extends AudioWorkletProcessor{
+  static get parameterDescriptors(){return [{name:'character',defaultValue:.35,minValue:0,maxValue:1,automationRate:'k-rate'},{name:'frequency',defaultValue:90,minValue:20,maxValue:400,automationRate:'k-rate'}];}
+  constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;};this.env=[0,0];}
+  process(inputs,outputs,params){
+    const input=inputs[0],output=outputs[0];if(!input.length)return this.alive;
+    const odd=params.character[0],even=1-odd,f=params.frequency[0],n=input[0].length,ch=Math.min(input.length,output.length);
+    // Hold ≈ one period of the lowest note so env tracks the cycle peak, not the waveform.
+    const rel=coef(1.5/Math.max(20,f),sampleRate),att=coef(.0005,sampleRate);
+    for(let c=0;c<ch;c++){const x=input[c],y=output[c];let env=this.env[c]||0;
+      for(let i=0;i<n;i++){const v=x[i],a=Math.abs(v);env=a>env?a+(env-a)*att:a+(env-a)*rel;
+        if(env<1e-6){y[i]=0;continue;}
+        const u=Math.max(-1,Math.min(1,v/env)),u2=u*u;
+        const t2=2*u2-1,t3=u*(4*u2-3),t4=8*u2*u2-8*u2+1,t5=u*(16*u2*u2-20*u2+5);
+        y[i]=env*(even*(.7*t2+.3*t4)+odd*(.7*t3+.3*t5));}
+      this.env[c]=env;}
+    return this.alive;
+  }
+}
 registerProcessor('forge-shards',ForgeShards);
+registerProcessor('forge-ride',ForgeRide);
+registerProcessor('forge-low',ForgeLow);
 registerProcessor('forge-punch',ForgePunch);
 registerProcessor('forge-crush',ForgeCrush);
 registerProcessor('forge-tremor',ForgeTremor);
