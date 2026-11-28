@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createGroup,peers,linkVolume,linkState,linkAutomationMode,normaliseGroups,removeGroup} from '../dist/mix-groups.js';
+const proj=()=>({tracks:[{id:'k',volume:-6},{id:'s',volume:-3},{id:'h',volume:10},{id:'v',volume:0}]});
+test('old projects stay without groups',()=>{const p=proj();normaliseGroups(p);assert.equal('groups' in p,false);assert.deepEqual(peers(p,'k','volume'),[]);});
+test('relative volume, clamped, mute/solo and automation mode follow',()=>{const p=proj();const g=createGroup(p,{id:'g',name:'Drums',members:['k','s','h']});assert.equal(g.letter,'a');
+ p.tracks[0].volume=-3;assert.deepEqual(linkVolume(p,p.tracks[0],3).map(t=>t.id),['s','h']);assert.deepEqual(p.tracks.map(t=>t.volume),[-3,0,12,0]);
+ p.tracks[0].mute=true;linkState(p,p.tracks[0],'mute');assert.equal(p.tracks[1].mute,true);assert.equal(p.tracks[3].mute,undefined);
+ p.tracks[0].automation={mode:'touch'};linkAutomationMode(p,p.tracks[0]);assert.equal(p.tracks[2].automation.mode,'touch');});
+test('suspended groups and unchecked attributes do not link',()=>{const p=proj();const g=createGroup(p,{id:'g',members:['k','s'],attrs:{solo:false}});assert.equal(peers(p,'k','solo').length,0);g.active=false;assert.equal(peers(p,'k','volume').length,0);
+ assert.throws(()=>createGroup(p,{id:'x',members:['k']}),/deux pistes/);removeGroup(p,'g');assert.equal(p.groups,undefined);});
+test('normalise drops missing tracks and duplicate letters',()=>{const p=proj();p.groups=[{id:'1',letter:'a',members:['k','gone']},{id:'2',letter:'a',members:['s','h']}];normaliseGroups(p);assert.deepEqual(p.groups.map(g=>g.letter),['a','b']);assert.deepEqual(p.groups[0].members,['k']);});

@@ -134,3 +134,13 @@ dialog.chord-tool{position:fixed;inset:auto 24px 24px auto;margin:0;width:min(86
 .chord-tool .ct-check{flex-direction:row;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font-size:10px;color:#cfe0d8}
 .chord-tool .ct-foot{display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid #36423e;background:#252c2a}.chord-tool .ct-foot span{flex:1;font-size:10px;color:#e9c770}
 @media (max-width:760px){.track-controls .elastic-select{display:none}}
+.group-id{display:flex;gap:2px;justify-content:center;align-items:center;min-height:18px;border:1px solid #3d4a38;border-radius:3px;font-size:8px;color:#7c8c70;padding:1px 4px}
+.group-id b{display:inline-grid;place-items:center;width:14px;height:14px;border-radius:2px;background:#c9a54a;color:#221a06;font:700 9px monospace;text-transform:lowercase}.group-id b.off{background:#4b4a42;color:#a39f8e}
+.grp-active{width:24px;height:24px;border-radius:4px;border:1px solid #6b6040;font:700 11px monospace;color:#a39f8e;background:#2d2b22}.grp-active.on{background:#c9a54a;color:#221a06;border-color:#e6c46a}
+.grp-attrs{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:9px}.grp-attrs label{display:flex;gap:4px;align-items:center;white-space:nowrap;text-transform:none;letter-spacing:0}
+.grp-new{display:flex;flex-direction:column;gap:8px;border-top:1px solid #45553a;padding-top:12px}.grp-new h3{margin:0;font-size:11px;font-weight:500}.grp-new label{display:flex;flex-direction:column;gap:4px;font-size:9px;color:#9eb888}.grp-new input[name=name]{background:#2d3826;border:1px solid #4d5f3e;border-radius:4px;padding:6px 8px;font-size:11px}
+.grp-pick{display:flex;flex-wrap:wrap;gap:4px 8px}.grp-pick label{flex-direction:row;align-items:center}
+.master-tools{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px;margin-top:6px}
+.master-tools button{font-size:8px;letter-spacing:.6px;padding:4px 2px;border:1px solid #6c5a8e;border-radius:3px;background:#3a2f52;color:#e2d6ff}
+.master-tools button:hover{background:#4c3f6a}
+.grp-new .grp-attrs label,.grp-new .grp-pick label{flex-direction:row;align-items:center;gap:5px;color:#cfe0c4}
