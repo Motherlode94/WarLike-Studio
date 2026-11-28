@@ -150,3 +150,4 @@ dialog.chord-tool{position:fixed;inset:auto 24px 24px auto;margin:0;width:min(86
 .strip-silence .ss-wave{width:100%;height:120px;border:1px solid #45553a;border-radius:5px;background:#141a12}
 .ss-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px}.ss-fields label{display:flex;flex-direction:column;gap:4px;font-size:9px;color:#9eb888}.ss-fields span{display:flex;gap:8px;align-items:center}.ss-fields output{min-width:58px;font:10px monospace;color:#e2ecd4;text-align:right}
 .strip-silence .io-actions{align-items:center;gap:8px}.ss-count{flex:1;font-size:10px;color:#9fb6cc}
+.mixer-buttons .group-id{min-height:0;height:auto;width:auto;padding:0 4px;align-self:stretch}.mixer-buttons .group-id span{font-size:7px}.channel-routing select.vca-assign{flex-basis:100%;width:100%}

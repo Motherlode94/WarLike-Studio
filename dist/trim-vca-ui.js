@@ -19,7 +19,7 @@ export function decorateTrimVca(root,{project}){
       const auto=routing.querySelector('[data-automation-track]');
       const html=`<button type="button" class="channel-auto trim-toggle ${trimMode(t)?'on':''}" data-trim-toggle="${esc(t.id)}" aria-pressed="${trimMode(t)}" title="Mode Trim : le fader doré décale le niveau sans réécrire l’automation de volume">TRIM</button>`;
       if(auto)auto.insertAdjacentHTML('afterend',html);else routing.insertAdjacentHTML('beforeend',html);
-      if(vcas.length)routing.insertAdjacentHTML('afterend',`<select class="vca-assign" data-track-vca="${esc(t.id)}" aria-label="VCA de ${esc(t.name)}" title="VCA Master"><option value="">VCA · aucun</option>${vcas.map(v=>`<option value="${esc(v.id)}" ${t.vca===v.id?'selected':''}>VCA · ${esc(v.name)}</option>`).join('')}</select>`);
+      if(vcas.length)routing.insertAdjacentHTML('beforeend',`<select class="vca-assign" data-track-vca="${esc(t.id)}" aria-label="VCA de ${esc(t.name)}" title="VCA Master"><option value="">VCA · aucun</option>${vcas.map(v=>`<option value="${esc(v.id)}" ${t.vca===v.id?'selected':''}>VCA · ${esc(v.name)}</option>`).join('')}</select>`);
     }
     const buttons=strip.querySelector('.mixer-buttons');
     if(buttons&&!buttons.querySelector('[data-polarity]'))buttons.insertAdjacentHTML('afterbegin',`<button type="button" class="polarity ${t.polarity?'on':''}" data-polarity="${esc(t.id)}" aria-pressed="${t.polarity===true}" aria-label="Inverser la polarité de ${esc(t.name)}" title="Ø · inverser la polarité (phase) de la piste">Ø</button>`);

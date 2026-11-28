@@ -8,7 +8,8 @@ export function decorateGroups(root,project){
     strip.querySelector('.group-id')?.remove();
     const gs=groupsOf(project,strip.dataset.mixerTrack);
     const html=`<button type="button" class="group-id ${gs.length?'has':''}" data-group-open="${esc(strip.dataset.mixerTrack)}" title="${gs.length?esc(gs.map(g=>g.letter+' · '+g.name+(g.active?'':' (suspendu)')).join(', ')):'Aucun groupe · clic pour gérer les groupes'}">${gs.length?gs.map(g=>`<b class="${g.active?'':'off'}">${g.letter}</b>`).join(''):'<span>GRP —</span>'}</button>`;
-    const pan=strip.querySelector('.pan-control');if(pan)pan.insertAdjacentHTML('beforebegin',html);else strip.insertAdjacentHTML('beforeend',html);
+    // Inside an existing strip section, so the console grid (and fader height) is unchanged.
+    const host=strip.querySelector('.mixer-buttons')||strip.querySelector('.pan-control');if(host)host.insertAdjacentHTML('beforeend',html);
   }
 }
 
