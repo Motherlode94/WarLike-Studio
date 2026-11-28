@@ -156,7 +156,7 @@ export class AudioEngine {
     delay.delayTime.value=60/this.getProject().bpm*(tr.effects?.echo?.division??.75); send.gain.value=tr.delay||0; feedback.gain.value=.3; analyser.fftSize=128;
     // GLUE external side-chain (Pro Tools Key Input): source → Key HPF → Key LPF → compressor input 1.
     const keyHP=ctx.createBiquadFilter(),keyLP=ctx.createBiquadFilter(),keyListen=ctx.createGain();keyHP.type='highpass';keyHP.frequency.value=0;keyHP.Q.value=Math.SQRT1_2;keyLP.type='lowpass';keyLP.frequency.value=ctx.sampleRate/2;keyLP.Q.value=Math.SQRT1_2;keyListen.gain.value=0;keyHP.connect(keyLP);keyLP.connect(keyListen);keyListen.connect(makeup);
-    const ch={keyHP,keyLP,keyListen,keySource:null,auraDecay:1.8,colorTone,echoTone,auraPreDelay,auraTone,reverb,input,filter,pan,gain,analyser,meterSplitter,meterLeft,meterRight,send,delay,feedback,drive,highpass,space,eqLow,eqMid,eqHigh,compressor,makeup,colorDry,colorWet,colorOut,compressDry,compressWet,compressDelay,pack,packSignature:packTypes(tr).join(','),instanceChannels:new Map(),sendNodes:new Map(),routeDelay:ctx.createDelay(1),stages:{...pack.modules,color:{input:colorInput,output:colorOut},sculpt:{input:highpass,output:filter},prism:{input:eqLow,output:eqHigh},glue:{input:compInput,output:makeup},echo:{input:echoInput,output:echoOutput},aura:{input:auraInput,output:auraOutput}}};this.syncEffects(ch,tr,ctx.currentTime,true);return ch;
+    const ch={keyHP,keyLP,keyListen,keySource:null,auraDecay:undefined,colorTone,echoTone,auraPreDelay,auraTone,reverb,input,filter,pan,gain,analyser,meterSplitter,meterLeft,meterRight,send,delay,feedback,drive,highpass,space,eqLow,eqMid,eqHigh,compressor,makeup,colorDry,colorWet,colorOut,compressDry,compressWet,compressDelay,pack,packSignature:packTypes(tr).join(','),instanceChannels:new Map(),sendNodes:new Map(),routeDelay:ctx.createDelay(1),stages:{...pack.modules,color:{input:colorInput,output:colorOut},sculpt:{input:highpass,output:filter},prism:{input:eqLow,output:eqHigh},glue:{input:compInput,output:makeup},echo:{input:echoInput,output:echoOutput},aura:{input:auraInput,output:auraOutput}}};this.syncEffects(ch,tr,ctx.currentTime,true);return ch;
   }
   impulse(ctx,decay=1.8) {
     // One cached impulse per context and decay (0.1 s steps). 1.8 s is the historical AURA tail.
@@ -198,7 +198,7 @@ export class AudioEngine {
     set(ch.eqLow.frequency,e.prism.lowFreq);set(ch.eqMid.frequency,e.prism.midFreq);set(ch.eqHigh.frequency,e.prism.highFreq);set(ch.eqMid.Q,e.prism.q);
     set(ch.colorWet.gain,e.color.enabled?e.color.mix:1);set(ch.colorDry.gain,e.color.enabled?1-e.color.mix:0);set(ch.colorOut.gain,dbGain(e.color.enabled?e.color.output:0));
     const needsCompressor=tr.inserts.includes('glue'),newCompressor=needsCompressor&&!ch.compressor;
-    if(newCompressor){ch.compressor=createCompressor(ch.input.context);ch.stages.glue.input.connect(ch.compressor);ch.compressor.connect(ch.compressWet);if(ch.keySource)ch.keyLP.connect(ch.compressor,0,1);}
+    if(newCompressor){ch.compressor=createCompressor(ch.input.context,null,{keyed:!!ch.keySource});ch.stages.glue.input.connect(ch.compressor);ch.compressor.connect(ch.compressWet);if(ch.keySource)ch.keyLP.connect(ch.compressor,0,1);}
     if(!needsCompressor&&ch.compressor){ch.stages.glue.input.disconnect(ch.compressor);ch.compressor.dispose();ch.compressor=null;}
     // Key Listen: hear only the filtered key signal (setup aid, like Pro Tools Side-Chain Listen).
     const listen=!!(e.glue.enabled&&e.glue.keyExternal&&e.glue.keySource&&e.glue.keyListen);
@@ -240,7 +240,10 @@ export class AudioEngine {
       const source=id&&id!==tr.id&&!reaches(p.tracks,tr.id,id)?graph.channels.get(id):null;
       // The key path is only wired while a source exists: an idle filter still emits a silent channel,
       // which the detector would read as a muted key.
-      if(ch.keySource!==source){if(ch.keySource){try{ch.keySource.gain.disconnect(ch.keyHP);}catch{}try{ch.keyLP.disconnect(ch.compressor);}catch{}}if(source){source.gain.connect(ch.keyHP);if(ch.compressor)ch.keyLP.connect(ch.compressor,0,1);}ch.keySource=source;}}
+      if(ch.keySource!==source){if(ch.keySource){try{ch.keySource.gain.disconnect(ch.keyHP);}catch{}try{ch.keyLP.disconnect(ch.compressor);}catch{}}
+        // Swap to the two-input (keyed) compressor only while a key exists; back to the plain one without.
+        if(ch.compressor&&ch.compressor.keyed!==!!source){const old=ch.compressor;try{ch.stages.glue.input.disconnect(old);}catch{}old.dispose();ch.compressor=createCompressor(ch.input.context,null,{keyed:!!source});ch.stages.glue.input.connect(ch.compressor);ch.compressor.connect(ch.compressWet);ch.keySource=source;this.syncEffects(ch,tr,ch.input.context.currentTime,true);}
+        if(source){source.gain.connect(ch.keyHP);if(ch.compressor)ch.keyLP.connect(ch.compressor,0,1);}ch.keySource=source;}}
   }
   // Touch / Latch / Write: while the hand is on a control, its curve stops driving the parameter.
   holdAutomation(trackId,key,on){
@@ -368,6 +371,9 @@ export class AudioEngine {
       if(tr.type==='drums'){
         const relative=rel+phase,event=Math.ceil(relative-1e-8),local=event-phase,eventTime=time+(event-relative)*sd;if(local<0||local>=clip.length*16||event>=relative+1-1e-8||eventTime<minimumTime-1e-8)continue;
         const swing=event%2?p.swing/100*sd*.6:0;for(const [voice,pattern] of Object.entries(clip.pattern||{})){const velocity=pattern[((event%period)+period)%period];if(velocity)this.drum(ctx,input,voice,eventTime+swing,live,tr.instrument,velocity,{seed:tr.id,position:clip.start*16+local});}
+        // Fine hits between grid steps (trap rolls in 32nds, 16th/8th triplets, notes pushed ahead of the beat).
+        // Same pattern cycle and humanize seed as the step grid; projects without clip.hits are unchanged.
+        if(clip.hits?.length){const idx=((event%period)+period)%period;for(const h of clip.hits){const at=Number(h.step);if(!(at>=idx&&at<idx+1)||!h.velocity||!Object.hasOwn(clip.pattern||{},h.voice))continue;this.drum(ctx,input,h.voice,eventTime+(at-idx)*sd,live,tr.instrument,h.velocity,{seed:tr.id,position:clip.start*16+local+(at-idx)});}}
       }else{
         let notes=clip.notes||[];if(tr.type==='exo'&&tr.instrument.arpMode){this.exoPatternCache??=new Map();const key=tr.id+':'+clip.id,signature=JSON.stringify([notes,period,tr.instrument.arpMode,tr.instrument.arpRate,tr.instrument.arpOctaves,tr.instrument.arpGate]);let cache=this.exoPatternCache.get(key);if(cache?.signature!==signature){cache={signature,notes:exoArpeggiate(notes,period,tr.instrument)};if(this.exoPatternCache.size>512)this.exoPatternCache.clear();this.exoPatternCache.set(key,cache);}notes=cache.notes;}
         for(const n of notes){if(n.muted||n.velocity===0)continue;const cycle=Math.ceil((rel+phase-n.step-1e-8)/period),local=n.step+cycle*period-phase,absolute=clip.start*16+local,eventTime=time+(absolute-step)*sd;
