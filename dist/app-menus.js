@@ -14,7 +14,7 @@ export const menuSpecs = [
   ['Presse-papiers',[['cut','Couper le clip','Ctrl+X'],['copy','Copier le clip','Ctrl+C'],['paste','Coller le clip','Ctrl+V']]],
   ['Clip',[['duplicate','Dupliquer','Ctrl+D'],['delete','Supprimer','Suppr']]]]],
  ['setup','Configuration',[
-  ['Studio',[['io','Configuration E/S…','']]]]]
+  ['Studio',[['io','Configuration E/S…',''],['markers','Marqueurs (Memory Locations)…','M']]]]]
 ];
 export function menuPosition(rect,width,height,vw,vh,nested=false){
  const x=nested?(rect.right+width<=vw?rect.right:rect.left-width):rect.left;

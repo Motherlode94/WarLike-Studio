@@ -144,3 +144,6 @@ dialog.chord-tool{position:fixed;inset:auto 24px 24px auto;margin:0;width:min(86
 .master-tools button{font-size:8px;letter-spacing:.6px;padding:4px 2px;border:1px solid #6c5a8e;border-radius:3px;background:#3a2f52;color:#e2d6ff}
 .master-tools button:hover{background:#4c3f6a}
 .grp-new .grp-attrs label,.grp-new .grp-pick label{flex-direction:row;align-items:center;gap:5px;color:#cfe0c4}
+.song-sections button.marker-flag:nth-child(n){position:absolute;top:0;bottom:0;z-index:2;display:flex;align-items:center;gap:3px;padding:0 5px 0 3px;transform:translateX(-1px);border-left:2px solid #f0c85a;background:linear-gradient(90deg,#f0c85a33,transparent);color:#f6dc8e;font-size:7px;letter-spacing:.4px;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
+.song-sections button.marker-flag:nth-child(n) b{display:inline-grid;place-items:center;min-width:11px;height:11px;border-radius:2px;background:#f0c85a;color:#231a05;font:700 7px monospace;padding:0 2px}
+.song-sections button.marker-flag:nth-child(n):hover{background:#f0c85a44}
