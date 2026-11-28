@@ -69,6 +69,28 @@ class ForgeTremor extends AudioWorkletProcessor{
     return this.alive;
   }
 }
+// Granular pitch echo: two Hann-windowed grains at 50 % overlap read the recent past at
+// 2^(pitch/12) speed, forwards or backwards; Recycle feeds the output back into the buffer.
+class ForgeShards extends AudioWorkletProcessor{
+  static get parameterDescriptors(){const k=(name,def,min,max)=>({name,defaultValue:def,minValue:min,maxValue:max,automationRate:'k-rate'});return [k('pitch',12,-48,48),k('splice',350,10,4000),k('delay',0,0,4000),k('recycle',.25,0,.95),k('reverse',1,0,1)];}
+  constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;};this.size=1<<20;this.buf=[new Float32Array(this.size),new Float32Array(this.size)];this.w=0;this.voices=[{start:0,k:0,len:1,rate:1,rev:false},{start:0,k:0,len:1,rate:1,rev:false}];this.next=0;this.fb=[0,0];}
+  read(c,pos){const b=this.buf[c],m=this.size-1,i=Math.floor(pos),f=pos-i;return b[i&m]*(1-f)+b[(i+1)&m]*f;}
+  process(inputs,outputs,params){
+    const input=inputs[0],output=outputs[0];if(!output.length)return this.alive;
+    const n=output[0].length,ch=Math.min(2,output.length),rate=2**(params.pitch[0]/12),len=Math.max(16,Math.round(params.splice[0]/1000*sampleRate)),delay=Math.round(params.delay[0]/1000*sampleRate),recycle=params.recycle[0],rev=params.reverse[0]>=.5;
+    for(let i=0;i<n;i++){
+      if(this.next<=0){const v=this.voices[0].k>=this.voices[0].len?this.voices[0]:this.voices[1];v.len=len;v.k=0;v.rate=rate;v.rev=rev;v.start=this.w-delay-len*rate-2;this.next=len>>1;}
+      this.next--;
+      const out=[0,0];
+      for(const v of this.voices){if(v.k>=v.len)continue;const win=.5-.5*Math.cos(2*Math.PI*(v.k+.5)/v.len),pos=v.start+(v.rev?(v.len-1-v.k):v.k)*v.rate;for(let c=0;c<ch;c++)out[c]+=this.read(c,pos)*win;v.k++;}
+      for(let c=0;c<ch;c++){const x=input[c]?.[i]??input[0]?.[i]??0;this.buf[c][this.w&(this.size-1)]=x+recycle*out[c];output[c][i]=out[c];}
+      if(ch===1)this.buf[1][this.w&(this.size-1)]=this.buf[0][this.w&(this.size-1)];
+      this.w++;
+    }
+    return this.alive;
+  }
+}
+registerProcessor('forge-shards',ForgeShards);
 registerProcessor('forge-punch',ForgePunch);
 registerProcessor('forge-crush',ForgeCrush);
 registerProcessor('forge-tremor',ForgeTremor);

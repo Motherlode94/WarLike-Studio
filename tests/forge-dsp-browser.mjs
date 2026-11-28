@@ -27,6 +27,16 @@ const r=await p.evaluate(async()=>{
  // Tremor: 120 bpm, 1/4 rate (0.5 s), square, depth 1: first half of each beat open, second half closed.
  const t=await run('forgetremor',{depth:1,rate:4,shape:2},tone(500),2,0);out.tremor={open:+rms(t,.52,.72).toFixed(1),closed:+rms(t,.78,.98).toFixed(1),open2:+rms(t,1.02,1.22).toFixed(1)};
  const sw=await run('forgetremor',{depth:1,rate:4,shape:2,groove:1},tone(500),2,0);out.tremorSwing={openLate:+rms(sw,1.25,1.32).toFixed(1),closedLate:+rms(sw,1.38,1.62).toFixed(1)};
+
+ // HEAT: clean when quiet, harmonics when loud, flat two-band split at 0 dB drive.
+ const tone2=(f,a)=>ctx=>{const buf=ctx.createBuffer(2,ctx.length,sr);for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=a*Math.sin(2*Math.PI*f*i/sr);}return buf;};
+ const heatQuiet=await run('forgeheat',{lowDrive:24,highDrive:24},tone2(300,.01),1);out.heatQuietGain=+(rms(heatQuiet,.4,.9)-rms((await run('forgeheat',{mix:0},tone2(300,.01),1)),.4,.9)).toFixed(2);
+ const heatFlat=await run('forgeheat',{lowDrive:0,highDrive:0},tone2(600,.01),1);out.heatSplitFlat=+(rms(heatFlat,.4,.9)-rms((await run('forgeheat',{mix:0},tone2(600,.01),1)),.4,.9)).toFixed(2);
+ const harm=(d,f)=>{let re=0,im=0;for(let i=Math.floor(.4*sr);i<Math.floor(.9*sr);i++){re+=d[i]*Math.cos(2*Math.PI*f*i/sr);im+=d[i]*Math.sin(2*Math.PI*f*i/sr);}return 20*Math.log10(Math.hypot(re,im)+1e-12);};
+ const hot=await run('forgeheat',{lowStyle:0,lowDrive:24,crossover:5000},tone2(200,.5),1);out.heatTubeH2=+(harm(hot,400)-harm(hot,200)).toFixed(1);out.heatTubeH3=+(harm(hot,600)-harm(hot,200)).toFixed(1);
+ // SHARDS: +12 semitones forward doubles the frequency.
+ const sh=await run('forgeshards',{pitch:12,splice:200,recycle:0,reverse:0,mix:1,delay:0},tone2(440,.3),1);out.shardsOctave=+(harm(sh,880)-harm(sh,440)).toFixed(1);
+ const shr=await run('forgeshards',{pitch:0,splice:300,recycle:0,reverse:1,mix:1},tone2(440,.3),1);out.shardsReverse440=+(harm(shr,440)-harm(sh,440)).toFixed(1);
  return out;});
 try{
  for(const level of ['0.8','0.08']){const x=r['punch'+level];assert.ok(x.attackPeakGain>9&&x.attackPeakGain<13,'punch attack '+level);assert.ok(Math.abs(x.tailGainSustain+18)<1.5,'punch sustain '+level);}
@@ -35,5 +45,7 @@ assert.ok(Math.abs(r['punch0.8'].attackPeakGain-r['punch0.08'].attackPeakGain)<.
  assert.ok(Math.abs(r.bands.lowGain6-6)<.3);assert.ok(r.bands.midCompressed<-10);
  assert.ok(Math.abs(r.crushInputDiff20dB_outputDiff)<3,'crush levels a 20 dB input change');assert.ok(r.crushDarkness8k<-20);
  assert.ok(r.tremor.open>-17&&r.tremor.closed<-60&&r.tremor.open2>-17,'tremor follows the beat grid');assert.ok(r.tremorSwing.openLate>-17&&r.tremorSwing.closedLate<-60,'swing delays the second pulse');
- assert.deepEqual(errors,[]);console.log('PASS: FORGE punch level-independent, bands flat sum, crush levelling/darkness, tremor tempo grid and swing',JSON.stringify(r));
+ assert.ok(Math.abs(r.heatQuietGain)<.5,'HEAT clean when quiet '+r.heatQuietGain);assert.ok(Math.abs(r.heatSplitFlat)<.1,'HEAT split flat');assert.ok(r.heatTubeH2>-40,'tube adds even harmonics');
+ assert.ok(r.shardsOctave>20,'SHARDS +12 st doubles the pitch '+r.shardsOctave);assert.ok(r.shardsReverse440>20,'reverse grains keep pitch 0');
+ assert.deepEqual(errors,[]);console.log('PASS: FORGE punch level-independent, bands flat sum, crush levelling/darkness, tremor tempo grid and swing, heat clean/harmonics, shards pitch and reverse',JSON.stringify(r));
 }finally{await b.close();}
