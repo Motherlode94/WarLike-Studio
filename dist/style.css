@@ -98,3 +98,38 @@ dialog:has(.io-setup){width:min(980px,calc(100vw - 32px))}
 .track-controls .elastic-select{height:20px;font-size:7px;padding:0 2px;max-width:62px;border:1px solid #465039;border-radius:3px;color:#7f8e70;background:#1d221a}
 .track-controls .elastic-select.on{color:#9fd0c4;border-color:#4f8a7d;background:#1b2a27}
 .clip .stretch-badge{position:absolute;right:22px;bottom:4px;z-index:3;font:7px monospace;color:#9fd0c4;background:#0f1d1a;padding:1px 3px;border-radius:2px;pointer-events:none}
+/* Chord Progression tool (FL Studio layout: top panel, chord viewer, presets, performance). */
+dialog.chord-tool{position:fixed;inset:auto 24px 24px auto;margin:0;width:min(860px,calc(100vw - 48px));max-height:calc(100vh - 48px);overflow:auto;padding:0;background:#1f2423;border:1px solid #4c5a55;border-radius:10px;color:#dfe7e2;box-shadow:0 24px 70px #000a;z-index:15000}
+.chord-tool .ct-head{display:flex;justify-content:space-between;align-items:flex-start;padding:14px 18px 10px;border-bottom:1px solid #36423e;background:#252c2a}
+.chord-tool .ct-eyebrow{font-size:8px;letter-spacing:1.6px;color:#8ba59a}
+.chord-tool h2{margin:3px 0 2px;font-size:17px;font-weight:500}
+.chord-tool .ct-head small{font-size:10px;color:#9db0a8}
+.chord-tool .ct-close{font-size:20px;width:30px;height:30px;border-radius:5px;color:#9db0a8}
+.chord-tool .ct-top{display:flex;flex-wrap:wrap;align-items:end;gap:12px;padding:12px 18px;border-bottom:1px solid #2f3936}
+.chord-tool label{display:flex;flex-direction:column;gap:4px;font-size:8px;letter-spacing:1px;text-transform:uppercase;color:#8ea59b}
+.chord-tool input[type=number]{width:52px}.chord-tool input[type=number],.chord-tool select,.chord-tool .ct-type input{background:#151a19;border:1px solid #3f4c48;border-radius:4px;padding:5px 7px;font-size:11px;color:#e4ede8;text-transform:none;letter-spacing:0}
+.chord-tool .ct-play{width:38px;height:32px;border-radius:5px;background:#3f7d68;color:#eafff6;font-size:14px}.chord-tool .ct-play.on{background:#d1a548;color:#1d1608}
+.chord-tool .ct-gen{display:flex;flex-direction:column;gap:4px;font-size:8px;letter-spacing:1px;color:#8ea59b}.chord-tool .ct-gen button{margin-right:4px}
+.chord-tool .ct-gen button,.chord-tool .ct-names button,.chord-tool .ct-feelings button,.chord-tool .ct-preset-list button,.chord-tool .ct-perf-modes button,.chord-tool .ct-type button{border:1px solid #435250;border-radius:4px;padding:5px 9px;font-size:10px;color:#cfe0d8;background:#273130}
+.chord-tool .on{background:#4a7f6e!important;border-color:#77b49f!important;color:#f1fff8!important}
+.chord-tool .ct-slider{flex:1;min-width:220px;flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:9px}
+.chord-tool .ct-viewer-wrap{padding:10px 18px 12px;background:#181d1c}
+.chord-tool .ct-viewer-bar{display:flex;justify-content:space-between;align-items:center;font-size:9px;color:#8ea59b;margin-bottom:8px}
+.chord-tool .ct-names{display:flex;gap:4px}
+.chord-tool .ct-viewer{display:flex;gap:4px;min-height:74px}
+.chord-tool .ct-chord{position:relative;min-width:56px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;padding:8px 10px;border-radius:5px;background:linear-gradient(#2f4a42,#24392f);border:1px solid #476d60;text-align:left}
+.chord-tool .ct-chord strong{font-size:16px;font-weight:600;color:#effff8}.chord-tool .ct-chord small{font-size:9px;color:#9fc3b5}
+.chord-tool .ct-chord.selected{border-color:#e9c770;box-shadow:0 0 0 1px #e9c770}
+.chord-tool .ct-chord.playing{background:linear-gradient(#6e8f45,#4c6a2c)}
+.chord-tool .ct-chord.locked{background:linear-gradient(#3b3f4d,#2b2f3a);border-color:#6b7390}
+.chord-tool .ct-inv{display:flex;gap:2px}.chord-tool .ct-inv i{width:5px;height:5px;border-radius:50%;border:1px solid #8fb9a9}.chord-tool .ct-inv i.on{background:#e9c770;border-color:#e9c770}
+.chord-tool .ct-lock{position:absolute;top:4px;right:6px;font-style:normal;font-size:10px}
+.chord-tool .ct-voicing{position:absolute;bottom:4px;right:6px;font-style:normal;font-size:8px;color:#e9c770}
+.chord-tool .ct-panels{display:grid;grid-template-columns:1.3fr 1fr;gap:1px;background:#2f3936}
+.chord-tool .ct-panels section{background:#1f2423;padding:12px 18px;display:flex;flex-direction:column;gap:8px}
+.chord-tool h3{margin:0;font-size:9px;letter-spacing:1.6px;text-transform:uppercase;color:#a9c2b7;font-weight:600}
+.chord-tool .ct-feelings,.chord-tool .ct-perf-modes{display:flex;flex-wrap:wrap;gap:4px}
+.chord-tool .ct-preset-list{display:grid;grid-template-columns:1fr 1fr;gap:4px}.chord-tool .ct-preset-list button{text-align:left;font-family:monospace}
+.chord-tool .ct-type div{display:flex;gap:4px}.chord-tool .ct-type input{flex:1}.chord-tool .ct-type small{font-size:9px;color:#7f968c;text-transform:none;letter-spacing:0}
+.chord-tool .ct-check{flex-direction:row;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font-size:10px;color:#cfe0d8}
+.chord-tool .ct-foot{display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid #36423e;background:#252c2a}.chord-tool .ct-foot span{flex:1;font-size:10px;color:#e9c770}

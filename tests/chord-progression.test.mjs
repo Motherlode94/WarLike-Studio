@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {parseProgression,chordLabel,generateProgression,seeded,chordPitches,progressionNotes,diatonicQuality,FEELINGS} from '../dist/chord-progression.js';
+test('diatonic qualities follow the scale',()=>{assert.deepEqual([0,1,2,3,4,5,6].map(d=>diatonicQuality('major',d)),['maj','min','min','maj','maj','min','dim']);assert.equal(diatonicQuality('minor',4,true),'min7');});
+test('letters and Roman numerals parse and spell both ways',()=>{const c=parseProgression('vi IV I V',0,'major');assert.deepEqual(c.map(x=>chordLabel(x,0,'major')),['Am','F','C','G']);
+ const d=parseProgression('Am7 | F#m7b5 - Bbmaj7, C/E',9,'minor');assert.deepEqual(d.map(x=>chordLabel(x,9,'minor','roman')),['i7','#vi7b5','bIImaj7','III']);assert.equal(d[3].bass,4);
+ assert.deepEqual(parseProgression('i bVI bVII',9,'minor').map(x=>chordLabel(x,9,'minor')),['Am','F','G']);assert.throws(()=>parseProgression('Xq'),/non reconnu/);});
+test('every preset parses in major and minor',()=>{for(const list of Object.values(FEELINGS))for(const p of list)for(const s of ['major','minor'])assert.equal(parseProgression(p.join(' '),2,s).length,p.length);});
+test('generation keeps locked chords and the requested count',()=>{const first=generateProgression({key:0,scale:'major',count:6,rnd:seeded(3)});first[2].locked=true;const next=generateProgression({key:0,scale:'major',count:6,adventure:.9,previous:first,rnd:seeded(9)});assert.equal(next.length,6);assert.equal(next[2],first[2]);});
+test('inversions, voicings and performance render notes',()=>{const [c]=parseProgression('C',0,'major');assert.deepEqual(chordPitches({...c,inversion:2},4),[67,72,76]);assert.deepEqual(chordPitches({...c,voicing:'octave'},4),[60,64,67,72]);
+ const notes=progressionNotes([c,c],{length:16,arp:{dir:'up',rate:4},bassline:true});assert.equal(notes.length,10);assert.ok(notes.every(n=>n.step>=0&&n.step<32&&n.len>0));assert.equal(progressionNotes([c],{length:16,chop:{rate:4}}).length,12);});
