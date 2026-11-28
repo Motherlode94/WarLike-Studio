@@ -114,6 +114,8 @@ import {FACTORY_PRESETS,presetsFor,matchPreset,applyFactoryPreset,exportRack,imp
 import {MASTER_MODULES,MASTER_PRESETS,masteringSettings,applyMasterPreset,matchMasterPreset,exportMasterRack,importMasterRack} from './mastering.js?v=0.15.12';
 
 import {ROLL_TYPES,ROLL_CURVES,toggleRoll,stepHasRoll} from './drum-rolls.js';
+import {normaliseVcas} from './trim-vca.js';
+import {decorateTrimVca,installTrimVca} from './trim-vca-ui.js';
 import {DRUM_GROOVES,SESSION_TEMPLATES,createContentTrack,createContentClip,createFactorySession,contentCounts,FACTORY_STYLES} from './content.js?v=0.14.0';
 
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -475,6 +477,7 @@ function renderMixer(){
       channel.dataset.ptChannelKind=channel.classList.contains('mixer-master')?'master':track?.type==='bus'?'bus':track?.type==='audio'?'audio':'instrument';
     }
   }
+  decorateTrimVca(mixRoot,{project:()=>project});
 }
 // Browser-local presentation preferences, never serialized into a session.
 function installPtMixSections(root){
@@ -835,6 +838,7 @@ async function saveProject(){
   try{$('saveProject').disabled=true;project.tracks.forEach(saveActivePlaylist);const used=audioAssetIds(project);const content={format:'chayah-studio',project:clone(project),masterVolume:engine.masterVolume,assets:[...used].map(id=>{const a=assets.get(id);if(!a)throw new Error('Un fichier audio est manquant.');return{id,name:a.name,data:toBase64(a.data)};})};const filename=safeName()+'.chayah';let localError=null;try{clearTimeout(saveTimer);saveTimer=null;await persist();}catch(error){localError=error.message;}download(JSON.stringify(content),filename,'application/json');toast(localError?'Projet téléchargé. Copie locale non confirmée : '+localError:'Projet téléchargé avec ses audios et ses réglages.');}catch(e){toast('Sauvegarde impossible : '+e.message);}finally{$('saveProject').disabled=false;}
 }
 function validateProject(p){
+  if(p&&Array.isArray(p.tracks))normaliseVcas(p);
   if(!p||p.version!==1||!Array.isArray(p.tracks)||!p.tracks.length||p.tracks.length>64)throw new Error('Projet Warlike Studio non reconnu.');
   if(!Number.isFinite(p.bpm)||p.bpm<40||p.bpm>240||!Number.isInteger(p.bars)||p.bars<1||p.bars>MAX_BARS||typeof p.name!=='string')throw new Error('Paramètres du projet invalides.');
   const audio=p.audioSetup||{};p.audioSetup={deviceId:typeof audio.deviceId==='string'?audio.deviceId.slice(0,500):'',channel:['1','2','stereo'].includes(audio.channel)?audio.channel:'1',monitor:audio.monitor===true,monitorLevelDb:Math.max(-36,Math.min(-6,Number.isFinite(Number(audio.monitorLevelDb))?Number(audio.monitorLevelDb):-18)),monitorLevel2Db:Math.max(-36,Math.min(-6,Number.isFinite(Number(audio.monitorLevel2Db))?Number(audio.monitorLevel2Db):-18)),latencyMs:Math.max(-500,Math.min(1000,Number.isFinite(audio.latencyMs)?audio.latencyMs:0)),keepTakes:audio.keepTakes!==false};p.delayCompensation=p.delayCompensation!==false;
@@ -1611,6 +1615,7 @@ function showTrackProperties(open){$('trackInspector').hidden=!open;document.bod
 function setTrackVolume(id,raw,withUndo=false){const tr=project.tracks.find(t=>t.id===id),value=raw===''?null:clampTrackVolume(raw);if(!tr)return;if(value===null){syncTrackVolumeWidgets(tr);return;}if(withUndo&&value!==tr.volume)checkpoint();tr.volume=value;syncTrackVolumeWidgets(tr);changed();}
 function setTrackPan(id,value){const tr=project.tracks.find(t=>t.id===id);if(!tr)return;tr.pan=Math.max(-1,Math.min(1,value));document.querySelectorAll(`[data-pt-pan="${tr.id}"]`).forEach(knob=>{knob.style.setProperty("--pan-angle",tr.pan*135+"deg");knob.setAttribute("aria-valuenow",Math.round(tr.pan*100));knob.setAttribute("aria-valuetext",panLabel(tr.pan));});document.querySelectorAll(`[data-pan-label="${tr.id}"]`).forEach(node=>node.textContent=panLabel(tr.pan));document.querySelectorAll(`[data-pan="${tr.id}"]`).forEach(input=>input.value=tr.pan);document.querySelectorAll(`[data-pan-number="${tr.id}"]`).forEach(input=>{if(input!==document.activeElement)input.value=Math.round(tr.pan*100);});changed();}
 installPanEditing({getTrack:id=>project.tracks.find(t=>t.id===id),checkpoint,apply:setTrackPan});
+installTrimVca({project:()=>project,checkpoint,changed,render:()=>renderMixer(),toast,uid});
 function syncTrackVolumeWidgets(tr){document.querySelectorAll(`[data-db="${tr.id}"]`).forEach(node=>node.textContent=tr.volume.toFixed(1)+' dB');document.querySelectorAll(`[data-volume="${tr.id}"],[data-volume-number="${tr.id}"]`).forEach(input=>{if(input!==document.activeElement||!input.dataset.volumeNumber)input.value=tr.volume;});}
 function reorderTrack(id,beforeId){if(recording||recordFinalizing)return;const next=reorderTrackList(project.tracks,id,beforeId);if(next===project.tracks)return;checkpoint();project.tracks=next;if(selectedTrack!==id){selectedTrack=id;selectedClip=project.tracks.find(t=>t.id===id).clips[0]?.id;}closeTrackQuickControl();changed(true);toast('Piste déplacée · Ctrl+Z pour annuler.');}
 function moveTrackByStep(id,direction){reorderTrack(id,stepTrackDestination(project.tracks,id,direction));}

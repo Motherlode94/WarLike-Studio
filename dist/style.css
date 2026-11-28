@@ -44,3 +44,26 @@
 .drum-roll-tools label{display:inline-flex;gap:4px;align-items:center;font-size:11px}
 .drum-steps .step{position:relative}.drum-steps .step .fine-hit{position:absolute;bottom:2px;width:2px;margin-left:-1px;background:#f4d27a;border-radius:1px;pointer-events:none}.drum-steps .step.roll{box-shadow:inset 0 -2px 0 #f4d27a}
 .drum-roll-mode .drum-steps .step{cursor:crosshair}.drum-roll-mode .drum-steps .step:hover{outline:1px dashed #f4d27a;outline-offset:-2px}
+/* Trim mode (Pro Tools gold fader) and VCA Master strips. */
+.mixer-channel.trim-mode .mixer-fader input{accent-color:#d6a93a}
+.mixer-channel.trim-mode .mixer-fader input::-webkit-slider-thumb{background:linear-gradient(#f2d27a,#b8862a);border-color:#7a5716}
+.mixer-channel.trim-mode .mixer-fader input::-moz-range-thumb{background:linear-gradient(#f2d27a,#b8862a);border-color:#7a5716}
+.mixer-channel.trim-mode .fader-db,.trim-readout{color:#f0c85a}
+.channel-auto.trim-toggle.on{background:#c99a2e;color:#22190a;border-color:#e6bf5e}
+.trim-badge{display:block;text-align:center;font:9px monospace;color:#e2b84e}
+.trim-coalesce{color:#e2b84e;border-color:#8a6a24}
+.vca-assign{font-size:8px;padding:3px 4px;width:100%;margin-top:3px}
+.vca-member-tag{font-size:7px;letter-spacing:.6px;color:#9fb0c0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mixer-vca{background:#232a31;border-color:#46525e;min-width:110px}
+.mixer-vca .vca-name{background:none;border:0;padding:0;width:100%;font-size:9px;color:#cfd9e2}
+.vca-panel{display:flex;flex-direction:column;gap:5px;padding:9px 7px;border:1px dashed #4a5763;border-radius:4px;color:#8d9aa6;font-size:7px;letter-spacing:1px}
+.vca-panel small{letter-spacing:0;line-height:1.4;font-size:8px}
+.vca-panel strong{color:#cfd9e2;font-size:10px;font-weight:500;letter-spacing:.5px}
+.mixer-vca .vca-panel{flex:0 0 auto}
+.mixer-vca .vca-panel small{max-height:5.6em;overflow:hidden}
+.mixer-vca>[data-vca-coalesce],.trim-coalesce{flex:0 0 auto!important;height:auto!important;min-height:0!important;padding:4px 6px;font-size:8px;letter-spacing:.8px}
+.mixer-vca .mixer-fader{flex:1}
+select.vca-assign{display:block;flex:0 0 auto}
+.mixer-vca .vca-panel{grid-row:3 / 6;align-self:stretch}
+.mixer-vca .vca-panel small{max-height:none}
+.mixer-vca>[data-vca-coalesce]{grid-row:6;align-self:center}

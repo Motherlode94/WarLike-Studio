@@ -22,6 +22,7 @@ import {resolvePatternClip,patternPlaybackProject} from './piano-model.js?v=0.14
 import {normaliseRouting,audibleIds,compensationDelays,routingLatency,fadeValue} from './studio-model.js?v=0.14.0';
 import {bindings,automateParam} from './automation.js?v=0.14.0';
 import {READS_CURVES,holdKey} from './automation-modes.js';
+import {trackOffsetGain} from './trim-vca.js';
 import {reaches} from './studio-model.js';
 import {noteVariance,hitVariance} from './humanize.js';
 import {encodeWav} from './wav.js?v=0.14.0';
@@ -146,7 +147,8 @@ export class AudioEngine {
     const colorInput=ctx.createGain();colorInput.connect(drive);drive.connect(colorTone);colorTone.connect(colorWet);colorWet.connect(colorOut);colorInput.connect(colorDry);colorDry.connect(colorOut);
     highpass.connect(filter);eqLow.connect(eqMid);eqMid.connect(eqHigh);
     compressWet.connect(makeup);compInput.connect(compressDelay);compressDelay.delayTime.value=dynamicsLatency(ctx.sampleRate);compressDelay.connect(compressDry);compressDry.connect(makeup);
-    pan.connect(gain);gain.connect(analyser);
+    // Trim / VCA offset (Pro Tools gold fader): pan → trim → volume fader. Pre-fader sends tap `pan`, so they skip it like the fader.
+    const trim=ctx.createGain();trim.gain.value=trackOffsetGain(this.getProject(),tr);pan.connect(trim);trim.connect(gain);gain.connect(analyser);
     const meterSplitter=master&&!(ctx instanceof OfflineAudioContext)?ctx.createChannelSplitter(2):null;
     const meterLeft=meterSplitter?ctx.createAnalyser():null,meterRight=meterSplitter?ctx.createAnalyser():null;
     if(meterSplitter){gain.connect(meterSplitter);meterLeft.fftSize=meterRight.fftSize=256;meterSplitter.connect(meterLeft,0);meterSplitter.connect(meterRight,1);}
@@ -156,7 +158,7 @@ export class AudioEngine {
     delay.delayTime.value=60/this.getProject().bpm*(tr.effects?.echo?.division??.75); send.gain.value=tr.delay||0; feedback.gain.value=.3; analyser.fftSize=128;
     // GLUE external side-chain (Pro Tools Key Input): source → Key HPF → Key LPF → compressor input 1.
     const keyHP=ctx.createBiquadFilter(),keyLP=ctx.createBiquadFilter(),keyListen=ctx.createGain();keyHP.type='highpass';keyHP.frequency.value=0;keyHP.Q.value=Math.SQRT1_2;keyLP.type='lowpass';keyLP.frequency.value=ctx.sampleRate/2;keyLP.Q.value=Math.SQRT1_2;keyListen.gain.value=0;keyHP.connect(keyLP);keyLP.connect(keyListen);keyListen.connect(makeup);
-    const ch={keyHP,keyLP,keyListen,keySource:null,auraDecay:undefined,colorTone,echoTone,auraPreDelay,auraTone,reverb,input,filter,pan,gain,analyser,meterSplitter,meterLeft,meterRight,send,delay,feedback,drive,highpass,space,eqLow,eqMid,eqHigh,compressor,makeup,colorDry,colorWet,colorOut,compressDry,compressWet,compressDelay,pack,packSignature:packTypes(tr).join(','),instanceChannels:new Map(),sendNodes:new Map(),routeDelay:ctx.createDelay(1),stages:{...pack.modules,color:{input:colorInput,output:colorOut},sculpt:{input:highpass,output:filter},prism:{input:eqLow,output:eqHigh},glue:{input:compInput,output:makeup},echo:{input:echoInput,output:echoOutput},aura:{input:auraInput,output:auraOutput}}};this.syncEffects(ch,tr,ctx.currentTime,true);return ch;
+    const ch={keyHP,keyLP,keyListen,keySource:null,auraDecay:undefined,colorTone,echoTone,auraPreDelay,auraTone,reverb,input,filter,pan,trim,gain,analyser,meterSplitter,meterLeft,meterRight,send,delay,feedback,drive,highpass,space,eqLow,eqMid,eqHigh,compressor,makeup,colorDry,colorWet,colorOut,compressDry,compressWet,compressDelay,pack,packSignature:packTypes(tr).join(','),instanceChannels:new Map(),sendNodes:new Map(),routeDelay:ctx.createDelay(1),stages:{...pack.modules,color:{input:colorInput,output:colorOut},sculpt:{input:highpass,output:filter},prism:{input:eqLow,output:eqHigh},glue:{input:compInput,output:makeup},echo:{input:echoInput,output:echoOutput},aura:{input:auraInput,output:auraOutput}}};this.syncEffects(ch,tr,ctx.currentTime,true);return ch;
   }
   impulse(ctx,decay=1.8) {
     // One cached impulse per context and decay (0.1 s steps). 1.8 s is the historical AURA tail.
@@ -268,6 +270,7 @@ export class AudioEngine {
       if(!this.channels.has(tr.id))this.channels.set(tr.id,this.makeChannel(this.ctx,tr,this.master));
       const ch=this.channels.get(tr.id);
       ch.gain.gain.setTargetAtTime(this.audible(tr)?dbGain(tr.volume):0,now,.015);
+      ch.trim?.gain.setTargetAtTime(trackOffsetGain(this.getProject(),tr),now,.015);
       ch.pan.pan.setTargetAtTime(tr.pan,now,.015);this.syncEffects(ch,tr,now);ch.delay.delayTime.setTargetAtTime(Math.min(2,60/this.getProject().bpm*(tr.effects?.echo?.division??.75)),now,.02);
     }
     this.routeGraph(this.ctx,this.graph);

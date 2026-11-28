@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {trackOffset,trackOffsetGain,coalesceTrim,coalesceVca,createVca,assignVca,removeVca,normaliseVcas,setTrim} from '../dist/trim-vca.js';
+const proj=()=>({tracks:[{id:'a',volume:-6,automation:{mode:'read',curves:{volume:[{bar:0,value:-6},{bar:4,value:-12}]}}},{id:'b',volume:0}]});
+test('old projects have a neutral offset',()=>{const p=proj();assert.deepEqual(trackOffset(p,p.tracks[0]),{db:0,muted:false});assert.equal(trackOffsetGain(p,p.tracks[1]),1);normaliseVcas(p);assert.equal('vcas' in p,false);});
+test('trim offsets and coalesces into the volume curve',()=>{const p=proj(),t=p.tracks[0];setTrim(t,3);assert.equal(trackOffset(p,t).db,3);assert.equal(coalesceTrim(t),3);assert.deepEqual(t.automation.curves.volume.map(x=>x.value),[-3,-9]);assert.equal(t.volume,-3);assert.equal('trim' in t,false);});
+test('trim without automation goes to the fader',()=>{const p=proj(),t=p.tracks[1];setTrim(t,-4.5);coalesceTrim(t);assert.equal(t.volume,-4.5);});
+test('VCA sums with trim, mutes members and coalesces',()=>{const p=proj(),v=createVca(p,'v1');assignVca(p,p.tracks[1],'v1');v.volume=-6;setTrim(p.tracks[1],2);assert.equal(trackOffset(p,p.tracks[1]).db,-4);v.mute=true;assert.equal(trackOffsetGain(p,p.tracks[1]),0);v.mute=false;coalesceVca(p,'v1');assert.equal(p.tracks[1].volume,-6);assert.equal(v.volume,0);assert.equal(trackOffset(p,p.tracks[0]).db,0);});
+test('removing a VCA releases its members',()=>{const p=proj();createVca(p,'v1');assignVca(p,p.tracks[0],'v1');removeVca(p,'v1');assert.equal(p.tracks[0].vca,undefined);assert.equal(p.vcas,undefined);const q=proj();q.tracks[0].vca='ghost';normaliseVcas(q);assert.equal(q.tracks[0].vca,undefined);});
