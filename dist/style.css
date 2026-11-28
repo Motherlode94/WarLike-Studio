@@ -151,3 +151,13 @@ dialog.chord-tool{position:fixed;inset:auto 24px 24px auto;margin:0;width:min(86
 .ss-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px}.ss-fields label{display:flex;flex-direction:column;gap:4px;font-size:9px;color:#9eb888}.ss-fields span{display:flex;gap:8px;align-items:center}.ss-fields output{min-width:58px;font:10px monospace;color:#e2ecd4;text-align:right}
 .strip-silence .io-actions{align-items:center;gap:8px}.ss-count{flex:1;font-size:10px;color:#9fb6cc}
 .mixer-buttons .group-id{min-height:0;height:auto;width:auto;padding:0 4px;align-self:stretch}.mixer-buttons .group-id span{font-size:7px}.channel-routing select.vca-assign{flex-basis:100%;width:100%}
+/* Piano roll tool windows (FL Studio Tools dialogs, live preview). */
+dialog.pr-tool-dialog{position:fixed;inset:auto 24px 24px auto;margin:0;width:330px;padding:0;background:#1f2423;border:1px solid #4c5a55;border-radius:8px;color:#dfe7e2;box-shadow:0 18px 50px #000a;z-index:15000}
+.pr-tool-dialog header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#252c2a;border-bottom:1px solid #36423e}.pr-tool-dialog header strong{font-size:12px;font-weight:600;letter-spacing:.5px}.pr-tool-dialog header button{font-size:18px;color:#9db0a8}
+.pr-tool-dialog p{margin:10px 14px 0;font-size:10px;line-height:1.5;color:#9db0a8}.pr-tool-dialog p.pr-tool-error{color:#e8a08a}
+.pr-tool-fields{display:flex;flex-direction:column;gap:9px;padding:12px 14px}
+.pr-tool-fields label{display:flex;flex-direction:column;gap:4px;font-size:9px;letter-spacing:.6px;color:#8ea59b}.pr-tool-fields span{display:flex;gap:8px;align-items:center}.pr-tool-fields output{min-width:72px;text-align:right;font:10px monospace;color:#e4ede8}
+.pr-tool-fields select{background:#151a19;border:1px solid #3f4c48;border-radius:4px;padding:5px 7px;font-size:11px;color:#e4ede8}
+.pr-tool-fields .pr-tool-check{flex-direction:row;align-items:center;gap:6px;font-size:11px;color:#cfe0d8}
+.pr-tool-dialog footer{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid #36423e}
+.pr-note.muted{opacity:.38;filter:grayscale(1);background:repeating-linear-gradient(135deg,#8a9a90 0 3px,#5d6a63 3px 6px)!important}

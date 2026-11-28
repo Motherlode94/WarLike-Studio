@@ -1,0 +1,14 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {articulate,quickLegato,quantizeStarts,chop,glue,arpeggiate,strum,flam,limit,flip,randomize,generateRandom,scaleLevels,chords} from '../dist/piano-tools.js';
+const N=(id,step,midi,len=1,velocity=.8)=>({id,step,midi,len,velocity});
+test('legato and articulate fill the gap to the next start',()=>{const n=[N('a',0,60,1),N('b',4,62,1),N('c',8,64,1)];assert.deepEqual(quickLegato(n,null,16).map(x=>x.len),[4,4,1]);assert.deepEqual(articulate(n,null,{percent:50}).map(x=>x.len),[2,2,1]);assert.deepEqual(articulate(n,new Set(['a'])).map(x=>x.len),[4,1,1]);});
+test('quantize starts, chop and glue',()=>{assert.deepEqual(quantizeStarts([N('a',1.3,60)],null,1).map(x=>x.step),[1]);const c=chop([N('a',0,60,4)],null,{length:1});assert.deepEqual(c.map(x=>[x.step,x.len]),[[0,1],[1,1],[2,1],[3,1]]);assert.equal(c[0].id,'a');
+ const g=glue(c,null);assert.equal(g.length,1);assert.equal(g[0].len,4);assert.equal(glue([N('a',0,60,1),N('b',1,62,1)],null).length,2);});
+test('arpeggiate, strum and flam',()=>{const chord=[N('a',0,60,4),N('b',0,64,4),N('c',0,67,4)];assert.deepEqual(arpeggiate(chord,null,{pattern:'up',rate:1,gate:100}).map(x=>[x.step,x.midi]),[[0,60],[1,64],[2,67],[3,60]]);
+ assert.deepEqual(arpeggiate(chord,null,{pattern:'down',rate:2,gate:100}).map(x=>x.midi),[67,64]);const s=strum(chord,null,{time:.25,velocity:.2});assert.deepEqual(s.map(x=>x.step),[0,.25,.5]);assert.ok(s[2].velocity<s[0].velocity);
+ assert.deepEqual(strum(chord,null,{time:.25,direction:'up'}).map(x=>x.step),[.5,.25,0]);const f=flam([N('a',2,36)],null,{offset:.25,velocity:.5});assert.deepEqual(f.map(x=>[x.step,x.velocity]),[[1.75,.4],[2,.8]]);assert.equal(chords(chord).length,1);});
+test('limit, flip, randomize, generate and levels',()=>{assert.deepEqual(limit([N('a',0,30),N('b',0,90)],null,{low:48,high:72}).map(x=>x.midi),[54,66]);assert.throws(()=>limit([],null,{low:60,high:65}),/octave/);
+ assert.deepEqual(flip([N('a',0,60,1),N('b',2,67,2)],null,{vertical:true,horizontal:true}).map(x=>[x.step,x.midi]),[[3,67],[0,60]]);
+ const r=randomize([N('a',4,60)],null,{velocity:.3,timing:.5,seed:3});assert.ok(r[0].velocity!==.8&&Math.abs(r[0].step-4)<=.5);assert.deepEqual(randomize([N('a',4,60)],null,{velocity:.3,seed:3}),randomize([N('a',4,60)],null,{velocity:.3,seed:3}));
+ const gen=generateRandom({length:16,rate:1,low:57,high:69,key:9,scale:[0,2,3,5,7,8,10],density:1,seed:4});assert.equal(gen.length,16);assert.ok(gen.every(n=>[0,2,3,5,7,8,10].includes((n.midi-9+12)%12)));
+ assert.deepEqual(scaleLevels([N('a',0,60,1,.5)],null,{multiply:2}).map(x=>x.velocity),[1]);assert.ok(Math.abs(scaleLevels([N('a',0,60,1,.25)],null,{invert:true})[0].velocity-.75)<1e-9);});
