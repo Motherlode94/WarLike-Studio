@@ -1,3 +1,4 @@
+import {butterQ} from './filter-q.js';
 import {dynamicsLatency} from './dynamics-timing.js';
 import {createCompressor} from './compressor-audio.js';
 import {HARDI_INSTRUMENTS,HARDI_EFFECTS} from './hardi-suite.js';
@@ -61,7 +62,7 @@ export function createHardiEffects(ctx,scope,types=null){
   if(id==='hardibus'){m.dryDelay=node('createDelay',.1);m.dryDelay.delayTime.value=dynamicsLatency(ctx.sampleRate);m.input.connect(m.dryDelay);m.dryDelay.connect(m.dry);}else m.input.connect(m.dry);m.dry.connect(m.level);m.wet.connect(m.level);m.level.connect(m.output);
   if(id==='harditilt'){
    m.low=node('createBiquadFilter');m.high=node('createBiquadFilter');
-   m.low.type='lowshelf';m.high.type='highshelf';m.lowcut=node('createBiquadFilter');m.lowcut.type='highpass';m.lowcut.frequency.value=0;m.lowcut.Q.value=Math.SQRT1_2;m.highcut=node('createBiquadFilter');m.highcut.type='lowpass';m.highcut.frequency.value=ctx.sampleRate/2;m.highcut.Q.value=Math.SQRT1_2;m.input.connect(m.lowcut);m.lowcut.connect(m.low);m.low.connect(m.high);m.high.connect(m.highcut);m.highcut.connect(m.wet);
+   m.low.type='lowshelf';m.high.type='highshelf';m.lowcut=node('createBiquadFilter');m.lowcut.type='highpass';m.lowcut.frequency.value=0;m.lowcut.Q.value=butterQ(ctx,Math.SQRT1_2);m.highcut=node('createBiquadFilter');m.highcut.type='lowpass';m.highcut.frequency.value=ctx.sampleRate/2;m.highcut.Q.value=butterQ(ctx,Math.SQRT1_2);m.input.connect(m.lowcut);m.lowcut.connect(m.low);m.low.connect(m.high);m.high.connect(m.highcut);m.highcut.connect(m.wet);
   }else if(id==='hardibus'){
    m.comp=createCompressor(ctx,scope);m.input.connect(m.comp);m.comp.connect(m.wet);
    m.bindings={threshold:[m.comp.threshold],ratio:[m.comp.ratio],attack:[[m.comp.attack,x=>x/1000]],release:[[m.comp.release,x=>x/1000]],mix:[[m.dry.gain,x=>1-x],m.wet.gain],output:[[m.level.gain,db,true]]};

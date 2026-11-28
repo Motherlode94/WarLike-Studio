@@ -1,3 +1,4 @@
+import {butterQ} from './filter-q.js';
 import {moduleLatency,rackIsSplit,rackItemLatency,masterRackLatency} from './master-rack-model.js';
 const gain=db=>10**(db/20);
 export function stereoRackMode(ctx,mode='stereo'){
@@ -13,7 +14,7 @@ export function createRackSplit(ctx,split,state,stages){
  const owned=[],node=kind=>{const n=ctx[kind]();owned.push(n);return n;},input=node('createGain'),output=node('createGain'),filters=[];
  // Complementary bands: LP1, LP2-LP1, ..., Input-LPn. Their unprocessed
  // sum reconstructs Input; no unsupported linear-phase/LR crossover claim.
- for(const frequency of split.frequencies){const f=node('createBiquadFilter');f.type='lowpass';f.frequency.value=frequency;f.Q.value=Math.SQRT1_2;input.connect(f);filters.push(f);}
+ for(const frequency of split.frequencies){const f=node('createBiquadFilter');f.type='lowpass';f.frequency.value=frequency;f.Q.value=butterQ(ctx,Math.SQRT1_2);input.connect(f);filters.push(f);}
  const lanes=split.branches.map((branch,index)=>{
   const feed=node('createGain');
   if(split.kind==='parallel')input.connect(feed);

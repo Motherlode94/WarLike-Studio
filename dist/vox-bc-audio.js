@@ -1,3 +1,4 @@
+import {butterQ} from './filter-q.js';
 import {VOX_ROOM_SECONDS} from './vox-ambience-model.js';
 // VOX LAB PRO — native Web Audio DSP; no placeholder signal paths.
 // Every returned node is owned by the caller's scope and disposed with the rack.
@@ -10,7 +11,7 @@ export function createVoxBC(ctx,scope,id){
  input.connect(dry);dry.connect(output);wet.connect(output);
  const m={input,output,dry,wet,latencySamples:0};
  if(id==='voxaireq'){
-  m.highpass=node('createBiquadFilter');m.highpass.type='highpass';m.highpass.Q.value=Math.SQRT1_2;
+  m.highpass=node('createBiquadFilter');m.highpass.type='highpass';m.highpass.Q.value=butterQ(ctx,Math.SQRT1_2);
   m.presence=node('createBiquadFilter');m.presence.type='peaking';m.presence.Q.value=.75;
   m.air=node('createBiquadFilter');m.air.type='highshelf';
   m.outputGain=node('createGain');

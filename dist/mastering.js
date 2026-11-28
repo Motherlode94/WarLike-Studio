@@ -1,3 +1,4 @@
+import {butterQ} from './filter-q.js';
 import {createCompressor} from './compressor-audio.js';
 import {createVectorLimiter,syncVectorLimiter} from './vector-limit-audio.js';
 import {routeMasterRack} from './master-rack-dsp.js';
@@ -49,7 +50,7 @@ export function importMasterRack(project,data){
 const gain=db=>10**(db/20);
 export function createMasterChain(ctx,input,{createEffect=null}={}){
   const cut=ctx.createBiquadFilter(),low=ctx.createBiquadFilter(),mid=ctx.createBiquadFilter(),high=ctx.createBiquadFilter(),pressInput=ctx.createGain(),makeup=ctx.createGain(),drive=ctx.createGain(),scaleOut=ctx.createGain(),wet=ctx.createGain(),dry=ctx.createGain(),output=ctx.createGain();
-  cut.type='highpass';cut.Q.value=.5;low.type='lowshelf';low.frequency.value=100;mid.type='peaking';mid.frequency.value=2500;mid.Q.value=.65;high.type='highshelf';high.frequency.value=10000;
+  cut.type='highpass';cut.Q.value=butterQ(ctx,.5);low.type='lowshelf';low.frequency.value=100;mid.type='peaking';mid.frequency.value=2500;mid.Q.value=.65;high.type='highshelf';high.frequency.value=10000;
   cut.connect(low);low.connect(mid);mid.connect(high);
   const rackInput=ctx.createGain(),rackOutput=ctx.createGain(),dryDelay=ctx.createDelay(4),splitNodes=new Map();const inputSplitter=ctx.createChannelSplitter(2),inputMeters=[ctx.createAnalyser(),ctx.createAnalyser()];inputMeters.forEach((m,i)=>{m.fftSize=512;inputSplitter.connect(m,i);});
   const splitter=ctx.createChannelSplitter(2),meters=[ctx.createAnalyser(),ctx.createAnalyser()];output.connect(splitter);meters.forEach((m,i)=>{m.fftSize=2048;splitter.connect(m,i);});

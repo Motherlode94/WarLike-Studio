@@ -1,0 +1,9 @@
+// Web Audio reads the Q of 'lowpass' and 'highpass' biquads in dB (resonance), not as a
+// linear Q. A Butterworth (maximally flat) response is therefore Q = 20·log10(1/√2)
+// = −3.01 dB. Early Studio code passed linear values (0.707, 0.5), which adds a small
+// resonant bump (≈ +0.5…+0.7 dB) at the cutoff.
+// Sessions saved before the fix keep that sound (WL-COMPAT: old mixes must not move);
+// sessions with dspRevision ≥ 2 get the flat response.
+export const BUTTERWORTH_Q_DB=20*Math.log10(Math.SQRT1_2);
+export const DSP_REVISION=2;
+export const butterQ=(ctx,legacy)=>(ctx?.__dspRevision||1)>=2?BUTTERWORTH_Q_DB:legacy;

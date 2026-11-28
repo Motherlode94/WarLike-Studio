@@ -1,3 +1,4 @@
+import {butterQ,DSP_REVISION} from './filter-q.js';
 import {masterRackLatency} from './master-rack-model.js';
 import {createCompressor} from './compressor-audio.js';
 import {dynamicsLatency} from './dynamics-timing.js';
@@ -45,7 +46,7 @@ const packTypes=tr=>tr.inserts.filter(id=>id&&!id.includes('__')&&!['color','scu
 export function defaultProject(){return createFactorySession('nocturne');}
 export function emptyProject(){
   const track={id:uid(),name:'AUDIO 1',type:'audio',color:'#ca909a',volume:0,pan:0,mute:false,solo:false,clips:[]};ensurePlugins(track);
-  return {version:1,name:'Nouvelle session',bpm:120,bars:16,swing:0,masterVolume:0,recording:{gainDb:0,autoLevel:true},mastering:{inserts:[]},tracks:[track]};
+  return {version:1,dspRevision:DSP_REVISION,name:'Nouvelle session',bpm:120,bars:16,swing:0,masterVolume:0,recording:{gainDb:0,autoLevel:true},mastering:{inserts:[]},tracks:[track]};
 }
 
 export class AudioEngine {
@@ -124,6 +125,7 @@ export class AudioEngine {
   resetSession(){this.stop();this.stopPreview();this.patternMode=null;this.clipPreview=null;this.takePreview=null;this.exoPatternCache?.clear();if(this.graph){for(const ch of this.channels.values())this.disposeChannel(ch);this.channels.clear();const master=this.graph.mastering;if(master?.press){master.pressInput.disconnect(master.press);master.press.dispose();master.press=null;}if(master?.peakProcessor){master.drive.disconnect(master.peakProcessor.input);master.peakProcessor.dispose();master.peakProcessor=null;}this.graph.routeSignature=null;}}
   voiceScope(ctx){const nodes=[],sources=[];let remaining=0;return {node(kind){const node=ctx[kind]();nodes.push(node);return node;},watch(source){if(sources.includes(source))return;sources.push(source);remaining++;source.addEventListener('ended',()=>{if(--remaining===0)for(const node of nodes)try{node.disconnect();}catch{}});}};}
   buildGraph(ctx,{captureId=null,preFader=false}={}) {
+    ctx.__dspRevision=this.getProject().dspRevision||1;
     normaliseRouting(this.getProject());
     const master=ctx.createGain(), analyser=ctx.createAnalyser(),mastering=createMasterChain(ctx,master,{createEffect:(id,state)=>{const tr={id:'master'+id,type:'bus',volume:0,pan:0,clips:[],inserts:[id],effects:{[id]:state}},channel=this.makeChannel(ctx,tr,null),stage=channel.stages[id];stage.output.disconnect();return {...stage,channel,update:value=>{tr.effects[id]=value;this.syncEffects(channel,tr,ctx.currentTime);},dispose:()=>this.disposeChannel(channel)};}});
     master.gain.value=dbGain(this.masterVolume); analyser.fftSize=256;
@@ -139,13 +141,13 @@ export class AudioEngine {
     const colorDry=ctx.createGain(),colorWet=ctx.createGain(),colorOut=ctx.createGain(),drive=ctx.createWaveShaper(),highpass=ctx.createBiquadFilter(),reverb=ctx.createConvolver(),space=ctx.createGain();
     const eqLow=ctx.createBiquadFilter(),eqMid=ctx.createBiquadFilter(),eqHigh=ctx.createBiquadFilter(),compressor=null,compressDry=ctx.createGain(),compressWet=ctx.createGain(),compressDelay=ctx.createDelay(.1),makeup=ctx.createGain();
     eqLow.type='lowshelf';eqLow.frequency.value=120;eqMid.type='peaking';eqMid.frequency.value=1500;eqMid.Q.value=.8;eqHigh.type='highshelf';eqHigh.frequency.value=8000;
-    drive.oversample='2x';highpass.type='highpass';highpass.Q.value=.5;
+    drive.oversample='2x';highpass.type='highpass';highpass.Q.value=butterQ(ctx,.5);
     // The impulse is loaded by syncEffects only while AURA is audible: an idle convolver costs nothing.
-    filter.type='lowpass'; filter.frequency.value=tr.tone??18000; filter.Q.value=.5;
+    filter.type='lowpass'; filter.frequency.value=tr.tone??18000; filter.Q.value=butterQ(ctx,.5);
     const compInput=ctx.createGain(),echoInput=ctx.createGain(),echoOutput=ctx.createGain(),auraInput=ctx.createGain(),auraOutput=ctx.createGain();
     // Added controls (neutral defaults keep older projects identical): COLOR tone, ECHO tone, AURA pre-delay/tone.
     const colorTone=ctx.createBiquadFilter(),echoTone=ctx.createBiquadFilter(),auraPreDelay=ctx.createDelay(.25),auraTone=ctx.createBiquadFilter();
-    for(const f of [colorTone,echoTone,auraTone]){f.type='lowpass';f.frequency.value=ctx.sampleRate/2;f.Q.value=Math.SQRT1_2;}
+    for(const f of [colorTone,echoTone,auraTone]){f.type='lowpass';f.frequency.value=ctx.sampleRate/2;f.Q.value=butterQ(ctx,Math.SQRT1_2);}
     const pack=createPackProcessors(ctx,input,makeup,{detached:true,types:packTypes(tr)});
     const colorInput=ctx.createGain();colorInput.connect(drive);drive.connect(colorTone);colorTone.connect(colorWet);colorWet.connect(colorOut);colorInput.connect(colorDry);colorDry.connect(colorOut);
     highpass.connect(filter);eqLow.connect(eqMid);eqMid.connect(eqHigh);
@@ -161,7 +163,7 @@ export class AudioEngine {
     auraInput.connect(auraOutput);auraInput.connect(space);space.connect(auraPreDelay);auraPreDelay.connect(reverb);reverb.connect(auraTone);auraTone.connect(auraOutput);
     delay.delayTime.value=60/this.getProject().bpm*(tr.effects?.echo?.division??.75); send.gain.value=tr.delay||0; feedback.gain.value=.3; analyser.fftSize=128;
     // GLUE external side-chain (Pro Tools Key Input): source → Key HPF → Key LPF → compressor input 1.
-    const keyHP=ctx.createBiquadFilter(),keyLP=ctx.createBiquadFilter(),keyListen=ctx.createGain();keyHP.type='highpass';keyHP.frequency.value=0;keyHP.Q.value=Math.SQRT1_2;keyLP.type='lowpass';keyLP.frequency.value=ctx.sampleRate/2;keyLP.Q.value=Math.SQRT1_2;keyListen.gain.value=0;keyHP.connect(keyLP);keyLP.connect(keyListen);keyListen.connect(makeup);
+    const keyHP=ctx.createBiquadFilter(),keyLP=ctx.createBiquadFilter(),keyListen=ctx.createGain();keyHP.type='highpass';keyHP.frequency.value=0;keyHP.Q.value=butterQ(ctx,Math.SQRT1_2);keyLP.type='lowpass';keyLP.frequency.value=ctx.sampleRate/2;keyLP.Q.value=butterQ(ctx,Math.SQRT1_2);keyListen.gain.value=0;keyHP.connect(keyLP);keyLP.connect(keyListen);keyListen.connect(makeup);
     const ch={keyHP,keyLP,keyListen,keySource:null,auraDecay:undefined,colorTone,echoTone,auraPreDelay,auraTone,reverb,input,filter,pan,trim,gain,analyser,meterSplitter,meterLeft,meterRight,send,delay,feedback,drive,highpass,space,eqLow,eqMid,eqHigh,compressor,makeup,colorDry,colorWet,colorOut,compressDry,compressWet,compressDelay,pack,packSignature:packTypes(tr).join(','),instanceChannels:new Map(),sendNodes:new Map(),routeDelay:ctx.createDelay(1),stages:{...pack.modules,color:{input:colorInput,output:colorOut},sculpt:{input:highpass,output:filter},prism:{input:eqLow,output:eqHigh},glue:{input:compInput,output:makeup},echo:{input:echoInput,output:echoOutput},aura:{input:auraInput,output:auraOutput}}};this.syncEffects(ch,tr,ctx.currentTime,true);return ch;
   }
   impulse(ctx,decay=1.8) {
@@ -269,6 +271,9 @@ export class AudioEngine {
   sync() {
     if(!this.ctx)return;
     const now=this.ctx.currentTime;this.clearAutomation(this.graph,now);normaliseRouting(this.getProject());
+    // DSP revision (filter-q.js): channels built from now on follow the open session; the master balance
+    // low-cut, built once per context, is updated in place when another session is opened.
+    const rev=this.getProject().dspRevision||1;if(this.ctx.__dspRevision!==rev){this.ctx.__dspRevision=rev;const cut=this.graph.mastering?.stages?.balance?.input;if(cut?.Q)cut.Q.value=butterQ(this.ctx,.5);}
     const active=new Set(this.getProject().tracks.map(track=>track.id));for(const [id,channel] of this.channels)if(!active.has(id)){this.disposeChannel(channel);this.channels.delete(id);this.graph.routeSignature=null;}
     for(const tr of this.getProject().tracks) {
       if(!this.channels.has(tr.id))this.channels.set(tr.id,this.makeChannel(this.ctx,tr,this.master));
