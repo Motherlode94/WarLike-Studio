@@ -49,7 +49,7 @@
 .vector-eq-hardware .vector-eq-bank.vector-output{grid-template-columns:1fr!important}
 .floating-plugin .vector-eq-hardware .vector-eq-bank .param,.master-module .vector-eq-hardware .vector-eq-bank .param{min-width:0;width:auto;color:#f5e8d2}
 .floating-plugin .vector-eq-hardware .vector-eq-bank .knob,.master-module .vector-eq-hardware .vector-eq-bank .knob{width:42px;height:42px;max-width:100%;border:1.5px solid #c2b7a6;border-radius:50%;background:repeating-conic-gradient(#273039 0deg 5deg,#53616c 5deg 10deg);box-shadow:0 3px 4px #20272d;position:relative}
-.floating-plugin .vector-eq-hardware .vector-eq-bank .knob:before,.master-module .vector-eq-hardware .vector-eq-bank .knob:before{width:30px;height:30px;left:50%;top:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 35% 25%,#b46a61,#673a39 75%);border:1px solid #cfbda6}
+.floating-plugin .vector-eq-hardware .vector-eq-bank .knob:before,.master-module .vector-eq-hardware .vector-eq-bank .knob:before{width:30px;height:30px;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 35% 25%,#b46a61,#673a39 75%);border:1px solid #cfbda6}
 .floating-plugin .vector-eq-hardware .vector-eq-bank .knob:after,.master-module .vector-eq-hardware .vector-eq-bank .knob:after{left:calc(50% - 1px);top:5px;width:2px;height:9px;background:#ffedc9;transform-origin:1px 15px;transform:rotate(var(--rotation))}
 .vector-eq-hardware .vector-eq-bank label{font-size:9px;color:#f5e8d2;text-align:center;white-space:normal}
 .vector-eq-hardware .vector-eq-bank .param-value{font:10px monospace;color:#ffdf9f;background:#18232b;border:1px solid #8a9699;padding:3px 1px;max-width:100%}
