@@ -138,7 +138,7 @@ class ForgeLow extends AudioWorkletProcessor{
 }
 // ---- FORGE CLEAN: STFT noise reduction (N=1024, hop 256, sqrt-Hann analysis + synthesis).
 // Output sample p leaves at p+N: a fixed 1024-frame latency reported to the mixer.
-const CLEAN_N=1024,CLEAN_H=256;
+const CLEAN_N=1024,CLEAN_H=256,CLEAN_U=8,CLEAN_BIAS=2.5,CLEAN_CLEAR=16,CLEAN_PRESENCE=[.015,.06],CLEAN_SILENCE=CLEAN_N*CLEAN_N*1e-10/4;
 function fft(re,im,inverse){const n=re.length;for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]];}}
   for(let len=2;len<=n;len<<=1){const ang=2*Math.PI/len*(inverse?1:-1),wr=Math.cos(ang),wi=Math.sin(ang);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let j=0;j<len/2;j++){const a=i+j,b=a+len/2,tr=re[b]*cr-im[b]*ci,ti=re[b]*ci+im[b]*cr;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;const nr=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=nr;}}}
   if(inverse)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n;}}
@@ -148,19 +148,40 @@ class ForgeClean extends AudioWorkletProcessor{
   static get parameterDescriptors(){const k=(name,def,min,max)=>({name,defaultValue:def,minValue:min,maxValue:max,automationRate:'k-rate'});return [k('reduction',12,0,30),k('sensitivity',3,-6,12),k('smooth',.5,0,1),k('learn',0,0,1)];}
   constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;if(e.data?.type==='forge-monitor')this.monitor=e.data.enabled===true;};
     const N=CLEAN_N,B=N/2+1;this.win=Float32Array.from({length:N},(_,i)=>Math.sqrt(.5-.5*Math.cos(2*Math.PI*i/N)));
-    this.ch=[0,1].map(()=>({inp:new Float32Array(N),w:0,out:new Float32Array(N+CLEAN_H),fill:0,ps:new Float32Array(B),noise:new Float32Array(B),gain:new Float32Array(B).fill(1),frames:0}));
+    this.ch=[0,1].map(()=>({inp:new Float32Array(N),w:0,out:new Float32Array(N+CLEAN_H),fill:0,ps:new Float32Array(B),noise:new Float32Array(B),gain:new Float32Array(B).fill(1),frames:0,
+      minCur:new Float32Array(B).fill(Infinity),mins:new Float32Array(CLEAN_U*B).fill(Infinity),sub:0,count:0,prior:new Float32Array(B)}));
+    // Minimum statistics over a sliding four-second window, kept as CLEAN_U sub-window minima (Martin, 2001).
+    this.D=Math.max(4,Math.round(4*sampleRate/CLEAN_H/CLEAN_U));this.raw=new Float32Array(B);
     this.re=new Float32Array(N);this.im=new Float32Array(N);this.g=new Float32Array(B);
     this.pos=0;this.rise=10**(6/10/(sampleRate/CLEAN_H));this.minLearn=Math.ceil(.5*sampleRate/CLEAN_H);}
   frame(c,red,sens,smooth,frozen=false){
-    const N=CLEAN_N,B=N/2+1,{re,im,win,g}=this;for(let i=0;i<N;i++){re[i]=c.inp[(c.w+i)%N]*win[i];im[i]=0;}fft(re,im,false);
-    const floor=10**(-red/20),over=10**(sens/10),a=.55+.4*smooth;c.frames++;
-    for(let k=0;k<B;k++){const p=re[k]*re[k]+im[k]*im[k];c.ps[k]=c.frames===1?p:.7*c.ps[k]+.3*p;
-      // Minimum statistics: follow the floor down at once, let it creep up ≈6 dB/s.
-      // Figé : le profil appris est gardé (après une demi-seconde d'apprentissage minimum).
-      if(frozen&&c.frames>this.minLearn){}else if(c.frames===1||c.ps[k]<c.noise[k])c.noise[k]=c.ps[k];else c.noise[k]*=this.rise;
-      // ×4: bias correction, the running minimum of a noisy power sits ≈5–6 dB below its mean.
-      const wiener=Math.max(floor,1-over*4*c.noise[k]/(c.ps[k]+1e-20));g[k]=wiener;}
-    for(let k=0;k<B;k++){const sm=(g[Math.max(0,k-1)]+2*g[k]+g[Math.min(B-1,k+1)])/4,target=Math.max(floor,sm);c.gain[k]=target>c.gain[k]?target+(c.gain[k]-target)*(a*.5):target+(c.gain[k]-target)*a;}
+    const N=CLEAN_N,B=N/2+1,{re,im,win,g,raw}=this;for(let i=0;i<N;i++){re[i]=c.inp[(c.w+i)%N]*win[i];im[i]=0;}fft(re,im,false);
+    const floor=10**(-red/20),over=10**(sens/10),alpha=.9+.085*smooth;c.frames++;
+    let total=0;for(let k=0;k<B;k++){const p=re[k]*re[k]+im[k]*im[k];total+=p;c.ps[k]=c.frames===1?p:.7*c.ps[k]+.3*p;}
+    // Digital silence (no clip under the cursor, the start of playback) is not room noise: learning from it would set
+    // the floor to zero and switch the reduction off for the next seconds. Learning waits until the analysis window
+    // is full of real signal again.
+    c.sounding=total>CLEAN_SILENCE?(c.sounding||0)+1:0;
+    const learning=!(frozen&&c.frames>this.minLearn)&&c.sounding>CLEAN_N/CLEAN_H+3;
+    if(learning)for(let k=0;k<B;k++)if(c.ps[k]<c.minCur[k])c.minCur[k]=c.ps[k];
+    if(learning){
+      // Noise floor = lowest smoothed power seen in the last four seconds. Unlike a floor that creeps upward, it does
+      // not climb into a held note; a note held longer than the window is caught by the spectral cap below.
+      for(let k=0;k<B;k++){let m=c.minCur[k];for(let u=0;u<CLEAN_U;u++){const v=c.mins[u*B+k];if(v<m)m=v;}raw[k]=m;}
+      if(++c.count>=this.D){c.mins.set(c.minCur,c.sub*B);c.sub=(c.sub+1)%CLEAN_U;c.count=0;c.minCur.set(c.ps);}
+      // Noise is smooth across frequency, a voice is made of narrow harmonics: a bin may not sit more than 3 dB
+      // above the quietest of its neighbours, so harmonics never become part of the noise profile.
+      for(let k=0;k<B;k++){let m=raw[k];for(let j=Math.max(0,k-3),e=Math.min(B-1,k+3);j<=e;j++)if(raw[j]<m)m=raw[j];c.noise[k]=Math.min(raw[k],2*m);}
+    }
+    // Decision-directed a priori SNR and Wiener gain (Ephraim & Malah, 1984): the gain follows the voice at once and
+    // decays smoothly in the noise, which removes the "musical" chirping of plain spectral subtraction.
+    let voiced=0;const from=Math.max(1,Math.round(100/sampleRate*N)),to=Math.min(B-1,Math.round(6000/sampleRate*N));
+    for(let k=0;k<B;k++){const post=c.ps[k]/(CLEAN_BIAS*over*c.noise[k]+1e-20),prio=alpha*c.prior[k]+(1-alpha)*Math.max(post-1,0),w=prio/(1+prio);c.prior[k]=Math.min(w*w*post,1e4);g[k]=w;if(k>=from&&k<=to&&c.ps[k]>CLEAN_CLEAR*over*c.noise[k])voiced++;}
+    // Presence of a voice in this frame: the share of bins that stand clear of the noise. Between phrases it falls
+    // to zero and every bin settles on the same floor — full reduction, and no chirping residue in the silences.
+    const target=Math.max(0,Math.min(1,(voiced/(to-from+1)-CLEAN_PRESENCE[0])/(CLEAN_PRESENCE[1]-CLEAN_PRESENCE[0])));
+    c.presence=c.presence===undefined?target:c.presence+(target-c.presence)*(target>c.presence?.7:.05);
+    for(let k=0;k<B;k++){const w=(g[Math.max(0,k-1)]+2*g[k]+g[Math.min(B-1,k+1)])/4;c.gain[k]=floor+Math.max(0,w-floor)*c.presence;}
     for(let k=0;k<B;k++){const v=c.gain[k];re[k]*=v;im[k]*=v;if(k>0&&k<N/2){re[N-k]=re[k];im[N-k]=-im[k];}}
     fft(re,im,true);
     // sqrt-Hann analysis × sqrt-Hann synthesis = Hann; Hann at 75 % overlap sums to 2 → scale 0.5.

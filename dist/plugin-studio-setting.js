@@ -35,11 +35,12 @@ export const studioStyle=id=>STUDIO_STYLES.find(s=>s.id===id)||STUDIO_STYLES[0];
 // Which plug-ins can set themselves, and whether their output must then be level-matched (`makeup` names the control).
 export const STUDIO_SETTINGS=Object.freeze({
  vectoreq:{}, voxaireq:{}, sibil:{sibilance:true}, voxclean:{sibilance:true},
+ hush:{}, forgeclean:{},
  vectorcomp:{makeup:'output'}, circuitbus:{makeup:'output'}, glue:{makeup:'makeup'}, voxlevel:{makeup:'output'}
 });
 export const hasStudioSetting=type=>Object.hasOwn(STUDIO_SETTINGS,type);
 export const SYLLABLE_PEAK=8;
-// measurement: {loudness, peak, tone, sibilance}. Returns {values, summary} or {values:null, summary} when there is nothing to do.
+// measurement: {loudness, peak, tone, sibilance, floor}. Returns {values, summary} or {values:null, summary} when there is nothing to do.
 export function studioSetting(type,m,styleId){
  if(!hasStudioSetting(type)||!m||!Number.isFinite(m.loudness))return null;
  const style=studioStyle(styleId);
@@ -63,6 +64,15 @@ export function studioSetting(type,m,styleId){
   const strong=s>P-26,threshold=r1(clamp(s-(strong?8:3),-48,-6)),range=strong?style.deess:3;
   const values=type==='sibil'?{frequency:6500,threshold,range,mix:1}:{frequency:6500,threshold,range};
   return {values,summary:(strong?'sifflantes mesurées à '+f(s)+' dBFS : seuil '+f(threshold)+' dB, jusqu’à '+range+' dB de réduction':'presque pas de sifflantes dans cette prise ('+f(s)+' dBFS) : réglage léger, seuil '+f(threshold)+' dB')};
+ }
+ // Noise: the level measured between the phrases (`floor`, dBFS) decides how much there is to remove.
+ if(type==='hush'||type==='forgeclean'){
+  const floor=m.floor;
+  if(!Number.isFinite(floor))return {values:null,summary:'aucun silence dans le passage mesuré : place le curseur sur un passage avec des pauses pour mesurer le bruit'};
+  const under=r1(m.loudness-floor);
+  if(type==='hush'){const threshold=r1(clamp(floor+8,-70,-15));return {values:{threshold,range:floor<-65?12:20,response:18,keyFilter:20},summary:'bruit de fond mesuré à '+f(floor)+' dBFS ('+f(under).replace('+','')+' dB sous la voix) : la porte se ferme sous '+f(threshold)+' dB'};}
+  const reduction=floor<-70?6:Math.round(clamp((floor+78)*.5+8,8,24));
+  return {values:{reduction,sensitivity:3,smooth:.5,learn:0,output:0},summary:'bruit de fond mesuré à '+f(floor)+' dBFS ('+f(under).replace('+','')+' dB sous la voix) : '+(floor<-70?'prise déjà propre, réduction légère de 6 dB':'réduction de '+reduction+' dB')};
  }
  if(type==='vectorcomp'){const threshold=r1(clamp(L-style.depth,-60,0));return {values:{threshold,ratio:style.ratio,attack:style.attack,release:style.release,knee:style.ratio>=5?4:8,mix:1,output:0},summary:'seuil '+f(threshold)+' dB ('+style.depth+' dB sous les crêtes de syllabes), '+String(style.ratio).replace('.',',')+':1, attaque '+style.attack+' ms, relâchement '+style.release+' ms'};}
  if(type==='circuitbus'){const under=r1(Math.max(1.5,style.depth/3)),threshold=r1(clamp(L-under,-60,0)),ratio=Math.min(2.5,style.ratio);return {values:{threshold,ratio,attack:30,release:Math.max(200,style.release*1.6),knee:12,mix:1,output:0},summary:'seuil '+f(threshold)+' dB ('+f(under).replace('+','')+' dB sous les crêtes de syllabes), '+String(ratio).replace('.',',')+':1 lent'};}
