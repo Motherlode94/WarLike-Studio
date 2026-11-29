@@ -53,7 +53,9 @@ export function installRecordMonitor(d){
   header.addEventListener('pointerup',drop);header.addEventListener('pointercancel',drop);}
  let time=null,freq=null,history=[],lanePeaks=[],hold=-Infinity,holdUntil=0,active=null,silentSince=0;
  const setup=()=>d.getProject().audioSetup||(d.getProject().audioSetup={});
- const paint=()=>{const on=setup().monitor===true;toggle.setAttribute('aria-pressed',String(on));toggle.classList.toggle('on',on);q('monitor').setAttribute('aria-pressed',String(on));q('monitor').textContent=on?'Retour micro · ACTIF':'Retour micro · coupé';const level=safeMonitorDb(setup().monitorLevelDb);q('level').value=level;q('level-db').textContent=(level+' dB').replace('-','−');};
+ // Called every frame: touch the page only when the choice actually changed.
+ let painted='';
+ const paint=()=>{const on=setup().monitor===true,state=on+':'+safeMonitorDb(setup().monitorLevelDb);if(state===painted)return;painted=state;toggle.setAttribute('aria-pressed',String(on));toggle.classList.toggle('on',on);q('monitor').setAttribute('aria-pressed',String(on));q('monitor').textContent=on?'Retour micro · ACTIF':'Retour micro · coupé';const level=safeMonitorDb(setup().monitorLevelDb);q('level').value=level;q('level-db').textContent=(level+' dB').replace('-','−');};
  // Applies the return to the take in progress, or only stores the choice when nothing is being recorded.
  const route=()=>{
   const rec=d.getRecording();if(!rec?.graph)return;

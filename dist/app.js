@@ -439,10 +439,28 @@ function renderTracks(){
   renderSessionSidebar();updateEditSelection();workflow.renderTimeline();requestAnimationFrame(drawClips);
  markDuplicateClips();
 }
-function drawClips(){for(const t of project.tracks)for(const c of t.clips){const canvas=document.querySelector(`[data-clip-canvas="${c.id}"]`);if(canvas)drawClip(canvas,t,c);const el=document.querySelector(`[data-clip="${c.id}"]`),r=clipStretch(t,c);if(el){el.classList.toggle('stretched',r!==1);let badge=el.querySelector('.stretch-badge');if(r!==1){el.dataset.stretch='⧖ '+Math.round(r*100)+' %';if(!badge){badge=document.createElement('span');badge.className='stretch-badge';el.append(badge);}badge.textContent=el.dataset.stretch;}else{delete el.dataset.stretch;badge?.remove();}}}}
-function drawClip(canvas,tr,clip){
+// Clip previews are drawn once on a single off-screen canvas and shown as images.
+// A canvas that has been drawn on is a compositor layer of its own: with one per clip, a full song meant hundreds of
+// layers, the page spent its time compositing them during playback and could exhaust the graphics memory.
+// The on-screen <canvas> is never drawn on (so it stays an ordinary box) and only carries the picture as background.
+const clipPictures=new Map();let clipPaintCanvas=null;
+function clipPicture(canvas,t,c){
+ const width=Math.min(8192,Math.max(10,canvas.clientWidth)),height=Math.max(10,canvas.clientHeight),ratio=devicePixelRatio||1,resolved=resolvePatternClip(project,t,c);
+ const ink=getComputedStyle(document.documentElement).getPropertyValue('--wave-ink').trim()||t.color,audio=c.audioId?assets.get(c.audioId)?.buffer?.length:0;
+ const signature=[width,height,ratio,ink,t.type,clipStretch(t,c),engine.stepDuration,audio,JSON.stringify(resolved,(key,value)=>['id','name','start','muted','selected'].includes(key)?undefined:value)].join('|');
+ let picture=clipPictures.get(c.id);
+ if(!picture||picture.signature!==signature){
+  clipPaintCanvas??=document.createElement('canvas');drawClip(clipPaintCanvas,t,c,{width,height});
+  picture={signature,url:clipPaintCanvas.toDataURL()};clipPictures.delete(c.id);clipPictures.set(c.id,picture);
+  if(clipPictures.size>1500)clipPictures.delete(clipPictures.keys().next().value);
+ }
+ canvas.style.backgroundImage='url('+picture.url+')';canvas.style.backgroundSize='100% 100%';canvas.style.backgroundRepeat='no-repeat';
+}
+function drawClips(){for(const t of project.tracks)for(const c of t.clips){const canvas=document.querySelector(`[data-clip-canvas="${c.id}"]`);if(canvas)clipPicture(canvas,t,c);const el=document.querySelector(`[data-clip="${c.id}"]`),r=clipStretch(t,c);if(el){el.classList.toggle('stretched',r!==1);let badge=el.querySelector('.stretch-badge');if(r!==1){el.dataset.stretch='⧖ '+Math.round(r*100)+' %';if(!badge){badge=document.createElement('span');badge.className='stretch-badge';el.append(badge);}badge.textContent=el.dataset.stretch;}else{delete el.dataset.stretch;badge?.remove();}}}}
+function drawClip(canvas,tr,clip,size=null){
   clip=resolvePatternClip(project,tr,clip);
-  const width=Math.min(8192,Math.max(10,canvas.clientWidth)),height=Math.max(10,canvas.clientHeight),ratio=devicePixelRatio||1;canvas.width=width*ratio;canvas.height=height*ratio;const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--wave-ink').trim()||tr.color;ctx.strokeStyle=ctx.fillStyle;
+  const width=Math.min(8192,Math.max(10,size?.width??canvas.clientWidth)),height=Math.max(10,size?.height??canvas.clientHeight),ratio=devicePixelRatio||1;canvas.width=width*ratio;canvas.height=height*ratio;
+  const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--wave-ink').trim()||tr.color;ctx.strokeStyle=ctx.fillStyle;
   if(clip.audioId){const a=assets.get(clip.audioId);if(!a)return;const data=a.buffer.getChannelData(0),displayLength=clip.length*16*engine.stepDuration*a.buffer.sampleRate/clipStretch(tr,clip);for(let x=0;x<width;x++){const offset=(clip.sourceOffset||0)*a.buffer.sampleRate,lo=Math.floor(offset+x/width*displayLength),hi=Math.max(lo+1,Math.floor(offset+(x+1)/width*displayLength));let max=0;for(let j=lo;j<hi;j+=Math.max(1,Math.floor((hi-lo)/18)))max=Math.max(max,Math.abs(data[j]||0));const h=Math.max(1,Math.min(height,max*Math.pow(10,clampClipGain(clip.gainDb)/20)*height));ctx.fillRect(x,(height-h)/2,1,h);}}
   else if(tr.type==='drums'){const steps=clip.length*16,phase=clip.patternOffset||0;for(let s=Math.ceil(phase);s<phase+steps;s++)Object.entries(clip.pattern||{}).forEach(([_,p],i)=>{if(p[s%(clip.patternSteps||16)])ctx.fillRect((s-phase)/steps*width+1,i*(height/8)+1,Math.max(1,width/steps*.35),2);});}
   else{const notes=clip.notes||[],min=Math.min(24,...notes.map(n=>n.midi))-2,max=Math.max(69,...notes.map(n=>n.midi))+2,steps=clip.length*16;const phase=clip.patternOffset||0,period=clip.patternSteps||32;for(let base=Math.floor(phase/period)*period;base<phase+steps;base+=period)for(const n of notes){const start=base+n.step-phase,lo=Math.max(0,start),hi=Math.min(steps,start+n.len);if(hi<=lo)continue;ctx.fillRect(lo/steps*width,(1-(n.midi-min)/(max-min))*(height-5)+1,Math.max(1,(hi-lo)/steps*width-1),2);}}
@@ -696,7 +714,8 @@ function markDuplicateClips(){
   else if(node.dataset.duplicate){delete node.dataset.duplicate;node.removeAttribute('title');}}
  const keys=new Set(list.map(duplicateKey)),fresh=list.filter(d=>!knownDuplicates.has(duplicateKey(d)));
  const sameProject=duplicateProject===project;duplicateProject=project;knownDuplicates=keys;
- if(!fresh.length||recording)return;
+ // Factory demos use copies as their doubles on purpose: no announcement there.
+ if(!fresh.length||recording||project.publicDemo)return;
  const pairs=summariseDuplicates(sameProject?fresh:list);
  // Said a moment later, so it is not replaced at once by the message of the action that caused it (import, paste…).
  const message=(pairs.length===1?describePair(pairs[0]):list.length+' clips rejouent une autre piste ('+[...new Set(pairs.map(p=>p.to.name))].join(', ')+')')+'. Une copie ne double pas la voix, elle monte le volume ou fait un écho · menu Clip › Clips en double…';

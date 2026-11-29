@@ -44,3 +44,4 @@ jobs:
           node tests/plugin-knob-visuals-browser.mjs
           node tests/tuner-key-browser.mjs
           node tests/duplicate-clips-browser.mjs
+          node tests/timeline-layers-browser.mjs
