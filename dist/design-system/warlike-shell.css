@@ -241,3 +241,22 @@ html[data-warlike-app="warlike-studio"] #modal .project-home.session-dashboard>.
 html[data-warlike-app="warlike-studio"] #modal .project-home.session-dashboard>.session-dashboard-header{position:sticky;top:0;z-index:2;background:var(--wl-surface,#303747);padding-bottom:6px}
 /* Une seule zone de défilement : la liste des démos ne crée plus de second ascenseur. */
 html[data-warlike-app="warlike-studio"] #modal .project-home.session-dashboard .project-public-demos{max-height:none;overflow:visible}
+
+/* En-tête de piste : la ligne I/O · SEND · OFF tient dans l'en-tête (le nom de sortie se raccourcit),
+   et l'entrée IN 1 / IN 2 n'est plus écrasée verticalement. */
+/* Profil Pro Tools : l'en-tête fait 290 px et ses colonnes ne dépassent plus sa largeur (la 2e colonne était en max-content). */
+html[data-warlike-app="warlike-studio"] body.reference-studio[data-layout-profile=pt]{--track-label:290px}
+html[data-warlike-app="warlike-studio"] .reference-studio[data-layout-profile=pt] .track-head{grid-template-columns:14px minmax(0,1fr) 0 0;column-gap:4px}
+html[data-warlike-app="warlike-studio"] .reference-studio[data-layout-profile=pt] .track-controls{min-width:0;gap:2px}
+html[data-warlike-app="warlike-studio"] .reference-studio[data-layout-profile=pt] .pt-track-routing{grid-column:2 / 3;min-width:0;max-width:100%;overflow:hidden}
+html[data-warlike-app="warlike-studio"] .reference-studio[data-layout-profile=pt] .pt-track-routing>*{flex:0 0 auto}
+html[data-warlike-app="warlike-studio"] .reference-studio[data-layout-profile=pt] .pt-track-routing>:first-child{flex:1 1 auto;min-width:0}
+html[data-warlike-app="warlike-studio"] .track-controls select[data-record-input]{padding-top:0;padding-bottom:0;line-height:17px}
+/* Barre de transport : sur les écrans de moins de 1180 px, « Exporter » reste entièrement visible. */
+@media(max-width:1180px){
+ html[data-warlike-app="warlike-studio"] .transport{min-width:0}
+ html[data-warlike-app="warlike-studio"] #exportWav>span{display:none}
+ html[data-warlike-app="warlike-studio"] #exportWav{padding:10px 11px;gap:6px;flex-shrink:0}
+ html[data-warlike-app="warlike-studio"] .transport-options{margin-left:12px}
+ html[data-warlike-app="warlike-studio"] .master-output{padding-right:12px}
+}
