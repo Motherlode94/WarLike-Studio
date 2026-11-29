@@ -30,6 +30,9 @@
 // - FORGE OTT    : three-band upward + downward compressor (the Xfer OTT idea used all over
 //                  rage, hyperpop and EDM): Depth, Time, Upward / Downward amounts, per-band
 //                  output, In / Out gain. Squashes the dynamics and pulls up the detail.
+// - FORGE ALTER  : pitch and formant moved independently (the Little AlterBoy idea): deep or
+//                  high voice layers that keep (or change) their timbre, gender/character
+//                  shifts with the note unchanged. Phase vocoder + cepstral envelope.
 const c=(key,name,min,max,step,def,unit='')=>({key,name,min,max,step,default:def,unit});
 const fx=(name,subtitle,description,controls)=>({name,subtitle,description,pack:'forge',color:'#d08a4e',defaultEnabled:false,engraving:name.split(' ')[1],controls});
 export const TREMOR_RATES=[[16,'4 mes.'],[8,'2 mes.'],[4,'1 mes.'],[2,'1/2'],[1,'1/4'],[.5,'1/8'],[.25,'1/16'],[2/3,'1/4 T'],[1/3,'1/8 T'],[1/6,'1/16 T']];
@@ -69,7 +72,9 @@ export const FORGE_EFFECTS={
   c('input','Input',-12,12,.25,0,'dB'),c('effect','Effect',0,1,.01,.5,'%'),c('curve','Curve',-50,50,1,0,''),c('clip','Clip 0 dB',0,1,1,1,'onoff'),c('output','Output',-12,0,.25,0,'dB')]),
  forgeott:fx('FORGE OTT','UPWARD / DOWNWARD MULTIBAND','Compression trois bandes vers le haut ET vers le bas : les crêtes sont écrasées, les détails faibles (souffle, queues, harmoniques) remontent. Le son devient dense, brillant et « en avant », signature des voix et synthés rage et hyperpop. Depth dose, Time règle la vitesse, Upward / Downward la part de chaque sens.',[
   c('depth','Depth',0,1,.01,.4,'%'),c('time','Time',0,1,.01,.3,'%'),c('upward','Upward',0,1,.01,1,'%'),c('downward','Downward',0,1,.01,1,'%'),
-  c('lowGain','Low',-12,12,.25,0,'dB'),c('midGain','Mid',-12,12,.25,0,'dB'),c('highGain','High',-12,12,.25,0,'dB'),c('input','In gain',-12,12,.25,0,'dB'),c('output','Out gain',-12,6,.25,0,'dB')])
+  c('lowGain','Low',-12,12,.25,0,'dB'),c('midGain','Mid',-12,12,.25,0,'dB'),c('highGain','High',-12,12,.25,0,'dB'),c('input','In gain',-12,12,.25,0,'dB'),c('output','Out gain',-12,6,.25,0,'dB')]),
+ forgealter:fx('FORGE ALTER','PITCH + FORMANT','Change la hauteur et le timbre de la voix séparément. Pitch seul monte ou descend la note en gardant la voix naturelle ; Formant seul rend la voix plus grave/ronde ou plus fine/aiguë sans changer la note. Les deux ensemble donnent les voix graves ou « petite voix » des ad-libs. Latence 2048 échantillons, compensée.',[
+  c('pitch','Pitch',-12,12,.1,0,'st'),c('formant','Formant',-12,12,.1,0,'st'),c('mix','Mix',0,1,.01,1,'%'),c('output','Output',-12,6,.25,0,'dB')])
 };
 // Hardware engravings are six characters at most.
 export const FORGE_PRESETS={
@@ -89,4 +94,5 @@ FORGE_PRESETS.forgelofi=[['Cassette',{noise:.3,wobble:.35,distort:.15,tone:9000}
 FORGE_PRESETS.forgeflange=[['Avion classique',{rate:.15,depth:.8,delay:2.5,feedback:.6,mix:.5}],['Flanger négatif',{rate:.3,depth:.7,delay:1.5,feedback:-.7,mix:.5}],['Doux et large',{rate:.1,depth:.5,delay:4,feedback:.2,spread:180,mix:.35}],['Métallique',{rate:2,depth:.4,delay:.8,feedback:.85,mix:.45}],['Hi-hats qui tournent',{rate:.5,depth:.9,delay:1.2,feedback:.4,spread:120,mix:.6}]];
 FORGE_PRESETS.forgeinflate=[['Master léger',{effect:.3,curve:0,clip:1}],['Bus batterie',{effect:.6,curve:20,clip:1}],['808 plein',{input:2,effect:.7,curve:-20,clip:1,output:-1}],['Voix présente',{effect:.35,curve:10,clip:1}],['Maximum',{input:3,effect:1,curve:30,clip:1,output:-.5}]];
 FORGE_PRESETS.forgeott=[['Classique 40 %',{depth:.4}],['Voix rage dense',{depth:.35,time:.2,upward:.8,downward:1,highGain:1.5,output:-1}],['Synthé hyperpop',{depth:.7,time:.15,input:2,output:-3}],['808 et basses',{depth:.3,time:.5,upward:.4,downward:1,highGain:-3}],['Doux sur le master',{depth:.12,time:.6,upward:.6,downward:.8}],['Écrasé à 100 %',{depth:1,time:.1,output:-4}]];
-export const FORGE_PACK={name:'FORGE',label:'FORGE / DYNAMIQUE & RYTHME',color:'#d08a4e',description:'Transitoires, multibande, compression destructrice, trémolo rythmique, saturation multibande, écho granulaire, rider de niveau, basse psychoacoustique, clipper, réduction de bruit, couleur rétro, flanger, inflator et compression multibande vers le haut et vers le bas.',modules:Object.keys(FORGE_EFFECTS),instruments:[]};
+FORGE_PRESETS.forgealter=[['Voix grave naturelle',{pitch:-5,formant:0}],['Voix grave et sombre',{pitch:-7,formant:-3}],['Ad-lib aigu naturel',{pitch:7,formant:0}],['Petite voix (écureuil)',{pitch:7,formant:5}],['Même note, voix plus grave',{pitch:0,formant:-4}],['Même note, voix plus fine',{pitch:0,formant:4}],['Doublage octave basse',{pitch:-12,formant:0,mix:.4}]];
+export const FORGE_PACK={name:'FORGE',label:'FORGE / DYNAMIQUE & RYTHME',color:'#d08a4e',description:'Transitoires, multibande, compression destructrice, trémolo rythmique, saturation multibande, écho granulaire, rider de niveau, basse psychoacoustique, clipper, réduction de bruit, couleur rétro, flanger, inflator, compression multibande vers le haut et vers le bas, et pitch/formant.',modules:Object.keys(FORGE_EFFECTS),instruments:[]};

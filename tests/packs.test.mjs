@@ -6,7 +6,7 @@ import {createFactorySession} from '../dist/content.js';
 
 test('original effect packs retain thirty processors and their complete presets',()=>{
   const originals=Object.values(EFFECT_PACKS).filter(pack=>pack.kind!== 'track' && pack.kind!== 'master' && !pack.modules.includes('voxshift') && !pack.name.startsWith('HARDI') && pack.name!=='ELIANA' && pack.name!=='FORGE');
-  assert.equal(originals.length,14);assert.equal(Object.keys(PACK_EFFECTS).length,60);
+  assert.equal(originals.length,14);assert.equal(Object.keys(PACK_EFFECTS).length,61);
   for(const pack of originals)for(const id of pack.modules){assert.ok(PACK_EFFECTS[id]);assert.equal(FACTORY_PRESETS[id].length,['phase','ring'].includes(id)?10:5);for(const preset of FACTORY_PRESETS[id])for(const c of PACK_EFFECTS[id].controls)assert.ok(preset.values[c.key]>=c.min&&preset.values[c.key]<=c.max);}
 });
 test('envelope curves stay bounded, preserve quiet sibilants and obey maximum attenuation',()=>{
@@ -27,6 +27,6 @@ test('tempo echo times and bounded export tails follow tempo and feedback',()=>{
 });
 test('FORGE adds four processors with in-range presets',async()=>{
   const {FORGE_EFFECTS,FORGE_PRESETS}=await import('../dist/forge-pack.js');
-  assert.deepEqual(Object.keys(FORGE_EFFECTS),['forgepunch','forgebands','forgecrush','forgetremor','forgeheat','forgeshards','forgeride','forgelow','forgeclip','forgeclean','forgelofi','forgeflange','forgeinflate','forgeott']);
+  assert.deepEqual(Object.keys(FORGE_EFFECTS),['forgepunch','forgebands','forgecrush','forgetremor','forgeheat','forgeshards','forgeride','forgelow','forgeclip','forgeclean','forgelofi','forgeflange','forgeinflate','forgeott','forgealter']);
   for(const [id,list] of Object.entries(FORGE_PRESETS)){assert.ok(list.length>=5,id);for(const [,values] of list)for(const [k,v] of Object.entries(values)){const c=FORGE_EFFECTS[id].controls.find(c=>c.key===k);assert.ok(c,id+'.'+k);assert.ok(v>=c.min&&v<=c.max,id+'.'+k);}}
 });

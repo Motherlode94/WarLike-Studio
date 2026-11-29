@@ -245,7 +245,53 @@ class ForgeOttBand extends AudioWorkletProcessor{
     return this.alive;
   }
 }
+// ---- FORGE ALTER: pitch and formant shifted independently (the Little AlterBoy idea).
+// STFT 2048 / hop 512, Hann² overlap-add. Each frame: true bin frequencies from the phase
+// advance (phase vocoder), spectral envelope by cepstral liftering (formants), fine
+// structure = magnitude / envelope. The fine structure moves by the pitch ratio, the
+// envelope by the formant ratio, so Pitch alone keeps the timbre and Formant alone keeps
+// the note. Latency 2048 frames, reported to the mixer.
+const ALTER_N=2048,ALTER_H=512;
+// Lifter ≈ 1.4 ms: below the period of a 400 Hz voice, fine enough to keep formant peaks.
+const ALTER_LIFTER=Math.round(.0014*sampleRate);
+class ForgeAlter extends AudioWorkletProcessor{
+  static get parameterDescriptors(){return [{name:'pitch',defaultValue:0,minValue:-12,maxValue:12,automationRate:'k-rate'},{name:'formant',defaultValue:0,minValue:-12,maxValue:12,automationRate:'k-rate'}];}
+  constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;};
+    const N=ALTER_N,B=N/2+1;this.win=Float32Array.from({length:N},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/N));
+    this.ch=[0,1].map(()=>({inp:new Float32Array(N),w:0,out:new Float32Array(N+ALTER_H),prev:new Float32Array(B),sum:new Float32Array(B)}));
+    this.re=new Float32Array(N);this.im=new Float32Array(N);this.cr=new Float32Array(N);this.ci=new Float32Array(N);
+    this.mag=new Float32Array(B);this.freq=new Float32Array(B);this.env=new Float32Array(B);this.nf=new Float32Array(B);this.nq=new Float32Array(B);this.pos=0;}
+  frame(c,pitch,formant){
+    const N=ALTER_N,H=ALTER_H,B=N/2+1,{re,im,cr,ci,win,mag,freq,env,nf,nq}=this,two=2*Math.PI,expect=two*H/N;
+    for(let i=0;i<N;i++){re[i]=c.inp[(c.w+i)%N]*win[i];im[i]=0;}fft(re,im,false);
+    for(let k=0;k<B;k++){const m=Math.hypot(re[k],im[k]),ph=Math.atan2(im[k],re[k]);let d=ph-c.prev[k]-k*expect;c.prev[k]=ph;d-=two*Math.round(d/two);mag[k]=m;freq[k]=k+d/expect;}
+    // Spectral envelope: real cepstrum of the log magnitude, keep the first coefficients.
+    for(let k=0;k<N;k++){const kk=k<B?k:N-k;cr[k]=Math.log(mag[kk]+1e-9);ci[k]=0;}fft(cr,ci,true);
+    for(let q=0;q<N;q++){const keep=q<ALTER_LIFTER||q>N-ALTER_LIFTER;if(!keep){cr[q]=0;ci[q]=0;}else ci[q]=0;}fft(cr,ci,false);
+    for(let k=0;k<B;k++)env[k]=Math.exp(cr[k]);
+    const ratio=2**(pitch/12),fr=2**(formant/12);nf.fill(0);nq.fill(0);
+    for(let k=0;k<B;k++){const t=Math.round(k*ratio);if(t>=B)break;const fine=mag[k]/(env[k]+1e-12);if(fine>nf[t]){nf[t]=fine;nq[t]=freq[k]*ratio;}}
+    for(let k=0;k<B;k++){
+      // Envelope moved by the formant ratio (read at k/fr, linear interpolation).
+      const x=k/fr,i0=Math.floor(x),e=i0+1<B?env[i0]+(env[i0+1]-env[i0])*(x-i0):(i0<B?env[i0]:0);
+      const m=nf[k]*e;c.sum[k]+=expect*nq[k];re[k]=m*Math.cos(c.sum[k]);im[k]=m*Math.sin(c.sum[k]);
+      if(k>0&&k<N/2){re[N-k]=re[k];im[N-k]=-im[k];}}
+    fft(re,im,true);
+    // Hann analysis × Hann synthesis at 75 % overlap sums to 1.5.
+    c.out.copyWithin(0,H);c.out.fill(0,N);for(let i=0;i<N;i++)c.out[i]+=re[i]*win[i]/1.5;
+  }
+  process(inputs,outputs,params){
+    const input=inputs[0],output=outputs[0];if(!input.length)return this.alive;
+    const pitch=params.pitch[0],formant=params.formant[0],n=input[0].length,nc=Math.min(2,output.length);
+    for(let i=0;i<n;i++){
+      for(let ci=0;ci<nc;ci++){const c=this.ch[ci],x=(input[ci]||input[0])[i];output[ci][i]=c.out[this.pos];c.inp[c.w]=x;c.w=(c.w+1)%ALTER_N;}
+      if(++this.pos===ALTER_H){this.pos=0;for(let ci=0;ci<nc;ci++)this.frame(this.ch[ci],pitch,formant);}
+    }
+    return this.alive;
+  }
+}
 registerProcessor('forge-shards',ForgeShards);
+registerProcessor('forge-alter',ForgeAlter);
 registerProcessor('forge-ott-band',ForgeOttBand);
 registerProcessor('forge-clean',ForgeClean);
 registerProcessor('forge-lofi',ForgeLofi);

@@ -16,6 +16,7 @@ const db=x=>10**(x/20);
 // above (w = 0 is a hard clip). Evaluated over ±CLIP_SPAN so +24 dB of drive stays in range.
 const CLIP_SPAN=4;
 export const LOFI_LATENCY=.006;
+export const ALTER_FRAMES=2048;
 export function clipTransfer(u,w){const a=Math.abs(u),sg=Math.sign(u);if(w<=1e-4)return sg*Math.min(1,a);if(a<=1-w)return u;if(a>=1+w)return sg;const d=a-(1-w);return sg*(a-d*d/(4*w));}
 function clipCurve(w){const c=new Float32Array(4097);for(let i=0;i<c.length;i++){const x=i/(c.length-1)*2-1;c[i]=clipTransfer(x*CLIP_SPAN,w)/CLIP_SPAN;}return c;}
 // FORGE INFLATE: f(u) = (1−e)·u + e·h(u), h a monotonic curve with h(±1) = ±1 that raises
@@ -61,6 +62,9 @@ export function createForgeEffects(ctx,scope,types=null){
       m.midLP=lr4(scope,'lowpass',m.restHP.out);m.highHP=lr4(scope,'highpass',m.restHP.out);
       m.bands={};for(const [band,src,a,r] of [['low',apSum,8,180],['mid',m.midLP.out,3,90],['high',m.highHP.out,1,50]]){const proc=worklet(ctx,scope,'forge-ott-band'),gain=node('createGain');proc.parameters.get('attackMs').value=a;proc.parameters.get('releaseMs').value=r;src.connect(proc);proc.connect(gain);gain.connect(m.wet);m.bands[band]={proc,gain};}
     }
+    if(id==='forgealter'){m.proc=worklet(ctx,scope,'forge-alter');m.input.connect(m.proc);m.proc.connect(m.wet);
+      // Dry path aligned with the 2048-frame STFT so Mix blends without comb filtering.
+      m.dryDelay=node('createDelay',.1);m.dryDelay.delayTime.value=ALTER_FRAMES/ctx.sampleRate;m.input.connect(m.dryDelay);m.dryDelay.connect(m.dry);}
     if(id==='forgeride'){m.proc=worklet(ctx,scope,'forge-ride');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);m.ride=0;m.proc.port.onmessage=e=>{if(e.data?.type==='ride')m.ride=e.data.db;};}
     if(id==='forgelow'){
       // Bass below Frequency → original level + harmonics generator; above → untouched. LR4 split sums flat.
@@ -112,6 +116,7 @@ export function syncForgeEffect(id,m,s,bpm,now=0,initial=false){
     // Depth is the parallel amount, like OTT; In gain drives both paths.
     const mix=on?s.depth:0;set(m.wet.gain,mix);set(m.dry.gain,(1-mix)*(on?db(s.input):1));
   }
+  if(id==='forgealter'){set(p('pitch'),s.pitch);set(p('formant'),s.formant);}
   if(id==='forgeride'){for(const k of ['target','rangeUp','rangeDown','sensitivity','speed'])set(p(k),s[k]);}
   if(id==='forgelow'){const nyq=m.input.context.sampleRate*.45,f=Math.min(s.frequency,nyq);m.lp.set(f,now,initial);m.hp.set(f,now,initial);m.hHP.set(f,now,initial);m.hLP.set(Math.min(f*7,nyq),now,initial);set(p('character'),s.character);p('frequency').setValueAtTime(f,now);set(m.original.gain,db(s.original));set(m.harm.gain,on?db(s.harmonics):0);}
   if(id==='forgeshards'){set(p('pitch'),s.pitch);set(p('splice'),s.splice);set(p('delay'),s.delay);set(p('recycle'),on?s.recycle:0);p('reverse').setValueAtTime(s.reverse>=.5?1:0,now);}

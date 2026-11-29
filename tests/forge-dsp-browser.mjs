@@ -85,6 +85,22 @@ const r=await p.evaluate(async()=>{
  const ottLoud=await run('forgeott',{depth:1},tone2(1000,.5),1);out.ott.loud=+(rms(ottLoud,.4,.9)-rms(ottDry,.4,.9)).toFixed(1);
  const ottQuiet=await run('forgeott',{depth:1},tone2(1000,.003),1),quietDry=await run('forgeott',{depth:0},tone2(1000,.003),1);out.ott.quiet=+(rms(ottQuiet,.4,.9)-rms(quietDry,.4,.9)).toFixed(1);
  const ottSilence=await run('forgeott',{depth:1},ctx=>ctx.createBuffer(2,ctx.length,sr),1);out.ott.silence=+rms(ottSilence,.3,.9).toFixed(0);
+ // ALTER: +12 st moves a 220 Hz tone to 440 Hz; neutral = clean 2048-frame delay; Formant alone
+ // brightens a 150 Hz saw (spectral centroid up) without moving its fundamental.
+ const alt12=await run('forgealter',{pitch:12,formant:0},tone2(220,.3),2);out.alter={octave:+(harm(alt12,440)-harm(alt12,220)).toFixed(1)};
+ const alt0=await run('forgealter',{pitch:0,formant:0},tone2(220,.3),2);
+ {const lag=2048;let e=0,r=0;for(let i=Math.floor(.5*sr);i<Math.floor(1.5*sr);i++){const ref=.3*Math.sin(2*Math.PI*220*(i-lag)/sr);e+=(alt0[i]-ref)**2;r+=ref*ref;}out.alter.neutralResidual=+(10*Math.log10(e/r)).toFixed(1);}
+ const saw=ctx=>{const b=ctx.createBuffer(2,ctx.length,sr);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++){let v=0;for(let h=1;h<=40;h++)v+=Math.sin(2*Math.PI*150*h*i/sr)/h;d[i]=.15*v;}}return b;};
+ const centroid=d=>{let num=0,den=0;for(let f=150;f<=6000;f+=150){const m=10**(harm(d,f)/20);num+=f*m;den+=m;}return num/den;};
+ const sawN=await run('forgealter',{pitch:0,formant:0},saw,2),sawF=await run('forgealter',{pitch:0,formant:6},saw,2);
+ out.alter.centroidRatio=+(centroid(sawF)/centroid(sawN)).toFixed(2);out.alter.fundamental=+(harm(sawF,150)-harm(sawN,150)).toFixed(1);
+ {// A "vowel": 150 Hz harmonics under a single formant at 1 kHz. Pitch +7 alone should keep the
+  // strongest harmonic near 1 kHz; Pitch +7 with Formant +7 moves it near 1.5 kHz.
+  const vowel=ctx=>{const b=ctx.createBuffer(2,ctx.length,sr);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++){let v=0;for(let h=1;h<=40;h++){const f=150*h;v+=(Math.exp(-(((f-1000)/180)**2))+.03)*Math.sin(2*Math.PI*f*i/sr);}d[i]=.12*v;}}return b;};
+  const peak=(d,f0)=>{let best=0,bf=0;for(let h=1;h*f0<5000;h++){const m=harm(d,h*f0);if(!bf||m>best){best=m;bf=h*f0;}}return Math.round(bf);};
+  const f1=150*2**(7/12),p7=await run('forgealter',{pitch:7,formant:0},vowel,2),p7f=await run('forgealter',{pitch:7,formant:7},vowel,2);
+  out.alter.keepFormantHz=peak(p7,f1);out.alter.movedFormantHz=peak(p7f,f1);}
+ {const t=v=>{let s=0;for(let i=Math.floor(.5*sr);i<Math.floor(1.5*sr);i++)s+=Math.abs(v[i]);return s;};out.alter.pitch75=+(harm(sawF,75)-harm(sawF,150)).toFixed(1);}
  return out;});
 try{
  for(const level of ['0.8','0.08']){const x=r['punch'+level];assert.ok(x.attackPeakGain>9&&x.attackPeakGain<13,'punch attack '+level);assert.ok(Math.abs(x.tailGainSustain+18)<1.5,'punch sustain '+level);}
@@ -103,5 +119,7 @@ assert.ok(Math.abs(r['punch0.8'].attackPeakGain-r['punch0.08'].attackPeakGain)<.
  assert.ok(r.lofi.neutralResidual<-35,'LOFI neutral = clean 6 ms delay (residual = tone filter phase) '+r.lofi.neutralResidual);assert.ok(r.lofi.bits4Residual>-30,'LOFI 4 bits quantises '+r.lofi.bits4Residual);
  assert.ok(r.flange.finite&&Math.abs(r.flange.level)<8,'FLANGE stable '+JSON.stringify(r.flange));
  assert.ok(Math.abs(r.ott.flat)<.1,'OTT bands sum flat '+r.ott.flat);assert.ok(r.ott.loud<-6,'OTT pulls loud down '+r.ott.loud);assert.ok(r.ott.quiet>8,'OTT pulls quiet up '+r.ott.quiet);assert.ok(r.ott.silence<-150,'OTT leaves silence silent');
- assert.deepEqual(errors,[]);console.log('PASS: FORGE punch level-independent, bands flat sum, crush levelling/darkness, tremor tempo grid and swing, heat clean/harmonics, shards pitch and reverse, ride range/hold/target, low harmonics, clip ceiling, inflate, clean, lofi, flange, ott',JSON.stringify(r));
+ assert.ok(r.alter.octave>20,'ALTER +12 st doubles the pitch '+r.alter.octave);assert.ok(r.alter.neutralResidual<-15,'ALTER neutral ≈ delayed input '+r.alter.neutralResidual);
+ assert.ok(r.alter.centroidRatio>1.15,'ALTER formant up brightens '+r.alter.centroidRatio);assert.ok(Math.abs(r.alter.keepFormantHz-1000)<200,'ALTER pitch keeps the formant near 1 kHz '+r.alter.keepFormantHz);assert.ok(Math.abs(r.alter.movedFormantHz-1500)<260,'ALTER formant +7 moves it near 1.5 kHz '+r.alter.movedFormantHz);assert.ok(r.alter.pitch75<-20,'ALTER formant keeps the fundamental (no subharmonic) '+r.alter.pitch75);
+ assert.deepEqual(errors,[]);console.log('PASS: FORGE punch level-independent, bands flat sum, crush levelling/darkness, tremor tempo grid and swing, heat clean/harmonics, shards pitch and reverse, ride range/hold/target, low harmonics, clip ceiling, inflate, clean, lofi, flange, ott, alter',JSON.stringify(r));
 }finally{await b.close();}

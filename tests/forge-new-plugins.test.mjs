@@ -12,3 +12,4 @@ test('clip transfer: identity under the knee, never above full scale, monotonic'
 test('inflate transfer: unity at 0 and ±1, lifts mid levels, clip holds full scale',()=>{
  for(const c of [-50,0,50]){assert.ok(Math.abs(inflateTransfer(1,1,c,true)-1)<1e-9);assert.ok(inflateTransfer(.3,1,c,true)>.3);assert.equal(inflateTransfer(.3,0,c,true),.3);assert.equal(inflateTransfer(1.5,1,c,true),1);assert.equal(inflateTransfer(1.5,1,c,false),1.5);}
 });
+test('FORGE ALTER reports its 2048-frame STFT latency',()=>{assert.equal(effectLatency('forgealter',48000),2048/48000);assert.equal(effectLatency('forgealter__3',44100),2048/44100);});

@@ -8,7 +8,7 @@ await writeFile(out+'/hits.wav',wav);
 const browser=await chromium.launch({headless:true});try{
  const page=await browser.newPage({viewport:{width:1440,height:960}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:8765/');await page.locator('[data-session-tab="create"]').click();await page.locator('#libraryNew').click();await page.locator('#modal').waitFor({state:'hidden'});
- for(const [id,query,controls] of [['forgeride','FORGE RIDE',6],['forgelow','FORGE LOW',5],['forgeclip','FORGE CLIP',5],['forgeclean','FORGE CLEAN',4],['forgelofi','FORGE LOFI',9],['forgeflange','FORGE FLANGE',7],['forgeinflate','FORGE INFLATE',5],['forgeott','FORGE OTT',9]]){
+ for(const [id,query,controls] of [['forgeride','FORGE RIDE',6],['forgelow','FORGE LOW',5],['forgeclip','FORGE CLIP',5],['forgeclean','FORGE CLEAN',4],['forgelofi','FORGE LOFI',9],['forgeflange','FORGE FLANGE',7],['forgeinflate','FORGE INFLATE',5],['forgeott','FORGE OTT',9],['forgealter','FORGE ALTER',4]]){
   await page.locator('[data-view="mixer"]').click();await page.locator('#mixerView [data-mixer-track]').first().locator('.insert-slot.empty [data-insert-slot]').first().click();
   await page.locator('#pluginSearch').fill(query);await page.locator(`[data-picker-load="${id}"]`).click();await page.locator('#modal').waitFor({state:'hidden'});
   const face=page.locator('#pluginFloat');await face.waitFor();
