@@ -50,7 +50,8 @@ import {updateAlterFaces} from './alter-face.js';
 const isHardwarePreset=id=>isVector(id)||isCircuit(id)||isVox(id)||isExo(id)||isAlter(id);
 import {measureLoudness} from './audio-loudness.js';
 import {timeLocked,magnetStart,magnetEdges,nudgeAmount,moveReadout,MAGNET_PIXELS} from './clip-move.js';
-import {stemStats,levelMatchTrim,describeChange,TRIM_STAGE,adaptThresholds,makeupFor} from './real-presets.js';
+import {stemStats,levelMatchTrim,describeChange,TRIM_STAGE,TONE_STAGE,adaptThresholds,makeupFor} from './real-presets.js';
+import {toneMatchGains,toneMatchEq,describeTone} from './vocal-tone.js';
 import {refineMasteringForTarget} from './ai-mix-master.js';
 import {auditRouting,measureAudio,verifyWav32,auditContinuousPCM} from './audio-certification.js';
 import {encodeWav as encodeCertificationWav} from './wav.js';
@@ -646,10 +647,17 @@ async function calibrateVocalChain(trackId,template){
  const dry=await measure(off(only()));
  if(!live())return;
  if(!dry)return toast(template.name+' appliqué. Le passage mesuré est silencieux : place le curseur sur la voix et réapplique pour caler le niveau.');
- // 2. Thresholds follow this voice, then the compressor gets the make-up for what it removes.
- for(const [type,values] of Object.entries(adaptThresholds(template,dry.loudness))){const id=find(type);if(id)Object.assign(tr.effects[id],values);}
+ // 2. Tone: the six-band EQ is set from the measured spectrum of this take, then corrected once on the result.
+ let toned=dry;const toneId=template.tone!==false&&find(TONE_STAGE);
+ if(toneId&&dry.tone){
+  let gains=toneMatchGains(dry.tone);Object.assign(tr.effects[toneId],toneMatchEq(gains));changed();
+  const first=await measure(off(only(),TONE_STAGE));if(!live())return;
+  if(first?.tone){gains=toneMatchGains(first.tone,{previous:gains});Object.assign(tr.effects[toneId],toneMatchEq(gains));changed();toned=await measure(off(only(),TONE_STAGE))||first;if(!live())return;}
+ }
+ // 3. Thresholds follow this voice, then the compressor gets the make-up for what it removes.
+ for(const [type,values] of Object.entries(adaptThresholds(template,toned.loudness))){const id=find(type);if(id)Object.assign(tr.effects[id],values);}
  const comp=find('vectorcomp');
- if(comp){changed();const compressed=await measure(off(only(),'vectorcomp'));if(!live())return;tr.effects[comp].output=makeupFor(dry,compressed,tr.effects[comp].output||0);}
+ if(comp){changed();const compressed=await measure(off(only(),'vectorcomp'));if(!live())return;tr.effects[comp].output=makeupFor(toned,compressed,tr.effects[comp].output||0);}
  changed();
  // 3. The whole chain, trimmed to the loudness of the raw voice by its last stage.
  const wet=await measure(only());

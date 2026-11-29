@@ -100,3 +100,13 @@ Les presets marqués « MESURÉ » sont calés sur le son réel au moment où on
   voix brute. Le message annonce ce qui a changé (présence, air, dynamique) et l'écart de niveau s'il en reste un.
 - **Master** : le passage le plus fort est mesuré, puis le gain et le limiteur sont réglés pour atteindre la cible
   LUFS du preset ; le message donne le niveau mesuré et la crête vraie obtenus.
+
+### Ce que le mix d'une vraie session a corrigé (AMA SOUL)
+
+- **VOX LEVEL** baissait la voix de 4 à 16 dB sans rien rendre. Il restitue maintenant sa réduction moyenne
+  (suiveur de six secondes) : il égalise sans baisser.
+- **Tone match** (`dist/vocal-tone.js`) : les presets voix mesurés commencent par un égaliseur six bandes réglé
+  d'après le spectre FFT de la prise, vers une cible de voix lead équilibrée, en deux passes. Les graves ne sont
+  jamais relevés de plus de 3 à 4 dB. Sans objet pour l'effet Téléphone.
+- Les statistiques de bande passent par une FFT : les filtres simples d'avant faisaient lire +0,1 dB pour un
+  plateau de +6 dB.

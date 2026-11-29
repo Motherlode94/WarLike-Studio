@@ -13,7 +13,7 @@ try{
   const {insertRackSplit,placeRackModule}=await import('/master-rack-model.js');
   const {encodeWav}=await import('/wav.js');
   const checks=[],evidence=[];const check=(name,ok,details={})=>{if(!ok)throw Error(name+' '+JSON.stringify(details));checks.push({name,...details});};
-  const defaults={enabled:true,threshold:-24,ratio:4,knee:0,attack:1,release:100,mix:1,output:0,makeup:0,peakThreshold:-12,levelThreshold:-24};
+  const defaults={enabled:true,threshold:-24,ratio:4,knee:0,attack:1,release:100,mix:1,output:0,makeup:0,peakThreshold:-12,levelThreshold:-24,autoGain:false};
   async function render(id,rate,{level=-6,values={},signal='dc',seconds=1,automate=false,masterEffect=false,bypass=false}={}){
    const length=Math.round(seconds*rate),ctx=new OfflineAudioContext(2,length,rate);await prepareStudioContext(ctx);
    const scope={nodes:[],oscillators:[],cleanups:[],node:(kind,...args)=>ctx[kind](...args)},state={...defaults,...values},source=ctx.createBufferSource(),input=ctx.createBuffer(2,length,rate),amplitude=10**(level/20);
@@ -77,7 +77,9 @@ try{
    check(id+' dry-wet alignment at 44.1 kHz',dryError<1e-7&&mixError<1e-7,{dryError,mixError});
   }
   for(const id of ['glue','press']){const bypass=await render(id,44100,{bypass:true});check(id+' host bypass remains direct',bypass.first===0&&Math.abs(bypass.dc-10**(-6/20))<1e-7,{first:bypass.first,dc:bypass.dc});}
-  for(const id of ['vectorcomp','circuitbus','voxlevel']){const master=await render(id,48000,{masterEffect:true}),track=await render(id,48000);let difference=0;for(let i=0;i<master.a.length;i++)difference=Math.max(difference,Math.abs(master.a[i]-track.a[i]));check(id+' master uses identical DSP',difference<1e-7,{difference});}
+  // The leveler gives back its average gain reduction: a steady signal comes out at its input level, not 13 dB down.
+  {const bare=await render('voxlevel',48000,{seconds:2}),auto=await render('voxlevel',48000,{seconds:2,values:{autoGain:true}});check('voxlevel auto gain restores the level',bare.outputDb<-15&&Math.abs(auto.outputDb-(-6))<1.5,{bare:bare.outputDb,auto:auto.outputDb});}
+  for(const id of ['vectorcomp','circuitbus','voxlevel']){const master=await render(id,48000,{masterEffect:true,values:{autoGain:true}}),track=await render(id,48000,{values:{autoGain:true}});let difference=0;for(let i=0;i<master.a.length;i++)difference=Math.max(difference,Math.abs(master.a[i]-track.a[i]));check(id+' master uses identical DSP',difference<1e-7,{difference});}
   const ctx=new OfflineAudioContext(2,44100,44100);await prepareStudioContext(ctx);const p=emptyProject();p.masterVolume=0;p.mastering=masteringSettings();const split=insertRackSplit(p.mastering,0),branches=p.mastering.splits[split].branches;
   const first=placeRackModule(p.mastering,{splitId:split,branchId:branches[0].id,index:0},'vectorcomp',MASTER_MODULES),second=placeRackModule(p.mastering,{splitId:split,branchId:branches[1].id,index:0},'vectorcomp',MASTER_MODULES);
   p.mastering[first].threshold=-40;p.mastering[second].ratio=1;p.mastering.mix=.37;
