@@ -32,3 +32,5 @@ jobs:
           done
           curl -fsS http://127.0.0.1:8765/ -o /dev/null
           node tests/context-menus-browser.mjs
+          node tests/view-options-browser.mjs
+          node tests/drag-drop-browser.mjs

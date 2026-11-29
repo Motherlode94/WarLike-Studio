@@ -1,0 +1,66 @@
+/* Edit-window view options: track height presets (Pro Tools) and muted clips. */
+.studio-arrange-options-content{flex-wrap:wrap}
+.view-option{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:1 1 100%;font-size:11px;color:#dce3ed;white-space:nowrap}
+.view-option select{min-height:26px;min-width:108px;font-size:11px}
+
+@media(min-width:761px){
+body[data-track-height=micro] #trackRows .track-row{height:28px!important;min-height:28px!important}
+body[data-track-height=small] #trackRows .track-row{height:50px!important;min-height:50px!important}
+body[data-track-height=medium] #trackRows .track-row{height:78px!important;min-height:78px!important}
+body[data-track-height=jumbo] #trackRows .track-row{height:172px!important;min-height:172px!important}
+body[data-track-height] #trackRows .track-lane .clip{top:2px;height:calc(100% - 5px)}
+body[data-track-height] #trackRows .track-lane .clip canvas{height:100%}
+
+/* Micro: one line with the name and M / S, as in Pro Tools. */
+body[data-track-height=micro] #trackRows .track-head{grid-template-rows:22px;padding:2px 8px 2px 4px;align-content:center}
+body[data-track-height=micro] #trackRows .track-grip{grid-row:1}
+body[data-track-height=micro] #trackRows .track-select{grid-column:2;grid-row:1}
+body[data-track-height=micro] #trackRows .track-controls{grid-column:3 / 5;grid-row:1;justify-content:flex-end}
+body[data-track-height=micro] #trackRows .track-subtitle,
+body[data-track-height=micro] #trackRows .track-head-inserts,
+body[data-track-height=micro] #trackRows .track-controls [data-delete-track],
+body[data-track-height=micro] #trackRows .track-controls select,
+body[data-track-height=micro] #trackRows .clip-name{display:none}
+body[data-track-height=micro] #trackRows .pt-track-routing,
+body[data-track-height=micro] #trackRows .track-strip-meta,
+body[data-track-height=small] #trackRows .pt-track-routing,
+body[data-track-height=small] #trackRows .track-strip-meta,
+body[data-track-height=medium] #trackRows .pt-track-routing{display:none!important}
+body[data-track-height=micro] #trackRows .empty-track-hint{font-size:0}
+body[data-track-height=micro] #trackRows .track-controls{gap:2px;flex-wrap:nowrap}
+body[data-track-height=micro] #trackRows .track-controls button{flex:none;width:19px;min-width:19px;height:19px}
+body[data-track-height=micro] #trackRows .track-controls [data-track-properties]{display:none}
+body[data-track-height=micro] #trackRows .clip-fade-handle{transform:scale(.6)}
+
+/* Small: name row and control row. */
+body[data-track-height=small] #trackRows .track-head{grid-template-rows:22px 20px;padding:2px 8px 2px 4px;align-content:center}
+/* Medium: name, controls, then volume and pan. */
+body[data-track-height=medium] #trackRows .track-head{grid-template-rows:24px 22px;padding-bottom:26px;align-content:start}
+body[data-track-height=jumbo] #trackRows .track-head{align-content:start}
+}
+
+/* A muted clip stays visible and editable, greyed and hatched so it reads as silent. */
+.clip.muted{filter:grayscale(.85) brightness(.72);background-image:repeating-linear-gradient(135deg,#0000 0 7px,#0003 7px 9px)}
+.clip.muted canvas{opacity:.45}
+.clip.muted .clip-name::before{content:"M";display:inline-block;margin-right:5px;padding:0 3px;border-radius:2px;background:#d8a23c;color:#1b1b1b;font-weight:700}
+
+/* Audio tracks carry two selectors beside M / S: the selectors shrink, the buttons keep their width. */
+@media(min-width:761px){
+.reference-studio #trackRows .track-controls{min-width:0}
+.reference-studio #trackRows .track-controls button{flex:0 0 auto}
+.reference-studio #trackRows .track-controls select{flex:0 1 auto;min-width:30px}
+/* The FL column is 160 px wide: on audio tracks Delete moves to the right-click menu so M / S stay full size. */
+.reference-studio[data-layout-profile=fl] #trackRows .track-controls:has(select){gap:2px;flex-wrap:nowrap}
+.reference-studio[data-layout-profile=fl] #trackRows .track-controls:has(select) button{width:18px;min-width:18px}
+.reference-studio[data-layout-profile=fl] #trackRows .track-controls:has(select) select{flex:1 1 26px;min-width:26px;padding-left:2px;padding-right:0}
+.reference-studio[data-layout-profile=fl] #trackRows .track-controls:has(select) [data-delete-track]{display:none}
+}
+
+/* Drag and drop: hint bar, valid / refused targets and the clip position marker. */
+.dnd-hint{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:40000;max-width:min(720px,92vw);padding:8px 14px;border:1px solid #8dc3ee;border-radius:6px;background:#1d2a36f2;color:#eef4f9;font-size:12px;pointer-events:none;box-shadow:0 8px 24px #0009;text-align:center}
+.dnd-marker{position:fixed;z-index:39990;width:2px;margin-left:-1px;background:#ffd76a;box-shadow:0 0 0 1px #0008;pointer-events:none}
+.dnd-target{outline:2px solid #8fe0a5!important;outline-offset:-2px;background-image:linear-gradient(#8fe0a524,#8fe0a524)!important}
+.dnd-refused{outline:2px dashed #e08f8f!important;outline-offset:-2px}
+body[data-dnd=instrument] .timeline-empty,body[data-dnd=clip] .timeline-empty{outline:1px dashed #8fe0a5;outline-offset:-4px}
+body[data-dnd=effect] .insert-slot.empty,body[data-dnd=insert] .insert-slot.empty{box-shadow:inset 0 0 0 1px #8fe0a5aa}
+[data-instrument],[data-open-fx],[data-sidebar-clip]{-webkit-user-drag:element}
