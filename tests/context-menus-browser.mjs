@@ -21,9 +21,12 @@ try{
  const track=page.locator('#trackRows [data-select-track]').first();
  await track.click({button:'right'});await page.locator('[data-context-action="track-mix"]').hover();await page.locator('[data-context-action="track-mute"]').click();
  assert.equal(await page.locator('#trackRows [data-track]').first().locator('[data-action="mute"]').getAttribute('aria-pressed'),'true');
- const slot=page.locator('#trackRows .insert-slot button[data-insert-slot]').first();
+ // The Pro Tools track header gives its width to I/O and routing (inserts live in the Mix window there).
+ let slot=page.locator('#trackRows .insert-slot button[data-insert-slot]').first();
+ if(((await slot.boundingBox())?.width??0)<12){await page.locator('[data-view="mixer"]').click();slot=page.locator('#mixerView [data-mixer-track] .insert-slot [data-insert-slot]').first();}
  await slot.click({button:'right'});assert.ok(await page.locator('[data-context-action="insert-choose"]').isVisible());
  await page.keyboard.press('Escape');
+ if(await page.locator('#mixerView').isVisible())await page.locator('[data-view="arrange"]').click();
  // Keyboard navigation and viewport clamping in the shared menu.
  await page.evaluate(async()=>{const {openContextMenu,action,group}=await import('/context-menus.js');openContextMenu(new MouseEvent('contextmenu',{clientX:1439,clientY:959}), 'QA',[group('qa-group','Group',[action('qa-leaf','Action',()=>document.body.dataset.qaContext='yes')])]);});
  await page.keyboard.press('ArrowRight');await page.keyboard.press('Enter');
