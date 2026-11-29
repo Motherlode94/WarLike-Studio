@@ -205,3 +205,9 @@ body.demo-mode .warlike-update-notice{display:none}
 .demo-key.out{opacity:0;transform:translateY(6px)}
 @keyframes demoKeyIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .demo-badge{position:fixed;left:12px;bottom:28px;z-index:90;padding:2px 9px;border-radius:9px;background:#b3262680;color:#ffd9d9;font:700 10px Consolas,monospace;letter-spacing:.08em;pointer-events:none}
+
+/* Tap tempo (tempo-tools.js) */
+.tap-tempo{align-self:center;height:24px;padding:0 7px;margin-left:4px;border:1px solid #687185;border-radius:3px;background:#3c4552;color:#d2dbeb;font:700 9px Consolas,monospace;letter-spacing:.08em;cursor:pointer}
+.tap-tempo:hover{background:#4b5666}.tap-tempo.flash{animation:tapFlash .18s ease-out}
+@keyframes tapFlash{from{background:#9fbbe0;color:#10151c}to{background:#3c4552}}
+@media(max-width:760px){.tap-tempo{display:none}}

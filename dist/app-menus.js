@@ -12,9 +12,9 @@ export const menuSpecs = [
  ['edit','Édition',[
   ['Historique',[['undo','Annuler','Ctrl+Z'],['redo','Rétablir','Ctrl+Maj+Z']]],
   ['Presse-papiers',[['cut','Couper le clip','Ctrl+X'],['copy','Copier le clip','Ctrl+C'],['paste','Coller le clip','Ctrl+V']]],
-  ['Clip',[['duplicate','Dupliquer','Ctrl+D'],['delete','Supprimer','Suppr'],['stripSilence','Strip Silence…',''],['consolidate','Consolider le clip','Alt+Maj+3']]]]],
+  ['Clip',[['duplicate','Dupliquer','Ctrl+D'],['delete','Supprimer','Suppr'],['stripSilence','Strip Silence…',''],['consolidate','Consolider le clip','Alt+Maj+3'],['detectTempo','Détecter le tempo du clip…','']]]]],
  ['setup','Configuration',[
-  ['Studio',[['io','Configuration E/S…',''],['markers','Marqueurs (Memory Locations)…','M'],['demo','Mode démo (vidéo)','Ctrl+Maj+D']]]]]
+  ['Studio',[['io','Configuration E/S…',''],['markers','Marqueurs (Memory Locations)…','M'],['demo','Mode démo (vidéo)','Ctrl+Maj+D'],['tapTempo','Tap tempo','Alt+T']]]]]
 ];
 export function menuPosition(rect,width,height,vw,vh,nested=false){
  const x=nested?(rect.right+width<=vw?rect.right:rect.left-width):rect.left;
