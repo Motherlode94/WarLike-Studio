@@ -95,7 +95,7 @@ export function syncForgeEffect(id,m,s,bpm,now=0,initial=false){
   if(id==='forgetremor'){for(const k of ['depth','groove','feel','accent','width'])set(p(k),s[k]);p('shape').setValueAtTime(s.shape,now);p('rate').setValueAtTime(TREMOR_RATES[Math.round(s.rate)]?.[0]??.5,now);p('bpm').setValueAtTime(bpm||120,now);}
   if(id==='forgeclip'){const w=Math.round(s.shape*100)/100,ceil=db(s.ceiling);if(m.shape!==w){m.shaper.curve=clipCurve(w*.5);m.shape=w;}set(m.pre.gain,db(s.drive)/ceil/CLIP_SPAN);set(m.post.gain,CLIP_SPAN*ceil);}
   if(id==='forgeinflate'){const key=[s.effect,s.curve,s.clip>=.5].join();if(m.key!==key){m.shaper.curve=inflateCurve(s.effect,s.curve,s.clip>=.5);m.key=key;}set(m.pre.gain,db(s.input)/INFLATE_SPAN);}
-  if(id==='forgeclean'){for(const k of ['reduction','sensitivity','smooth'])set(p(k),s[k]);}
+  if(id==='forgeclean'){for(const k of ['reduction','sensitivity','smooth'])set(p(k),s[k]);p('learn').setValueAtTime(s.learn>=.5?1:0,now);}
   if(id==='forgelofi'){for(const k of ['noise','crackle','wobble','distort'])set(p(k),s[k]);p('bits').setValueAtTime(s.bits,now);p('downsample').setValueAtTime(s.downsample,now);set(m.tone.frequency,Math.min(s.tone,m.input.context.sampleRate*.45));}
   if(id==='forgeflange'){for(const k of ['rate','depth','delay','feedback','spread'])set(p(k),s[k]);}
   if(id==='forgeride'){for(const k of ['target','rangeUp','rangeDown','sensitivity','speed'])set(p(k),s[k]);}

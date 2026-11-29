@@ -143,18 +143,19 @@ function fft(re,im,inverse){const n=re.length;for(let i=1,j=0;i<n;i++){let bit=n
   for(let len=2;len<=n;len<<=1){const ang=2*Math.PI/len*(inverse?1:-1),wr=Math.cos(ang),wi=Math.sin(ang);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let j=0;j<len/2;j++){const a=i+j,b=a+len/2,tr=re[b]*cr-im[b]*ci,ti=re[b]*ci+im[b]*cr;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;const nr=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=nr;}}}
   if(inverse)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n;}}
 class ForgeClean extends AudioWorkletProcessor{
-  static get parameterDescriptors(){const k=(name,def,min,max)=>({name,defaultValue:def,minValue:min,maxValue:max,automationRate:'k-rate'});return [k('reduction',12,0,30),k('sensitivity',3,-6,12),k('smooth',.5,0,1)];}
+  static get parameterDescriptors(){const k=(name,def,min,max)=>({name,defaultValue:def,minValue:min,maxValue:max,automationRate:'k-rate'});return [k('reduction',12,0,30),k('sensitivity',3,-6,12),k('smooth',.5,0,1),k('learn',0,0,1)];}
   constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;};
     const N=CLEAN_N,B=N/2+1;this.win=Float32Array.from({length:N},(_,i)=>Math.sqrt(.5-.5*Math.cos(2*Math.PI*i/N)));
     this.ch=[0,1].map(()=>({inp:new Float32Array(N),w:0,out:new Float32Array(N+CLEAN_H),fill:0,ps:new Float32Array(B),noise:new Float32Array(B),gain:new Float32Array(B).fill(1),frames:0}));
     this.re=new Float32Array(N);this.im=new Float32Array(N);this.g=new Float32Array(B);
-    this.pos=0;this.rise=10**(6/10/(sampleRate/CLEAN_H));}
-  frame(c,red,sens,smooth){
+    this.pos=0;this.rise=10**(6/10/(sampleRate/CLEAN_H));this.minLearn=Math.ceil(.5*sampleRate/CLEAN_H);}
+  frame(c,red,sens,smooth,frozen=false){
     const N=CLEAN_N,B=N/2+1,{re,im,win,g}=this;for(let i=0;i<N;i++){re[i]=c.inp[(c.w+i)%N]*win[i];im[i]=0;}fft(re,im,false);
     const floor=10**(-red/20),over=10**(sens/10),a=.55+.4*smooth;c.frames++;
     for(let k=0;k<B;k++){const p=re[k]*re[k]+im[k]*im[k];c.ps[k]=c.frames===1?p:.7*c.ps[k]+.3*p;
       // Minimum statistics: follow the floor down at once, let it creep up ≈6 dB/s.
-      if(c.frames===1||c.ps[k]<c.noise[k])c.noise[k]=c.ps[k];else c.noise[k]*=this.rise;
+      // Figé : le profil appris est gardé (après une demi-seconde d'apprentissage minimum).
+      if(frozen&&c.frames>this.minLearn){}else if(c.frames===1||c.ps[k]<c.noise[k])c.noise[k]=c.ps[k];else c.noise[k]*=this.rise;
       // ×4: bias correction, the running minimum of a noisy power sits ≈5–6 dB below its mean.
       const wiener=Math.max(floor,1-over*4*c.noise[k]/(c.ps[k]+1e-20));g[k]=wiener;}
     for(let k=0;k<B;k++){const sm=(g[Math.max(0,k-1)]+2*g[k]+g[Math.min(B-1,k+1)])/4,target=Math.max(floor,sm);c.gain[k]=target>c.gain[k]?target+(c.gain[k]-target)*(a*.5):target+(c.gain[k]-target)*a;}
@@ -165,12 +166,12 @@ class ForgeClean extends AudioWorkletProcessor{
   }
   process(inputs,outputs,params){
     const input=inputs[0],output=outputs[0];if(!input.length){return this.alive;}
-    const red=params.reduction[0],sens=params.sensitivity[0],smooth=params.smooth[0],n=input[0].length,nc=Math.min(2,output.length);
+    const red=params.reduction[0],sens=params.sensitivity[0],smooth=params.smooth[0],frozen=params.learn[0]>=.5,n=input[0].length,nc=Math.min(2,output.length);
     for(let i=0;i<n;i++){
       for(let ci=0;ci<nc;ci++){const c=this.ch[ci],x=(input[ci]||input[0])[i];
         // inp holds the last N input samples; out[0..H) is the finished block delayed by N.
         output[ci][i]=c.out[this.pos];c.inp[c.w]=x;c.w=(c.w+1)%CLEAN_N;}
-      if(++this.pos===CLEAN_H){this.pos=0;for(let ci=0;ci<nc;ci++)this.frame(this.ch[ci],red,sens,smooth);}
+      if(++this.pos===CLEAN_H){this.pos=0;for(let ci=0;ci<nc;ci++)this.frame(this.ch[ci],red,sens,smooth,frozen);}
     }
     return this.alive;
   }
