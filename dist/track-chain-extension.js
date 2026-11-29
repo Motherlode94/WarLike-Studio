@@ -9,9 +9,26 @@ export function validateTrackChains(data){
   return {id:p.id,name:p.name.trim(),effects};
  })};
 }
-export function installedTrackChains(storage){try{const entries=JSON.parse(storage.getItem('warlike.extensions.v1')||'{}'),p=entries[TRACK_CHAIN_ID];if(!p?.enabled||p.schema!==TRACK_CHAIN_SCHEMA)return [];return validateTrackChains(p.data).presets}catch{return []}}
+// Every Asset Store pack with the track-chain schema that Studio accepts. Each pack is stored
+// under its own id in warlike.extensions.v1, can be enabled / disabled / removed on its own.
+export const TRACK_CHAIN_PACKS=Object.freeze({
+ 'studio-vocal-chains':'Voix · essentiels',
+ 'studio-genre-vocal-chains':'Voix · Trap, Drill, Afro, R&B',
+ 'studio-home-recording-chains':'Enregistrement maison',
+ 'studio-rage-chains':'Rage · Hyperpop',
+ 'studio-beat-chains':'Beat · 808, batterie, mélodies',
+ 'studio-fx-chains':'Effets créatifs · transitions'
+});
+export const TRACK_CHAIN_VERSIONS=Object.freeze(['1.0','1.0.0']);
+// Presets of every enabled pack, in pack order; `key` (pack:preset) is unique across packs,
+// `pack` / `packName` let the UI group them. A broken pack is skipped, never the others.
+export function installedTrackChains(storage){
+ let entries;try{entries=JSON.parse(storage.getItem('warlike.extensions.v1')||'{}');}catch{return [];}
+ if(!entries||typeof entries!=='object')return [];
+ return Object.keys(TRACK_CHAIN_PACKS).flatMap(pack=>{const p=entries[pack];if(!p?.enabled||p.schema!==TRACK_CHAIN_SCHEMA)return [];try{return validateTrackChains(p.data).presets.map(preset=>({...preset,pack,packName:TRACK_CHAIN_PACKS[pack],key:pack+':'+preset.id}));}catch{return [];}});
+}
 export function applyTrackChain(track,preset){
- const p=validateTrackChains({schema:TRACK_CHAIN_SCHEMA,presets:[preset]}).presets[0];ensurePlugins(track);if(track.inserts.filter(x=>x===null).length<p.effects.length)throw Error('Pas assez d’inserts libres sur cette piste.');
+ const p=validateTrackChains({schema:TRACK_CHAIN_SCHEMA,presets:[{id:preset.id,name:preset.name,effects:preset.effects}]}).presets[0];ensurePlugins(track);if(track.inserts.filter(x=>x===null).length<p.effects.length)throw Error('Pas assez d’inserts libres sur cette piste.');
  for(const effect of p.effects){const slot=track.inserts.indexOf(null),id=placeInsert(track,slot,effect.id);Object.assign(track.effects[id],effect.params,{enabled:true});}
  return p.name;
 }
