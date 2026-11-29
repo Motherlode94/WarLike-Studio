@@ -46,6 +46,12 @@ export function toneMatchGains(profile,{target=VOCAL_TONE_TARGET,amount=.75,maxB
  const ceiling=b=>b.key==='chest'?Math.min(3,maxBoost):b.key==='warmth'?Math.min(4,maxBoost):maxBoost;
  return TONE_BANDS.map((b,i)=>round(Math.max(-maxCut,Math.min(ceiling(b),(previous?.[i]||0)+gaps[i]-mean*(previous?0:.5)))));
 }
+// The rest of a chain adds its own colour (air shelf, saturation). Where the finished voice ends more than `allow` dB
+// above the target, the tone EQ gives that excess back. Returns the corrections (zero or negative), one per band.
+export function toneOvershoot(wetProfile,{target=VOCAL_TONE_TARGET,allow=3}={}){
+ if(!wetProfile)return null;
+ return TONE_BANDS.map(b=>-round(Math.max(0,wetProfile[b.key]-target[b.key]-allow)));
+}
 // Values for the VECTOR EQ plug-in.
 export function toneMatchEq(gains){
  const values={output:0};

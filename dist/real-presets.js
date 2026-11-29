@@ -19,6 +19,9 @@ export const REAL_VOCAL_PRESETS=Object.freeze([
  vocal('clear-pop','VOIX CLAIRE · POP','Voix nette et brillante : grave nettoyé, 3 à 6 dB de compression, présence et air relevés, plate courte.',[
   ['voxclean',{highpass:95,threshold:-28,range:5}],['vectorcomp',{threshold:-24,ratio:3.5,attack:12,release:140,knee:10,mix:1,output:4}],
   ['voxaireq',{highpass:90,presenceFreq:3800,presence:3.5,airFreq:12500,air:5}],['sibil',{frequency:6800,threshold:-28,range:7}],['exospace',{predelay:35,decay:1.4,damping:7000,width:.9,mix:.14}]],{press:5}),
+ vocal('studio-lead','CHAÎNE STUDIO · LEAD','Montage de studio complet : égalisation sur ta prise, deux compresseurs en série (rapide 4:1 puis lent 2,5:1), dé-esseur, présence et air, saturation légère. L’espace vient de retours partagés créés avec le preset : plate, slap, délai et compression parallèle.',[
+  ['voxclean',{highpass:90,range:4}],['vectorcomp',{threshold:-24,ratio:4,attack:3,release:60,knee:4,mix:1,output:3}],['circuitbus',{threshold:-20,ratio:2.5,attack:30,release:300,knee:12,mix:1,output:1}],
+  ['sibil',{frequency:7000,threshold:-28,range:6}],['voxaireq',{highpass:80,presenceFreq:4000,presence:2,airFreq:11000,air:3,mix:1}],['circuitcolor',{drive:4,bias:.1,tone:14000,mix:.25,output:0}]],{press:6,glue:2,studio:true}),
  vocal('rap-front','RAP DEVANT · TRAP','Voix collée devant le beat : compression rapide 5:1, saturation parallèle, médiums creusés, présence +4,5 dB, écho court qui s’efface sous la voix.',[
   ['voxclean',{highpass:105,range:4}],['vectorcomp',{threshold:-26,ratio:5,attack:6,release:90,knee:6,mix:1,output:5}],['circuitcolor',{drive:8,bias:.2,tone:14000,mix:.4,output:-1}],
   ['circuiteq',{lowFreq:120,low:-2,bodyFreq:350,body:-2.5,presenceFreq:3200,presence:4.5,airFreq:10000,air:3}],['sibil',{threshold:-27,range:6}],['alterecho',{beats:.5,feedback:.22,tone:4200,duck:.8,mix:.12}]],{press:9}),
@@ -94,7 +97,9 @@ export function describeChange(dry,wet){
 // Thresholds that follow the voice: the compressor sits `press` dB under the measured loudness, de-essers 8 dB under.
 export function adaptThresholds(preset,dryLoudness){
  const clamp=(v,lo,hi)=>Math.round(Math.max(lo,Math.min(hi,v))*10)/10;
- return {vectorcomp:{threshold:clamp(dryLoudness-(preset.press??5),-60,0)},sibil:{threshold:clamp(dryLoudness-8,-48,-6)},voxclean:{threshold:clamp(dryLoudness-8,-48,-6)}};
+ // Compressors detect peaks; syllables peak about 8 dB above the average level of a voice.
+ const peaks=dryLoudness+8;
+ return {vectorcomp:{threshold:clamp(peaks-(preset.press??5),-60,0)},...(Number.isFinite(preset.glue)?{circuitbus:{threshold:clamp(peaks-preset.glue,-60,0)}}:{}),sibil:{threshold:clamp(dryLoudness-8,-48,-6)},voxclean:{threshold:clamp(dryLoudness-8,-48,-6)}};
 }
 // Make-up for the compressor: the loudness it took away, within its output range.
 export const makeupFor=(dry,compressed,current=0,{min=-18,max=18}={})=>!dry||!compressed?current:Math.round(Math.max(min,Math.min(max,current+dry.loudness-compressed.loudness))*10)/10;
