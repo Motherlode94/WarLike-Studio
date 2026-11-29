@@ -136,7 +136,96 @@ class ForgeLow extends AudioWorkletProcessor{
     return this.alive;
   }
 }
+// ---- FORGE CLEAN: STFT noise reduction (N=1024, hop 256, sqrt-Hann analysis + synthesis).
+// Output sample p leaves at p+N: a fixed 1024-frame latency reported to the mixer.
+const CLEAN_N=1024,CLEAN_H=256;
+function fft(re,im,inverse){const n=re.length;for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]];}}
+  for(let len=2;len<=n;len<<=1){const ang=2*Math.PI/len*(inverse?1:-1),wr=Math.cos(ang),wi=Math.sin(ang);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let j=0;j<len/2;j++){const a=i+j,b=a+len/2,tr=re[b]*cr-im[b]*ci,ti=re[b]*ci+im[b]*cr;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;const nr=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=nr;}}}
+  if(inverse)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n;}}
+class ForgeClean extends AudioWorkletProcessor{
+  static get parameterDescriptors(){const k=(name,def,min,max)=>({name,defaultValue:def,minValue:min,maxValue:max,automationRate:'k-rate'});return [k('reduction',12,0,30),k('sensitivity',3,-6,12),k('smooth',.5,0,1)];}
+  constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;};
+    const N=CLEAN_N,B=N/2+1;this.win=Float32Array.from({length:N},(_,i)=>Math.sqrt(.5-.5*Math.cos(2*Math.PI*i/N)));
+    this.ch=[0,1].map(()=>({inp:new Float32Array(N),w:0,out:new Float32Array(N+CLEAN_H),fill:0,ps:new Float32Array(B),noise:new Float32Array(B),gain:new Float32Array(B).fill(1),frames:0}));
+    this.re=new Float32Array(N);this.im=new Float32Array(N);this.g=new Float32Array(B);
+    this.pos=0;this.rise=10**(6/10/(sampleRate/CLEAN_H));}
+  frame(c,red,sens,smooth){
+    const N=CLEAN_N,B=N/2+1,{re,im,win,g}=this;for(let i=0;i<N;i++){re[i]=c.inp[(c.w+i)%N]*win[i];im[i]=0;}fft(re,im,false);
+    const floor=10**(-red/20),over=10**(sens/10),a=.55+.4*smooth;c.frames++;
+    for(let k=0;k<B;k++){const p=re[k]*re[k]+im[k]*im[k];c.ps[k]=c.frames===1?p:.7*c.ps[k]+.3*p;
+      // Minimum statistics: follow the floor down at once, let it creep up ≈6 dB/s.
+      if(c.frames===1||c.ps[k]<c.noise[k])c.noise[k]=c.ps[k];else c.noise[k]*=this.rise;
+      // ×4: bias correction, the running minimum of a noisy power sits ≈5–6 dB below its mean.
+      const wiener=Math.max(floor,1-over*4*c.noise[k]/(c.ps[k]+1e-20));g[k]=wiener;}
+    for(let k=0;k<B;k++){const sm=(g[Math.max(0,k-1)]+2*g[k]+g[Math.min(B-1,k+1)])/4,target=Math.max(floor,sm);c.gain[k]=target>c.gain[k]?target+(c.gain[k]-target)*(a*.5):target+(c.gain[k]-target)*a;}
+    for(let k=0;k<B;k++){const v=c.gain[k];re[k]*=v;im[k]*=v;if(k>0&&k<N/2){re[N-k]=re[k];im[N-k]=-im[k];}}
+    fft(re,im,true);
+    // sqrt-Hann analysis × sqrt-Hann synthesis = Hann; Hann at 75 % overlap sums to 2 → scale 0.5.
+    c.out.copyWithin(0,CLEAN_H);c.out.fill(0,N);for(let i=0;i<N;i++)c.out[i]+=re[i]*win[i]*.5;
+  }
+  process(inputs,outputs,params){
+    const input=inputs[0],output=outputs[0];if(!input.length){return this.alive;}
+    const red=params.reduction[0],sens=params.sensitivity[0],smooth=params.smooth[0],n=input[0].length,nc=Math.min(2,output.length);
+    for(let i=0;i<n;i++){
+      for(let ci=0;ci<nc;ci++){const c=this.ch[ci],x=(input[ci]||input[0])[i];
+        // inp holds the last N input samples; out[0..H) is the finished block delayed by N.
+        output[ci][i]=c.out[this.pos];c.inp[c.w]=x;c.w=(c.w+1)%CLEAN_N;}
+      if(++this.pos===CLEAN_H){this.pos=0;for(let ci=0;ci<nc;ci++)this.frame(this.ch[ci],red,sens,smooth);}
+    }
+    return this.alive;
+  }
+}
+
+// ---- FORGE LOFI: wobble (fractional delay modulated by wow 0.6 Hz + random flutter ~7 Hz),
+// tanh distortion, sample-and-hold downsampling, bit reduction, tape hiss and vinyl crackle.
+class ForgeLofi extends AudioWorkletProcessor{
+  static get parameterDescriptors(){const k=(name,def,min,max)=>({name,defaultValue:def,minValue:min,maxValue:max,automationRate:'k-rate'});return [k('noise',.2,0,1),k('crackle',0,0,1),k('wobble',.3,0,1),k('distort',.15,0,1),k('bits',16,4,16),k('downsample',1,1,16)];}
+  constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;};
+    this.size=4096;this.buf=[new Float32Array(this.size),new Float32Array(this.size)];this.w=0;this.t=0;this.flut=0;this.flutTarget=0;this.hold=[0,0];this.count=0;this.seed=22222;this.hiss=[0,0];this.pop=0;}
+  rnd(){this.seed=(this.seed*16807)%2147483647;return this.seed/2147483647;}
+  process(inputs,outputs,params){
+    const input=inputs[0],output=outputs[0];if(!input.length)return this.alive;
+    const noise=params.noise[0],crackle=params.crackle[0],wob=params.wobble[0],dist=params.distort[0],bits=Math.round(params.bits[0]),ds=Math.max(1,Math.round(params.downsample[0])),n=input[0].length,nc=Math.min(2,output.length);
+    const q=bits>=16?0:2**(bits-1),drive=1+dist*12,norm=Math.tanh(drive),base=Math.round(.006*sampleRate),depth=wob*.0025*sampleRate;
+    for(let i=0;i<n;i++){
+      this.t+=1/sampleRate;if(this.count%256===0)this.flutTarget=this.rnd()*2-1;this.flut+=(this.flutTarget-this.flut)*.002;
+      const mod=depth*(.75*Math.sin(2*Math.PI*.6*this.t)+.25*this.flut),delay=base+mod;
+      if(crackle>0&&this.rnd()<crackle*crackle*.0006)this.pop=(this.rnd()*2-1)*.5*crackle;
+      const take=this.count%ds===0;this.count++;
+      for(let c=0;c<nc;c++){const x=(input[c]||input[0])[i],b=this.buf[c];b[this.w]=x;
+        let r=this.w-delay;while(r<0)r+=this.size;const i0=Math.floor(r),fr=r-i0,y0=b[i0%this.size],y1=b[(i0+1)%this.size];let y=y0+(y1-y0)*fr;
+        if(dist>0)y=Math.tanh(drive*y)/drive*(1+dist*2);
+        if(take)this.hold[c]=q?Math.round(y*q)/q:y;y=this.hold[c];
+        const white=this.rnd()*2-1;this.hiss[c]=.97*this.hiss[c]+.03*white;y+=noise*.02*(this.hiss[c]*4+white*.15)+this.pop;
+        output[c][i]=y;}
+      this.pop*=.985;this.w=(this.w+1)%this.size;
+    }
+    return this.alive;
+  }
+}
+
+// ---- FORGE FLANGE: modulated short delay with feedback, independent LFO phase per channel.
+class ForgeFlange extends AudioWorkletProcessor{
+  static get parameterDescriptors(){const k=(name,def,min,max)=>({name,defaultValue:def,minValue:min,maxValue:max,automationRate:'k-rate'});return [k('rate',.25,.01,20),k('depth',.7,0,1),k('delay',2,.1,20),k('feedback',.5,-.98,.98),k('spread',90,0,180)];}
+  constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;};this.size=2048;this.buf=[new Float32Array(this.size),new Float32Array(this.size)];this.w=0;this.phase=0;this.fb=[0,0];}
+  process(inputs,outputs,params){
+    const input=inputs[0],output=outputs[0];if(!input.length)return this.alive;
+    const rate=params.rate[0],depth=params.depth[0],center=params.delay[0]/1000*sampleRate,fb=params.feedback[0],spread=params.spread[0]/360,n=input[0].length,nc=Math.min(2,output.length);
+    for(let i=0;i<n;i++){
+      this.phase=(this.phase+rate/sampleRate)%1;
+      for(let c=0;c<nc;c++){const x=(input[c]||input[0])[i],b=this.buf[c],lfo=.5-.5*Math.cos(2*Math.PI*(this.phase+c*spread));
+        // Sweep from ~0.1 ms up to center·(1+depth).
+        const d=Math.max(4,center*(1-depth)+center*2*depth*lfo);let r=this.w-d;while(r<0)r+=this.size;const i0=Math.floor(r),fr=r-i0,y=b[i0%this.size]+(b[(i0+1)%this.size]-b[i0%this.size])*fr;
+        b[this.w]=x+Math.tanh(fb*y);output[c][i]=y;}
+      this.w=(this.w+1)%this.size;
+    }
+    return this.alive;
+  }
+}
 registerProcessor('forge-shards',ForgeShards);
+registerProcessor('forge-clean',ForgeClean);
+registerProcessor('forge-lofi',ForgeLofi);
+registerProcessor('forge-flange',ForgeFlange);
 registerProcessor('forge-ride',ForgeRide);
 registerProcessor('forge-low',ForgeLow);
 registerProcessor('forge-punch',ForgePunch);

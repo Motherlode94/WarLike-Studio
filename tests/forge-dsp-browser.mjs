@@ -53,6 +53,27 @@ const r=await p.evaluate(async()=>{
  const lowQuiet=await run('forgelow',{frequency:90,harmonics:0,original:0,character:.5},tone2(60,.03),1);out.low.levelProportional=+((harm(low,120)-harm(lowQuiet,120))).toFixed(1);
  const hi=await run('forgelow',{frequency:90,harmonics:0,original:0},tone2(1000,.3),1);out.low.highPass=+(rms(hi,.4,.9)-rms(await run('forgelow',{mix:0},tone2(1000,.3),1),.4,.9)).toFixed(2);
  const cut=await run('forgelow',{frequency:90,harmonics:-24,original:-24},tone2(60,.3),1);out.low.originalCut=+(harm(cut,60)-harm(low,60)).toFixed(1);
+ const peakOf=(d,a,b)=>{let m=0;for(let i=Math.floor(a*sr);i<Math.floor(b*sr);i++)m=Math.max(m,Math.abs(d[i]));return 20*Math.log10(m+1e-20);};
+ // CLIP: a full-scale sine with +12 dB drive into a −6 dB ceiling peaks at −6 dB; a quiet sine is untouched (drive 0).
+ const clipHot=await run('forgeclip',{drive:12,ceiling:-6,shape:0},tone2(100,1),1);out.clip={hotPeak:+peakOf(clipHot,.3,.9).toFixed(2)};
+ const clipQuiet=await run('forgeclip',{drive:0,ceiling:-6,shape:.5},tone2(100,.03),1);out.clip.quietGain=+(rms(clipQuiet,.3,.9)-rms(await run('forgeclip',{mix:0},tone2(100,.03),1),.3,.9)).toFixed(2);
+ // INFLATE: Effect 0 is transparent; Effect 1 raises a −12 dB sine's RMS; Clip holds a hot sine under 0 dBFS.
+ const infl0=await run('forgeinflate',{effect:0},tone2(200,.25),1);out.inflate={zero:+(rms(infl0,.3,.9)-rms(await run('forgeinflate',{mix:0},tone2(200,.25),1),.3,.9)).toFixed(2)};
+ const infl1=await run('forgeinflate',{effect:1,curve:0},tone2(200,.25),1);out.inflate.lift=+(rms(infl1,.3,.9)-rms(infl0,.3,.9)).toFixed(2);
+ const inflHot=await run('forgeinflate',{effect:1,input:6,clip:1},tone2(200,.9),1);out.inflate.hotPeak=+peakOf(inflHot,.3,.9).toFixed(2);
+ // CLEAN: −50 dBFS white noise everywhere, a 440 Hz phrase from 2.0 to 3.0 s. Noise-only part drops, tone kept, latency 1024 samples.
+ const noisy=(withTone)=>ctx=>{const buf=ctx.createBuffer(2,ctx.length,sr);let seed=9;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<d.length;i++){d[i]=(rnd()*2-1)*10**(-50/20)*1.732;if(withTone&&i>=2*sr&&i<3*sr)d[i]+=.3*Math.sin(2*Math.PI*440*i/sr);}}return buf;};
+ const clean=await run('forgeclean',{reduction:12,sensitivity:3,smooth:.5},noisy(true),4),raw=await run('forgeclean',{mix:0},noisy(true),4);
+ out.clean={noiseDrop:+(rms(clean,1.2,1.9)-rms(raw,1.2,1.9)).toFixed(2),tone:+(rms(clean,2.3,2.9)-rms(raw,2.3,2.9)).toFixed(2)};
+ {let a=-1,b=-1;for(let i=0;i<clean.length;i++){if(a<0&&Math.abs(raw[i])>.1)a=i;if(b<0&&Math.abs(clean[i])>.1)b=i;}out.clean.latency=b-a;}
+ // LOFI: neutral settings = the input 6 ms later; Bits 4 adds strong quantisation error.
+ const lofiN=await run('forgelofi',{noise:0,crackle:0,wobble:0,distort:0,bits:16,downsample:1,tone:20000},tone2(300,.3),1);
+ {const lag=Math.round(.006*sr);let e=0,r=0;for(let i=Math.floor(.3*sr);i<Math.floor(.9*sr);i++){const ref=.3*Math.sin(2*Math.PI*300*(i-lag)/sr);e+=(lofiN[i]-ref)**2;r+=ref*ref;}out.lofi={neutralResidual:+(10*Math.log10(e/r+1e-20)).toFixed(1)};}
+ const lofi4=await run('forgelofi',{noise:0,crackle:0,wobble:0,distort:0,bits:4,downsample:1,tone:20000},tone2(300,.3),1);
+ {const lag=Math.round(.006*sr);let e=0,r=0;for(let i=Math.floor(.3*sr);i<Math.floor(.9*sr);i++){const ref=.3*Math.sin(2*Math.PI*300*(i-lag)/sr);e+=(lofi4[i]-ref)**2;r+=ref*ref;}out.lofi.bits4Residual=+(10*Math.log10(e/r)).toFixed(1);}
+ // FLANGE: sane level, moves over time (depth), no NaN.
+ const fl=await run('forgeflange',{rate:2,depth:.8,delay:2,feedback:.5,mix:.5},noisy(false),2);
+ out.flange={finite:fl.every(Number.isFinite),level:+(rms(fl,.5,1.9)-(-50)).toFixed(1)};
  return out;});
 try{
  for(const level of ['0.8','0.08']){const x=r['punch'+level];assert.ok(x.attackPeakGain>9&&x.attackPeakGain<13,'punch attack '+level);assert.ok(Math.abs(x.tailGainSustain+18)<1.5,'punch sustain '+level);}
@@ -65,5 +86,10 @@ assert.ok(Math.abs(r['punch0.8'].attackPeakGain-r['punch0.08'].attackPeakGain)<.
  assert.ok(r.shardsOctave>20,'SHARDS +12 st doubles the pitch '+r.shardsOctave);assert.ok(r.shardsReverse440>20,'reverse grains keep pitch 0');
  assert.ok(Math.abs(r.ride.quiet-6)<1,'RIDE lifts a quiet phrase by the +range '+r.ride.quiet);assert.ok(Math.abs(r.ride.loud+6)<1,'RIDE pulls a loud phrase by the −range '+r.ride.loud);assert.ok(Math.abs(r.ride.gap-r.ride.quiet)<1.5,'RIDE holds under Sensitivity '+r.ride.gap);assert.ok(Math.abs(r.ride.toTarget+18)<1,'RIDE reaches Target inside range '+r.ride.toTarget);
  assert.ok(r.low.h2>-14&&r.low.h3>-14,'LOW generates 2nd/3rd harmonics '+JSON.stringify(r.low));assert.ok(Math.abs(r.low.levelProportional-20)<2,'LOW harmonics follow the bass level');assert.ok(Math.abs(r.low.highPass)<.2,'LOW leaves the top untouched');assert.ok(r.low.originalCut<-10,'LOW Original lowers the band below Frequency (LR4 24 dB/oct slope)');
- assert.deepEqual(errors,[]);console.log('PASS: FORGE punch level-independent, bands flat sum, crush levelling/darkness, tremor tempo grid and swing, heat clean/harmonics, shards pitch and reverse, ride range/hold/target, low harmonics',JSON.stringify(r));
+ assert.ok(Math.abs(r.clip.hotPeak+6)<.35,'CLIP holds the ceiling '+r.clip.hotPeak);assert.ok(Math.abs(r.clip.quietGain)<.1,'CLIP transparent below the knee '+r.clip.quietGain);
+ assert.ok(Math.abs(r.inflate.zero)<.05,'INFLATE effect 0 transparent');assert.ok(r.inflate.lift>1,'INFLATE raises mid level '+r.inflate.lift);assert.ok(r.inflate.hotPeak<=.05,'INFLATE clip 0 dB '+r.inflate.hotPeak);
+ assert.ok(r.clean.noiseDrop<-8,'CLEAN lowers the noise floor '+r.clean.noiseDrop);assert.ok(Math.abs(r.clean.tone)<1.5,'CLEAN keeps the voice '+r.clean.tone);assert.ok(Math.abs(r.clean.latency-1024)<=2,'CLEAN latency 1024 '+r.clean.latency);
+ assert.ok(r.lofi.neutralResidual<-35,'LOFI neutral = clean 6 ms delay (residual = tone filter phase) '+r.lofi.neutralResidual);assert.ok(r.lofi.bits4Residual>-30,'LOFI 4 bits quantises '+r.lofi.bits4Residual);
+ assert.ok(r.flange.finite&&Math.abs(r.flange.level)<8,'FLANGE stable '+JSON.stringify(r.flange));
+ assert.deepEqual(errors,[]);console.log('PASS: FORGE punch level-independent, bands flat sum, crush levelling/darkness, tremor tempo grid and swing, heat clean/harmonics, shards pitch and reverse, ride range/hold/target, low harmonics, clip ceiling, inflate, clean, lofi, flange',JSON.stringify(r));
 }finally{await b.close();}

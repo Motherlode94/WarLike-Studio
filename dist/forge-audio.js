@@ -12,6 +12,18 @@ const HEAT_CURVES=[
 ].map(f=>{const c=new Float32Array(4097);for(let i=0;i<c.length;i++){const x=(i/(c.length-1))*2-1;c[i]=f(x*HEAT_SPAN)/HEAT_SPAN;}return c;});
 const db=x=>10**(x/20);
 
+// FORGE CLIP: identity below the knee, quadratic knee of half-width w around full scale, flat
+// above (w = 0 is a hard clip). Evaluated over ±CLIP_SPAN so +24 dB of drive stays in range.
+const CLIP_SPAN=4;
+export const LOFI_LATENCY=.006;
+export function clipTransfer(u,w){const a=Math.abs(u),sg=Math.sign(u);if(w<=1e-4)return sg*Math.min(1,a);if(a<=1-w)return u;if(a>=1+w)return sg;const d=a-(1-w);return sg*(a-d*d/(4*w));}
+function clipCurve(w){const c=new Float32Array(4097);for(let i=0;i<c.length;i++){const x=i/(c.length-1)*2-1;c[i]=clipTransfer(x*CLIP_SPAN,w)/CLIP_SPAN;}return c;}
+// FORGE INFLATE: f(u) = (1−e)·u + e·h(u), h a monotonic curve with h(±1) = ±1 that raises
+// mid-level samples; Curve blends sin (0) toward tanh (harder, +) or a cubic (softer, −).
+const INFLATE_SPAN=2;
+export function inflateTransfer(u,effect,curve,clip){const a=Math.abs(u),sg=Math.sign(u);if(a>1)return clip?sg:u;const t=Math.max(-1,Math.min(1,curve/50)),s=Math.sin(Math.PI*u/2),h=t>=0?(1-t)*s+t*Math.tanh(3*u)/Math.tanh(3):(1+t)*s-t*(1.5*u-.5*u*u*u);return (1-effect)*u+effect*h;}
+function inflateCurve(e,c,clip){const out=new Float32Array(4097);for(let i=0;i<out.length;i++){const x=i/(out.length-1)*2-1;out[i]=inflateTransfer(x*INFLATE_SPAN,e,c,clip)/INFLATE_SPAN;}return out;}
+
 function worklet(ctx,scope,name){
   if(!ctx.audioWorklet||typeof AudioWorkletNode==='undefined')throw Error('FORGE demande AudioWorklet et une connexion HTTPS.');
   // TREMOR sort toujours en stéréo : Width décale la modulation droite, y compris sur une piste mono.
@@ -33,6 +45,13 @@ export function createForgeEffects(ctx,scope,types=null){
     if(id==='forgepunch'){m.proc=worklet(ctx,scope,'forge-punch');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);}
     if(id==='forgecrush'){m.proc=worklet(ctx,scope,'forge-crush');m.dark=node('createBiquadFilter');m.dark.type='lowpass';m.dark.Q.value=.6;m.input.connect(m.proc);m.proc.connect(m.dark);m.dark.connect(m.wet);m.input.connect(m.dry);}
     if(id==='forgetremor'){m.proc=worklet(ctx,scope,'forge-tremor');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);m.setOrigin=(origin,now)=>m.proc.parameters.get('origin').setValueAtTime(origin,now);if(Number.isFinite(ctx.__songOrigin))m.proc.parameters.get('origin').value=ctx.__songOrigin;}
+    if(id==='forgeclip'){m.pre=node('createGain');m.shaper=node('createWaveShaper');m.shaper.oversample='4x';m.post=node('createGain');m.input.connect(m.pre);m.pre.connect(m.shaper);m.shaper.connect(m.post);m.post.connect(m.wet);m.input.connect(m.dry);m.shape=-1;}
+    if(id==='forgeinflate'){m.pre=node('createGain');m.shaper=node('createWaveShaper');m.shaper.oversample='4x';m.post=node('createGain');m.post.gain.value=INFLATE_SPAN;m.input.connect(m.pre);m.pre.connect(m.shaper);m.shaper.connect(m.post);m.post.connect(m.wet);m.input.connect(m.dry);m.key='';}
+    if(id==='forgeclean'){m.proc=worklet(ctx,scope,'forge-clean');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);}
+    if(id==='forgelofi'){m.proc=worklet(ctx,scope,'forge-lofi');m.tone=node('createBiquadFilter');m.tone.type='lowpass';m.tone.Q.value=BUTTERWORTH_Q_DB;m.input.connect(m.proc);m.proc.connect(m.tone);m.tone.connect(m.wet);
+      // The wobble line sits 6 ms behind the input: delay the dry path too so Mix never combs.
+      m.dryDelay=node('createDelay',.05);m.dryDelay.delayTime.value=LOFI_LATENCY;m.input.connect(m.dryDelay);m.dryDelay.connect(m.dry);}
+    if(id==='forgeflange'){m.proc=worklet(ctx,scope,'forge-flange');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);}
     if(id==='forgeride'){m.proc=worklet(ctx,scope,'forge-ride');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);m.ride=0;m.proc.port.onmessage=e=>{if(e.data?.type==='ride')m.ride=e.data.db;};}
     if(id==='forgelow'){
       // Bass below Frequency → original level + harmonics generator; above → untouched. LR4 split sums flat.
@@ -73,6 +92,11 @@ export function syncForgeEffect(id,m,s,bpm,now=0,initial=false){
     // Darkness 0 → open (18 kHz), 1 → 900 Hz, on a log scale.
     set(m.dark.frequency,Math.min(18000*(900/18000)**s.darkness,m.input.context.sampleRate*.45));}
   if(id==='forgetremor'){for(const k of ['depth','groove','feel','accent','width'])set(p(k),s[k]);p('shape').setValueAtTime(s.shape,now);p('rate').setValueAtTime(TREMOR_RATES[Math.round(s.rate)]?.[0]??.5,now);p('bpm').setValueAtTime(bpm||120,now);}
+  if(id==='forgeclip'){const w=Math.round(s.shape*100)/100,ceil=db(s.ceiling);if(m.shape!==w){m.shaper.curve=clipCurve(w*.5);m.shape=w;}set(m.pre.gain,db(s.drive)/ceil/CLIP_SPAN);set(m.post.gain,CLIP_SPAN*ceil);}
+  if(id==='forgeinflate'){const key=[s.effect,s.curve,s.clip>=.5].join();if(m.key!==key){m.shaper.curve=inflateCurve(s.effect,s.curve,s.clip>=.5);m.key=key;}set(m.pre.gain,db(s.input)/INFLATE_SPAN);}
+  if(id==='forgeclean'){for(const k of ['reduction','sensitivity','smooth'])set(p(k),s[k]);}
+  if(id==='forgelofi'){for(const k of ['noise','crackle','wobble','distort'])set(p(k),s[k]);p('bits').setValueAtTime(s.bits,now);p('downsample').setValueAtTime(s.downsample,now);set(m.tone.frequency,Math.min(s.tone,m.input.context.sampleRate*.45));}
+  if(id==='forgeflange'){for(const k of ['rate','depth','delay','feedback','spread'])set(p(k),s[k]);}
   if(id==='forgeride'){for(const k of ['target','rangeUp','rangeDown','sensitivity','speed'])set(p(k),s[k]);}
   if(id==='forgelow'){const nyq=m.input.context.sampleRate*.45,f=Math.min(s.frequency,nyq);m.lp.set(f,now,initial);m.hp.set(f,now,initial);m.hHP.set(f,now,initial);m.hLP.set(Math.min(f*7,nyq),now,initial);set(p('character'),s.character);p('frequency').setValueAtTime(f,now);set(m.original.gain,db(s.original));set(m.harm.gain,on?db(s.harmonics):0);}
   if(id==='forgeshards'){set(p('pitch'),s.pitch);set(p('splice'),s.splice);set(p('delay'),s.delay);set(p('recycle'),on?s.recycle:0);p('reverse').setValueAtTime(s.reverse>=.5?1:0,now);}
