@@ -16,6 +16,7 @@ import {createRecordingPreRoll} from './recording-preroll.js';
 import {createRecordingSeries} from './recording-series.js';
 import {loopPasses,commitOrder,sliceBuffer} from './loop-record.js';
 import {loopBounds} from './loop-range.js';
+import {hasTempoMap,barsForSeconds,spanSeconds} from './tempo-map.js';
 import {recordingWindow,rangePlacement} from './recording-range.js';
 import {mountRecordingRange,recordingRangeIndicator} from './recording-range-ui.js';
 import {evaluateLoopbackLatency} from './recording-loopback-analysis.js';
@@ -292,7 +293,7 @@ export function installStudioWorkflow(d){
       // Loop Record: with the option on and a loop defined, the transport keeps cycling and every pass becomes a take.
       const loopRecord=!window&&!series&&recordingSettings(p().recording).loopRecord?loopBounds(p().loopRange,p().bars):null;
       if(loopRecord&&!p().loopRange)throw Error('Enregistrement en boucle : définis d’abord la boucle (clic droit sur Boucle).');
-      if(loopRecord&&(loopRecord.end-loopRecord.start)*engine().stepDuration<=Math.abs(a.latencyMs||0)/1000+.25)throw Error('La boucle est trop courte pour un enregistrement en boucle.');
+      if(loopRecord&&(hasTempoMap(p())?spanSeconds(p(),loopRecord.start,loopRecord.end):(loopRecord.end-loopRecord.start)*engine().stepDuration)<=Math.abs(a.latencyMs||0)/1000+.25)throw Error('La boucle est trop courte pour un enregistrement en boucle.');
       if(loopRecord)engine().position=loopRecord.start;
       const start=window?window.start*16:engine().position;previousLoop=engine().loop;engine().loop=!!loopRecord;
       request.previousLoop=previousLoop;
@@ -404,7 +405,7 @@ export function installStudioWorkflow(d){
       // Validate all assets before committing any take; the originals remain separate.
       // Loop Record: one gapless capture is cut at every loop point; the input latency is skipped once so each pass starts on the loop start.
       const sampleRate=fullBuffer.sampleRate,loop=rec.loopRecord,stepSeconds=60/p().bpm/4;
-      const passes=loop?commitOrder(loopPasses(fullBuffer.length,(loop.end-loop.start)*stepSeconds*sampleRate,{offsetFrames:Math.max(0,Math.round((rec.options.latencyMs||0)/1000*sampleRate)),minFrames:Math.round(sampleRate*.75)})):[null];
+      const passes=loop?commitOrder(loopPasses(fullBuffer.length,(hasTempoMap(p())?spanSeconds(p(),loop.start,loop.end):(loop.end-loop.start)*stepSeconds)*sampleRate,{offsetFrames:Math.max(0,Math.round((rec.options.latencyMs||0)/1000*sampleRate)),minFrames:Math.round(sampleRate*.75)})):[null];
       const looped=loop&&passes.length>1;
       const prepared=passes.flatMap(pass=>targets.map(({track,channel})=>{
         const whole=rec.captureMode==='stereo'&&targets.length===1?fullBuffer:
@@ -423,6 +424,8 @@ export function installStudioWorkflow(d){
       for(const item of prepared){
         assets().set(item.id,{name:item.name,data:item.data,buffer:item.buffer,levels:item.levels});
         const c={id:uid(),name:item.name,audioId:item.id,gainDb:item.gain.gainDb,recorded:true,...item.placement};
+        // With tempo changes a take keeps its real duration: its length in bars follows the tempo where it sits.
+        if(hasTempoMap(p()))c.length=barsForSeconds(p(),c.start,c.length*240/p().bpm);
         recordTake(item.track,c,p().bpm,uid,looped||rec.options.keepTakes!==false);
         p().bars=fitSession(p().bars,c.start+c.length);
       }

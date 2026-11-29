@@ -69,3 +69,11 @@ test('files that are not usable MIDI are refused with a clear message',()=>{
  assert.throws(()=>decodeMidi(new Uint8Array([0x4d,0x54,0x68,0x64,0,0,0,6,0,1,0,1,0xe7,0x28])),/SMPTE/);
  assert.throws(()=>decodeMidi(new Uint8Array([0x4d,0x54,0x68,0x64,0,0,0,6,0,1,0,1,0,96,0x4d,0x54,0x72,0x6b,0,0,0,50,0,0x90])),/tronqué/);
 });
+test('tempo and meter changes travel in the conductor track',()=>{
+ const p={...project(),tempoMap:[{bar:4,bpm:90},{bar:6,bpm:150}],meterMap:[{bar:0,numerator:3,denominator:4},{bar:6,numerator:6,denominator:8}]};
+ const midi=decodeMidi(encodeMidi(p).bytes);
+ assert.equal(midi.bpm,138);assert.deepEqual([midi.numerator,midi.denominator],[3,4],'the starting meter replaces 4/4');
+ assert.deepEqual(midi.tempos,[{bar:4,bpm:90},{bar:6,bpm:150}]);
+ assert.deepEqual(midi.meters,[{bar:6,numerator:6,denominator:8}]);
+ assert.deepEqual(decodeMidi(encodeMidi(project()).bytes).tempos,[],'a constant-tempo session writes one tempo');
+});

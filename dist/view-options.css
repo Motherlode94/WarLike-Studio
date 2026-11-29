@@ -71,3 +71,27 @@ button.solo-safe{background:#5b6068!important;color:#aeb4bb!important;border-col
 /* Loop Record armed: a loop sign on the record button, as on the Pro Tools transport. */
 #record.loop-record{position:relative}
 #record.loop-record::after{content:"⟳";position:absolute;right:-3px;bottom:-4px;width:14px;height:14px;border-radius:50%;background:#1b2026;color:#ff8f8f;font:700 11px/14px Arial,sans-serif;text-align:center;box-shadow:0 0 0 1px #ff8f8f}
+
+/* Tempo and meter changes: ruler flags, live tempo, bar lines that follow the meter, editing window. */
+.song-sections button.tempo-flag:nth-child(n){position:absolute;top:0;bottom:0;z-index:3;width:auto;min-width:0;padding:0 5px;transform:translateX(-1px);border:0;border-left:2px solid #7fd0e8;border-radius:0 3px 3px 0;background:#12303cdd;color:#d8f3fb;font:700 9px/1 ui-monospace,Consolas,monospace;white-space:nowrap;cursor:pointer}
+.song-sections button.tempo-flag.meter:nth-child(n){border-left-color:#e8b77f;background:#3c2a12dd;color:#fbe9d8}
+.song-sections button.tempo-flag:nth-child(n):hover{filter:brightness(1.3)}
+.tempo-now{margin-left:4px;padding:2px 6px;border:1px solid #7fd0e8;border-radius:3px;background:#12303c;color:#d8f3fb;font:700 11px/1.2 ui-monospace,Consolas,monospace;cursor:pointer;white-space:nowrap}
+.tempo-now[hidden]{display:none}
+body[data-meter-map] #trackRows{--meter-line:#ffffff2e;--meter-line-strong:#e8b77fcc}
+body[data-meter-map] #trackRows .track-lane{background-image:var(--meter-image);background-position:var(--meter-pos);background-size:1px 100%;background-repeat:no-repeat}
+body[data-meter-map] #ruler,body[data-tempo-map] #ruler{position:relative;overflow:hidden}
+body[data-meter-map] #ruler>.ruler-bar,body[data-tempo-map] #ruler>.ruler-bar{visibility:hidden}
+body[data-meter-map] .pt-ruler-overlay,body[data-tempo-map] .pt-ruler-overlay{display:block;position:absolute;inset:0;pointer-events:none;overflow:hidden}
+body[data-meter-map]:not([data-layout-profile=pt]) .pt-ruler-tick,body[data-tempo-map]:not([data-layout-profile=pt]) .pt-ruler-tick{position:absolute;top:0;bottom:0;padding-left:4px;border-left:1px solid #ffffff40;font-size:10px;white-space:nowrap}
+body[data-meter-map]:not([data-layout-profile=pt]) .pt-ruler-tick small,body[data-tempo-map]:not([data-layout-profile=pt]) .pt-ruler-tick small{display:block;font-size:8px;opacity:.7}
+.pt-ruler-tick.meter-change{border-left-color:#e8b77f!important}
+.tempo-map{display:grid;gap:12px;min-width:min(560px,86vw)}
+.tempo-map p{margin:0;font-size:12px;opacity:.85}
+.tempo-map-list{width:100%;border-collapse:collapse;font-size:12px}
+.tempo-map-list th,.tempo-map-list td{padding:5px 8px;border-bottom:1px solid #ffffff1f;text-align:left}
+.tempo-map-list small{opacity:.65;margin-left:4px}
+.tempo-map-add{display:flex;flex-wrap:wrap;align-items:end;gap:10px}
+.tempo-map-add label{display:grid;gap:3px;font-size:10px;letter-spacing:.04em;text-transform:uppercase;opacity:.9}
+.tempo-map-add input{width:84px;min-height:28px}
+.tempo-map-add select,.tempo-map-list select{min-height:28px}

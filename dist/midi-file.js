@@ -41,6 +41,10 @@ export function trackEvents(project,track){
 export function encodeMidi(project){
  const bpm=Math.max(20,Math.min(400,Number(project.bpm)||120)),us=Math.round(60000000/bpm);
  const conductor=[{tick:0,order:0,bytes:meta(0x03,text(project.name||'Warlike Studio'))},{tick:0,order:1,bytes:meta(0x58,[4,2,24,8])},{tick:0,order:2,bytes:meta(0x51,[us>>>16&255,us>>>8&255,us&255])}];
+ // Later tempo and meter changes (tempo-map.js); a meter at the start replaces the 4/4 written above.
+ const tempoBytes=value=>{const t=Math.round(60000000/Math.max(20,Math.min(400,value)));return [t>>>16&255,t>>>8&255,t&255];};
+ for(const e of project.tempoMap||[])if(e.bar>0&&Number.isFinite(e.bpm))conductor.push({tick:Math.round(e.bar*16*STEP_TICKS),order:2,bytes:meta(0x51,tempoBytes(e.bpm))});
+ for(const e of project.meterMap||[]){if(!(e.numerator>=1)||![2,4,8,16].includes(e.denominator))continue;const bytes=meta(0x58,[e.numerator,Math.log2(e.denominator),24,8]);if(e.bar>0)conductor.push({tick:Math.round(e.bar*16*STEP_TICKS),order:1,bytes});else conductor[1].bytes=bytes;}
  for(const m of project.markers||[])if(Number.isFinite(m.bar))conductor.push({tick:Math.round(m.bar*16*STEP_TICKS),order:3,bytes:meta(0x06,text(m.name||'Marqueur'))});
  const chunks=[trackChunk(conductor)];let melodic=0,count=0;
  for(const track of project.tracks||[]){
@@ -69,7 +73,7 @@ export function decodeMidi(buffer){
  if(division&0x8000)throw Error('Les fichiers MIDI en timecode SMPTE ne sont pas pris en charge.');
  if(!division)throw Error('Fichier MIDI invalide (résolution nulle).');
  const toStep=tick=>tick/division*4,decoder=new TextDecoder('utf-8',{fatal:false});
- let bpm=null,numerator=4,denominator=4;const tracks=[],markers=[];
+ let bpm=null,numerator=4,denominator=4;const tracks=[],markers=[],tempos=[],meters=[];
  for(let t=0;t<declared&&at<data.length;t++){
   const id=tag(),length=u32(),end=at+length;if(id!=='MTrk'){at=end;t--;if(at>=data.length)break;continue;}
   if(end>data.length)throw Error('Fichier MIDI tronqué.');
@@ -81,8 +85,8 @@ export function decodeMidi(buffer){
    let first=u8();
    if(first===0xff){const type=u8();let n=0;do{b=u8();n=n<<7|b&0x7f;}while(b&0x80);need(n);const body=data.subarray(at,at+n);at+=n;
     if(type===0x03&&!name)name=decoder.decode(body).trim();
-    else if(type===0x51&&n===3&&bpm===null)bpm=60000000/(body[0]<<16|body[1]<<8|body[2]);
-    else if(type===0x58&&n>=2&&tick===0){numerator=body[0];denominator=2**body[1];}
+    else if(type===0x51&&n===3){const value=60000000/(body[0]<<16|body[1]<<8|body[2]);if(bpm===null&&tick===0)bpm=value;if(tick>0)tempos.push({bar:toStep(tick)/16,bpm:Math.round(value*100)/100});else if(bpm===null)bpm=value;}
+    else if(type===0x58&&n>=2){if(tick===0){numerator=body[0];denominator=2**body[1];}else meters.push({bar:toStep(tick)/16,numerator:body[0],denominator:2**body[1]});}
     else if(type===0x06)markers.push({bar:toStep(tick)/16,name:decoder.decode(body).trim()});
     else if(type===0x2f)break;
     continue;}
@@ -97,7 +101,7 @@ export function decodeMidi(buffer){
   at=end;
   for(const [channel,notes] of [...byChannel].sort((a,b)=>a[0]-b[0]))if(notes.length)tracks.push({name:name||(channel===9?'Batterie':'MIDI '+(tracks.length+1)),channel,drums:channel===9,notes:notes.sort((a,b)=>a.step-b.step||a.midi-b.midi)});
  }
- return {format,division,bpm:bpm?Math.round(bpm*100)/100:null,numerator,denominator,tracks,markers};
+ return {format,division,bpm:bpm?Math.round(bpm*100)/100:null,numerator,denominator,tracks,markers,tempos,meters};
 }
 // Positions keep the file's resolution to a thousandth of a step; quantising is the Piano Roll's job.
 const snap=value=>Math.round(value*1000)/1000;

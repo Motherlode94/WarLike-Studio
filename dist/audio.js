@@ -6,6 +6,7 @@ import {SessionPreview} from './session-preview.js';
 import {expansionVoice} from './wl-expansion-voices.js';
 import {originsVoice} from './origins.js';
 import {loopBounds,loopPosition} from './loop-range.js';
+import {hasTempoMap,tempoAtStep,tempoSegments,spanSeconds,clickAt} from './tempo-map.js';
 import {recordingHorizon} from './recording-horizon.js';
 import {playBaileDrum,isRecordedDrumKit} from './baile-drum-voices.js';
 import {warlikeInstrumentVoice} from './wl-instrument-voices.js';
@@ -310,11 +311,18 @@ export class AudioEngine {
     syncMasterChain(this.graph.mastering,this.getProject().mastering,now);
   }
   getPlaybackProject(){const p=this.getProject();if(this.takePreview?.project)return this.takePreview.project;if(this.takePreview)return {...p,tracks:p.tracks.map(t=>t.id===this.takePreview.trackId?{...t,clips:this.takePreview.clips}:t)};if(this.patternMode)return patternPlaybackProject(p,this.patternMode);if(this.clipPreview){const {trackId,clip}=this.clipPreview;return {...p,bars:(clip.patternSteps||32)/16,tracks:p.tracks.map(t=>({...t,clips:t.id===trackId?[{...clip,start:0,length:(clip.patternSteps||32)/16}]:[]}))};}return p;}
-  get stepDuration() {return 60/this.getProject().bpm/4;}
+  // Tempo map (tempo-map.js): song playback follows it; pattern and clip previews keep the base tempo.
+  // While playing, the scheduler re-anchors startTime at every tempo change, so step time stays startTime + step * stepDuration.
+  tempoMapActive(){return hasTempoMap(this.getProject())&&!this.patternMode&&!this.clipPreview;}
+  get stepDuration() {const p=this.getProject();if(this.forcedBpm)return 60/this.forcedBpm/4;if(!this.tempoMapActive())return 60/p.bpm/4;return 60/(this.playing&&this.liveBpm?this.liveBpm:tempoAtStep(p,this.position))/4;}
+  // Seconds between two song steps; `plain` is the constant-tempo product used when there is no tempo map.
+  stepSpan(from,to,plain){return this.tempoMapActive()?spanSeconds(this.getProject(),from,to):plain;}
+  // The anchor that is audible now: a tempo change is scheduled slightly ahead of the playhead.
+  tempoAnchor(now){const list=this.tempoAnchors;if(!list?.length)return null;let a=list[0];for(const x of list){if(x.at<=now)a=x;else break;}return a;}
   getPosition() {
     if(!this.playing||!this.ctx)return this.position;
     if(this.ctx.currentTime<this.playStartAt)return this.position;
-    const raw=(this.ctx.currentTime-this.startTime)/this.stepDuration;
+    const anchor=this.tempoAnchor(this.ctx.currentTime),raw=anchor?(this.ctx.currentTime-anchor.startTime)/(15/anchor.bpm):(this.ctx.currentTime-this.startTime)/this.stepDuration;
     const total=this.getPlaybackProject().bars*16;
     return this.loop?loopPosition(raw,this.playbackLoopBounds()):Math.max(0,Math.min(raw,total));
   }
@@ -325,7 +333,9 @@ export class AudioEngine {
     if(this.loop&&!this.recordingTrackId){const b=this.playbackLoopBounds();if(this.position<b.start||this.position>=b.end)this.position=b.start;}
     const when=startAt??this.ctx.currentTime+.06;
     if(!Number.isFinite(when)||when<this.ctx.currentTime+.02)throw Error('Le départ audio prévu est dépassé. Relance la prise.');
+    this.tempoAnchors=null;this.liveBpm=this.tempoMapActive()?tempoAtStep(this.getProject(),this.position):null;
     this.playStartAt=when;this.startTime=when-this.position*this.stepDuration;this.applyTransportOrigin(this.graph,this.startTime,this.ctx);
+    if(this.liveBpm)this.tempoAnchors=[{at:-Infinity,startTime:this.startTime,bpm:this.liveBpm}];
     this.scheduledStep=Math.ceil(this.position); this.playing=true;
     if(!this.patternMode&&!this.clipPreview)this.schedulePartialAudio(this.position);this.scheduleAutomation(this.ctx,this.graph,this.position/16,this.takePreview?.range?.end??this.getProject().bars,when);
     try{this.scheduler();if(this.playing)this.timer=setInterval(()=>{try{this.scheduler();}catch(error){this.pause();this.onError?.(error);}},25);}catch(error){this.pause();throw error;}
@@ -344,23 +354,23 @@ export class AudioEngine {
       if(clip.muted||tr.id===this.recordingTrackId)continue;
       const clipStep=clip.start*16;
       if(clip.audioId&&clipStep>=position&&clipStep<Math.ceil(position)){
-        const asset=this.getAssets().get(clip.audioId);if(asset){const v=this.clipVoice(tr,clip,asset);this.audioVoice(this.ctx,this.channels.get(tr.id).input,v.buffer,this.startTime+clipStep*stepSec,v.offset(clip.sourceOffset||0,0),clip.length*16*stepSec,true,clip.gainDb,clip.id,{...clip,total:clip.length*16*stepSec,elapsed:Math.max(0,(position/16-clip.start)*16*stepSec),rate:v.rate});}
+        const asset=this.getAssets().get(clip.audioId);if(asset){const v=this.clipVoice(tr,clip,asset);const total=this.stepSpan(clipStep,(clip.start+clip.length)*16,clip.length*16*stepSec);this.audioVoice(this.ctx,this.channels.get(tr.id).input,v.buffer,this.startTime+clipStep*stepSec,v.offset(clip.sourceOffset||0,0),total,true,clip.gainDb,clip.id,{...clip,total,elapsed:0,rate:v.rate});}
       }
       if(clip.audioId&&position>clip.start*16&&position<(clip.start+clip.length)*16) {
         const asset=this.getAssets().get(clip.audioId); if(!asset)continue;
-        const v=this.clipVoice(tr,clip,asset);this.audioVoice(this.ctx,this.channels.get(tr.id).input,v.buffer,this.startTime+position*stepSec,v.offset(clip.sourceOffset||0,(position-clip.start*16)*stepSec),((clip.start+clip.length)*16-position)*stepSec,true,clip.gainDb,clip.id,{...clip,total:clip.length*16*stepSec,elapsed:Math.max(0,(position/16-clip.start)*16*stepSec),rate:v.rate});
+        const v=this.clipVoice(tr,clip,asset);const end=(clip.start+clip.length)*16;this.audioVoice(this.ctx,this.channels.get(tr.id).input,v.buffer,this.startTime+position*stepSec,v.offset(clip.sourceOffset||0,this.stepSpan(clip.start*16,position,(position-clip.start*16)*stepSec)),this.stepSpan(position,end,(end-position)*stepSec),true,clip.gainDb,clip.id,{...clip,total:this.stepSpan(clip.start*16,end,clip.length*16*stepSec),elapsed:Math.max(0,this.stepSpan(clip.start*16,position,(position/16-clip.start)*16*stepSec)),rate:v.rate});
       }
     }
   }
   scheduler() {
     if(!this.playing)return;
-    let p=this.getPlaybackProject();const sd=this.stepDuration;
+    let p=this.getPlaybackProject(),sd=this.stepDuration;
     if(this.midiRecordingExtend){this.midiRecordingExtend(Math.max(this.scheduledStep,(this.ctx.currentTime-this.startTime)/sd));p=this.getPlaybackProject();}
     if(this.recordingTrackId&&!Number.isFinite(this.recordingEndStep)&&this.ctx.currentTime>=(this.playStartAt??-Infinity)){const bars=recordingHorizon(p.bars,Math.max(this.scheduledStep,(this.ctx.currentTime-this.startTime)/sd));if(bars>p.bars){p.bars=bars;this.onRecordingExtend?.(bars);}}
     const total=this.recordingTrackId&&Number.isFinite(this.recordingEndStep)?Math.min(p.bars*16,this.recordingEndStep):p.bars*16;
     // Never fire missed note-on events immediately: a main-thread stall can
     // otherwise pile up drums and synth transients into one audible crackle.
-    const now=this.ctx.currentTime,current=(now-this.startTime)/sd;
+    const now=this.ctx.currentTime,audible=this.tempoAnchor(now),current=audible?(now-audible.startTime)/(15/audible.bpm):(now-this.startTime)/sd;
     if(current-this.scheduledStep>2){
       const overdue=(current-this.scheduledStep)*sd,hardRecovery=overdue>1;
       this.audioUnderruns=(this.audioUnderruns||0)+1;
@@ -372,7 +382,9 @@ export class AudioEngine {
       if(hardRecovery&&this.loop&&!this.patternMode&&!this.clipPreview){
         const local=loopPosition(this.scheduledStep,this.playbackLoopBounds());
         const resumeAt=now+.03;
+        if(this.liveBpm){this.liveBpm=tempoAtStep(this.getProject(),local);sd=15/this.liveBpm;}
         this.startTime=resumeAt-local*sd;this.scheduledStep=local;this.applyTransportOrigin(this.graph,this.startTime,this.ctx);
+        if(this.liveBpm)this.tempoAnchors=[{at:-Infinity,startTime:this.startTime,bpm:this.liveBpm}];
         this.schedulePartialAudio(local);
         this.scheduleAutomation(this.ctx,this.graph,local/16,p.bars,resumeAt);
       }
@@ -380,17 +392,20 @@ export class AudioEngine {
     const earliest=now+.004;
     while(this.startTime+this.scheduledStep*sd<now+.14) {
       if(!this.loop&&this.scheduledStep>=total){if(this.recordingTrackId&&(this.ctx.currentTime<this.playStartAt||Number.isFinite(this.recordingEndStep)&&now<this.startTime+total*sd)||this.takePreview?.range&&now<this.startTime+total*sd)return;this.pause();this.position=0;this.onEnded?.();return;}
-      const bounds=this.playbackLoopBounds(),local=this.loop?loopPosition(this.scheduledStep,bounds):this.scheduledStep,time=this.startTime+this.scheduledStep*sd;
+      const bounds=this.playbackLoopBounds(),local=this.loop?loopPosition(this.scheduledStep,bounds):this.scheduledStep;
+      // Tempo change on this step: keep its audio time and re-anchor the transport on the new tempo.
+      if(this.liveBpm){const want=tempoAtStep(this.getProject(),local);if(want!==this.liveBpm){const at=this.startTime+this.scheduledStep*sd;this.liveBpm=want;sd=15/want;this.startTime=at-this.scheduledStep*sd;(this.tempoAnchors??=[]).push({at,startTime:this.startTime,bpm:want});if(this.tempoAnchors.length>24)this.tempoAnchors.splice(0,this.tempoAnchors.length-24);this.applyTransportOrigin(this.graph,this.startTime,this.ctx);this.scheduleAutomation(this.ctx,this.graph,local/16,this.loop?bounds.end/16:p.bars,at);this.onTempoChange?.(want);}}
+      const time=this.startTime+this.scheduledStep*sd;
       // Skipped steps are never rescheduled in the past.
       if(time<earliest){this.scheduledStep++;continue;}
       if(this.loop&&local===bounds.start&&this.scheduledStep>=bounds.end){const origin=this.startTime;this.startTime=time-local*sd;this.schedulePartialAudio(local);this.startTime=origin;this.scheduleAutomation(this.ctx,this.graph,local/16,bounds.end/16,time);}
       this.scheduleStep(this.ctx,this.channels,local,time,true,earliest);
-      if(this.metronome&&local%4===0)this.click(time,local%16===0);
+      const tick=this.metronome&&!this.patternMode&&!this.clipPreview?clickAt(this.getProject(),local):this.metronome&&local%4===0?{accent:local%16===0}:null;if(tick)this.click(time,tick.accent);
       this.scheduledStep++;
     }
   }
   scheduleStep(ctx,channels,step,time,live=false,minimumTime=-Infinity) {
-    const p=this.getPlaybackProject(),sd=60/p.bpm/4;
+    const p=this.getPlaybackProject(),sd=this.forcedBpm||this.tempoMapActive()?this.stepDuration:60/p.bpm/4;
     for(const tr of p.tracks)for(const originalClip of tr.clips) {
       const clip=resolvePatternClip(p,tr,originalClip);
       if((!live&&tr.mute)||clip.muted||tr.id===this.recordingTrackId)continue;
@@ -398,7 +413,7 @@ export class AudioEngine {
       const input=channels.get(tr.id)?.input;if(!input)continue;
       if(clip.audioId){
         const start=clip.start*16;
-        if(start>=step&&start<step+1&&time+(start-step)*sd>=minimumTime){const a=this.getAssets().get(clip.audioId);if(a){const v=this.clipVoice(tr,clip,a);this.audioVoice(ctx,input,v.buffer,time+(start-step)*sd,v.offset(clip.sourceOffset||0,0),clip.length*16*sd,live,clip.gainDb,clip.id,{...clip,total:clip.length*16*sd,rate:v.rate});}}
+        if(start>=step&&start<step+1&&time+(start-step)*sd>=minimumTime){const a=this.getAssets().get(clip.audioId);if(a){const v=this.clipVoice(tr,clip,a);const total=this.stepSpan(start,(clip.start+clip.length)*16,clip.length*16*sd);this.audioVoice(ctx,input,v.buffer,time+(start-step)*sd,v.offset(clip.sourceOffset||0,0),total,live,clip.gainDb,clip.id,{...clip,total,rate:v.rate});}}
         continue;
       }
       const phase=clip.patternOffset||0,period=clip.patternSteps||(tr.type==='drums'?16:32);
@@ -511,17 +526,23 @@ export class AudioEngine {
   async renderRange({sampleRate=44100,startBar=0,endBar=this.getProject().bars,tail=true,captureId=null,preFader=false,clean=false,project=null,assets=null,signal}={}){
     signal?.throwIfAborted();
     const p=structuredClone(project||this.getProject());if(clean){for(const t of p.tracks)for(const e of Object.values(t.effects||{}))e.enabled=false;p.mastering={bypass:true};}
-    const getAssets=assets?()=>assets:this.getAssets,renderer=new AudioEngine(()=>p,getAssets),sd=60/p.bpm/4,start=startBar*16,end=endBar*16,duration=(end-start)*sd+(tail?packTail(p):0)+.01+routingLatency(p.tracks,sampleRate)+masterRackLatency(masteringSettings(p.mastering),sampleRate);
+    const getAssets=assets?()=>assets:this.getAssets,renderer=new AudioEngine(()=>p,getAssets),sd=60/p.bpm/4,start=startBar*16,end=endBar*16,mapped=hasTempoMap(p),at=step=>mapped?.01+spanSeconds(p,start,step):.01+(step-start)*sd,duration=(mapped?spanSeconds(p,start,end):(end-start)*sd)+(tail?packTail(p):0)+.01+routingLatency(p.tracks,sampleRate)+masterRackLatency(masteringSettings(p.mastering),sampleRate);
     if(![44100,48000,96000].includes(sampleRate)||![startBar,endBar,duration].every(Number.isFinite)||startBar<0||end<=start||duration<=0)throw Error('Plage ou fréquence de rendu invalide.');
     if(duration*sampleRate*2*8>768*1024*1024)throw Error('Rendu trop volumineux : exporte une plage plus courte ou choisis une fréquence plus basse.');
     for(const tr of p.tracks)for(const clip of tr.clips)if(clip.audioId&&!clip.muted&&clip.start<endBar&&clip.start+clip.length>startBar&&!getAssets().get(clip.audioId)?.buffer)throw Error('Un fichier audio est manquant : '+(clip.name||tr.name||clip.audioId)+'. Réimporte-le avant l’export.');
     // Exports and prints always use the rendered Elastic Audio, never the Varispeed preview.
     renderer.elasticCache=this.elasticCache??=new Map();await renderer.prepareElastic(p,getAssets());signal?.throwIfAborted();
     const ctx=new OfflineAudioContext(2,Math.ceil(duration*sampleRate),sampleRate);await renderer.prepareInstruments(ctx,p);await prepareStudioContext(ctx);const graph=renderer.buildGraph(ctx,{captureId,preFader});
-    for(const tr of p.tracks)for(const clip of tr.clips)if(clip.audioId&&!clip.muted&&clip.start*16<start&&(clip.start+clip.length)*16>start){const a=getAssets().get(clip.audioId);if(a){const v=renderer.clipVoice(tr,clip,a);renderer.audioVoice(ctx,graph.channels.get(tr.id).input,v.buffer,.01,v.offset(clip.sourceOffset||0,(start-clip.start*16)*sd),Math.min((clip.start+clip.length)*16-start,end-start)*sd,false,clip.gainDb,clip.id,{...clip,total:clip.length*16*sd,elapsed:(start-clip.start*16)*sd,rate:v.rate});}}
+    for(const tr of p.tracks)for(const clip of tr.clips)if(clip.audioId&&!clip.muted&&clip.start*16<start&&(clip.start+clip.length)*16>start){const a=getAssets().get(clip.audioId);if(a){const v=renderer.clipVoice(tr,clip,a);const stop=Math.min((clip.start+clip.length)*16,end);renderer.audioVoice(ctx,graph.channels.get(tr.id).input,v.buffer,.01,v.offset(clip.sourceOffset||0,renderer.stepSpan(clip.start*16,start,(start-clip.start*16)*sd)),renderer.stepSpan(start,stop,Math.min((clip.start+clip.length)*16-start,end-start)*sd),false,clip.gainDb,clip.id,{...clip,total:renderer.stepSpan(clip.start*16,(clip.start+clip.length)*16,clip.length*16*sd),elapsed:renderer.stepSpan(clip.start*16,start,(start-clip.start*16)*sd),rate:v.rate});}}
+    if(mapped){
+      // Automation is laid out tempo segment by tempo segment, each with its own seconds per bar.
+      for(const segment of tempoSegments(p)){const a=Math.max(segment.start,start),b=Math.min(segment.end,end);if(b<=a)continue;renderer.forcedBpm=segment.bpm;renderer.scheduleAutomation(ctx,graph,a/16,b/16,at(a));}
+      renderer.forcedBpm=tempoAtStep(p,start);renderer.applyTransportOrigin(graph,.01-start*renderer.stepDuration,ctx);
+    }else{
     renderer.scheduleAutomation(ctx,graph,startBar,endBar,.01);
     renderer.applyTransportOrigin(graph,.01-start*sd,ctx);
-    try{const buffer=await renderScheduled(ctx,{start,end,stepSeconds:sd,signal,schedule:i=>renderer.scheduleStep(ctx,graph.channels,i,.01+(i-start)*sd,false,.01)});signal?.throwIfAborted();return buffer;}finally{for(const ch of graph.channels.values())renderer.disposeChannel(ch);for(const split of graph.mastering.splitNodes.values())split.dispose();for(const stage of graph.mastering.effects.values())stage.dispose();graph.mastering.peakProcessor?.dispose();graph.mastering.press?.dispose();}
+    }
+    try{const buffer=await renderScheduled(ctx,{start,end,stepSeconds:mapped?Math.min(...tempoSegments(p).map(x=>15/x.bpm)):sd,signal,schedule:i=>{if(mapped)renderer.forcedBpm=tempoAtStep(p,i);renderer.scheduleStep(ctx,graph.channels,i,mapped?at(i):.01+(i-start)*sd,false,.01);}});signal?.throwIfAborted();return buffer;}finally{for(const ch of graph.channels.values())renderer.disposeChannel(ch);for(const split of graph.mastering.splitNodes.values())split.dispose();for(const stage of graph.mastering.effects.values())stage.dispose();graph.mastering.peakProcessor?.dispose();graph.mastering.press?.dispose();}
   }
   async exportWav(options={}){
     const buffer=await this.renderRange(options);

@@ -42,12 +42,30 @@ batterie ↔ instrument mélodique, clip audio sur piste de notes et inversement
 - **Muter un clip** : Ctrl+M, menu Édition › Clip, clic droit sur le clip. Le clip reste en place, grisé et hachuré ; la lecture et l'export l'ignorent.
 - Profil FL : sur les pistes audio, M et S gardent leur taille ; Supprimer passe par le clic droit.
 
-## Écarts relevés et non traités
+## Session (deuxième passe)
 
-Changements de tempo et de mesure en cours de morceau, enregistrement en boucle, Solo Safe, import / export de fichiers MIDI,
-glisser d'un preset de la bibliothèque vers un insert, glisser d'un son de la bibliothèque vers le Channel Rack.
+- **Solo Safe** (`studio-model.js`) : Ctrl+clic sur un bouton Solo, ou clic droit sur la piste. La piste et les bus qu'elle alimente restent audibles quand une autre piste est en solo ; le bouton S devient gris.
+- **Fichiers MIDI** (`dist/midi-file.js`) : Fichier › Import / Export › Exporter MIDI écrit un fichier format 1 (480 PPQ) avec le tempo, les changements de tempo et de mesure, les marqueurs, une piste par piste instrument et la batterie sur le canal 10 en notes General MIDI. Importer MIDI, ou glisser un `.mid` dans Édition, crée une piste par piste du fichier ; un fichier à une seule piste déposé sur une piste instrument s'y place à la mesure du dépôt. Une session vide reprend le tempo et la mesure du fichier.
+- **Enregistrement en boucle** (`dist/loop-record.js`) : Configuration › Enregistrement en boucle, ou Alt+L ; le bouton d'enregistrement porte alors un ⟳. Avec une boucle définie, la lecture tourne sans s'arrêter, la capture est continue et chaque passage devient une prise calée sur le début de la boucle. Le dernier passage complet reste sur la piste, les autres sont dans les prises. Un dernier passage de moins de 0,75 s est ignoré.
+- **Glisser un preset** : un preset d'effet déposé sur une piste ou un insert insère l'effet avec ce réglage ; un preset d'instrument déposé sur une piste charge le son (et change d'instrument si besoin), dans l'espace vide il crée la piste.
+- **Glisser vers le Channel Rack** (profil FL) : garder un son une demi-seconde sur le bouton Channel Rack ouvre le rack ; déposé sur un canal il remplace son instrument, ailleurs dans le rack il ajoute un canal au pattern.
+
+## Tempo et mesure variables (`dist/tempo-map.js`)
+
+Configuration › Tempo et mesure, ou un clic sur un drapeau de la règle. `project.bpm` reste le tempo de départ ;
+`project.tempoMap` liste les changements `[{bar,bpm}]` et `project.meterMap` les mesures `[{bar,numerator,denominator}]`.
+Les positions sont stockées comme celles des clips. Une session sans ces listes se comporte exactement comme avant.
+
+- **Lecture** : à chaque changement, le moteur garde l'instant audio du pas et recale son origine sur le nouveau tempo ; l'automation est reprogrammée à partir de ce point. Le compteur, le temps écoulé et le tempo affiché suivent la carte.
+- **Export** : le rendu hors ligne place chaque pas à l'instant donné par la carte ; l'automation est posée segment par segment.
+- **Audio** : un clip audio garde sa durée réelle. Sa longueur en mesures est recalculée à chaque modification de la carte, à l'import et à l'enregistrement.
+- **Mesure** : elle change le décompte des mesures, la règle, les lignes de mesure des pistes, la grille « Mesure », le métronome (temps fort au début de chaque mesure, clic à la croche en x/8) et le compteur. Les clips et les notes ne bougent pas.
+
+Limites : les effets synchronisés au tempo (délai, trémolo) et le décompte d'enregistrement suivent le tempo de départ ;
+les messages qui citent une mesure (« mesure 13 ») comptent encore en 4/4 ; le Piano Roll et le Channel Rack restent en pas de double croche.
 
 ## Tests
 
-`tests/view-options.test.mjs`, `tests/drag-drop.test.mjs` (règles), `tests/view-options-browser.mjs`,
-`tests/drag-drop-browser.mjs` (Chromium, vrais glissers à la souris).
+Règles : `tests/view-options.test.mjs`, `tests/drag-drop.test.mjs`, `tests/midi-file.test.mjs`, `tests/loop-record.test.mjs`, `tests/tempo-map.test.mjs`.
+Chromium : `tests/view-options-browser.mjs`, `tests/drag-drop-browser.mjs` (vrais glissers à la souris), `tests/midi-solo-browser.mjs`,
+`tests/loop-record-browser.mjs` (capture réelle sur deux passages et demi), `tests/tempo-map-browser.mjs` (instants des coups en lecture et dans le rendu).
