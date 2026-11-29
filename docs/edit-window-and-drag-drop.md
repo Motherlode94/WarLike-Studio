@@ -50,6 +50,16 @@ batterie ↔ instrument mélodique, clip audio sur piste de notes et inversement
 - **Glisser un preset** : un preset d'effet déposé sur une piste ou un insert insère l'effet avec ce réglage ; un preset d'instrument déposé sur une piste charge le son (et change d'instrument si besoin), dans l'espace vide il crée la piste.
 - **Glisser vers le Channel Rack** (profil FL) : garder un son une demi-seconde sur le bouton Channel Rack ouvre le rack ; déposé sur un canal il remplace son instrument, ailleurs dans le rack il ajoute un canal au pattern.
 
+## Analyse d'une prod ou d'un beat (`dist/key-detect.js`, `dist/tempo-tools.js`)
+
+Clic droit sur un clip audio › « Analyser : tempo, tonalité, accords… » (aussi dans Édition › Clip).
+
+- **Tempo** : le détecteur existant, avec les valeurs moitié et double.
+- **Tonalité** : chromagramme comparé aux profils de Krumhansl-Kessler ; entre une tonalité et sa relative (ou son homonyme), c'est l'accord de départ et de retour qui tranche. Un bouton l'applique à la session.
+- **Accords** : un par mesure, triades majeures et mineures, la basse pesant sur le choix de la fondamentale ; la grille peut se lire au tempo détecté, à la moitié ou au double. Un bouton pose les accords en marqueurs sur la règle.
+- Avant la lecture, les coups de batterie sont séparés des notes tenues (filtrage médian) et les harmoniques pèsent moins que les fondamentales.
+- **Fiabilité** : mesurée sur les démos de Studio, la lecture est juste sur Drill (Fa mineur) et Afro VOX (Ré majeur, Ré · Sim · Sol · La), fausse sur Rock (guitares saturées, batterie forte). Dans ce cas la netteté des accords et la confiance sont basses, et la fenêtre affiche « Lecture incertaine ». Les accords enrichis sont ramenés à leur triade.
+
 ## Tempo et mesure variables (`dist/tempo-map.js`)
 
 Configuration › Tempo et mesure, ou un clic sur un drapeau de la règle. `project.bpm` reste le tempo de départ ;

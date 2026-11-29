@@ -37,3 +37,4 @@ jobs:
           node tests/midi-solo-browser.mjs
           node tests/loop-record-browser.mjs
           node tests/tempo-map-browser.mjs
+          node tests/beat-analysis-browser.mjs

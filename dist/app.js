@@ -131,7 +131,7 @@ import {installTabToTransient} from './tab-to-transient.js';
 import {installDemoMode} from './demo-mode.js';
 import {installConsolidate} from './consolidate.js';
 import {installTempoTools} from './tempo-tools.js';
-import {normaliseMarkers,renderMarkerFlags,installMarkers} from './markers.js';
+import {normaliseMarkers,renderMarkerFlags,installMarkers,addMarker} from './markers.js';
 import {normaliseGroups,linkVolume,linkState,linkAutomationMode} from './mix-groups.js';
 import {decorateGroups,installGroups} from './mix-groups-ui.js';
 import {installIoSetup,labelInputSelectors,normaliseIo,OUTPUT_DEVICE_KEY} from './io-setup.js';
@@ -1806,7 +1806,9 @@ document.addEventListener('click',e=>{if(e.target.closest?.('[data-io-open]'))io
 const markers=installMarkers({project:()=>project,modal,checkpoint,changed,toast,uid,seek:step=>{engine.seek(step);updateTransport();},position:()=>engine.getPosition()});
 const stripSilence=installStripSilence({project:()=>project,track:()=>currentTrack(),clip:()=>currentClip(),assets:()=>assets,stretch:clipStretch,modal,close:()=>$('modal').close(),checkpoint,changed,toast,uid});
 const demoMode=installDemoMode({toast});
-const tempoTools=installTempoTools({project:()=>project,track:()=>currentTrack(),clip:()=>currentClip(),assets:()=>assets,stretch:clipStretch,modal,close:()=>$('modal').close(),toast});
+const tempoTools=installTempoTools({project:()=>project,track:()=>currentTrack(),clip:()=>currentClip(),assets:()=>assets,stretch:clipStretch,modal,close:()=>$('modal').close(),toast,
+ applyKey:(root,scale)=>{if(recording||recordFinalizing||micPending)return toast('Termine la prise avant de changer la tonalité.');$('sessionRoot').value=String(root);$('sessionScale').value=scale;$('sessionRoot').onchange();toast('Tonalité de la session : '+['Do','Do♯','Ré','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'][root]+(scale==='major'?' majeur':' mineur')+'.');},
+ addChordMarkers:list=>{if(!list.length)return;checkpoint();let added=0;for(const m of list){try{addMarker(project,uid(),m.bar,m.name);added++;}catch{/* a marker already sits on this bar: keep it */}}changed(true);if(added)toast(added+' accord'+(added>1?'s':'')+' posé'+(added>1?'s':'')+' en marqueurs sur la règle.');}});
 const consolidate=installConsolidate({engine:()=>engine,project:()=>project,assets:()=>assets,selected:()=>selectedAudioClips(),busy:()=>!!recording||recordFinalizing,uid,encodeWav:encodeCertificationWav,checkpoint,changed,toast,select:(trackId,clipId)=>selectTrack(trackId,clipId)});
 const tabToTransient=installTabToTransient({project:()=>project,track:()=>currentTrack(),clip:()=>currentClip(),assets:()=>assets,stretch:clipStretch,toast,active:()=>view==='arrange'&&!$('modal').open&&!recording,seek:step=>{engine.seek(step);updateTransport();},position:()=>engine.getPosition()});
 const mixGroups=installGroups({project:()=>project,modal,checkpoint,changed,toast,uid});
@@ -1867,6 +1869,7 @@ document.addEventListener('contextmenu',e=>{
    A('clip-strip','Strip Silence…',()=>stripSilence.open(),!clip.audioId),
    A('clip-consolidate','Consolider le clip (Alt+Maj+3)',()=>consolidate.run(),!clip.audioId),
    A('clip-tempo','Détecter le tempo…',()=>tempoTools.detect(),!clip.audioId),
+   A('clip-analyse','Analyser : tempo, tonalité, accords…',()=>tempoTools.analyse(),!clip.audioId),
    A('clip-mute',clip.muted?'Réactiver le clip':'Muter le clip',toggleClipMute,!!tr.frozenTrack,'Ctrl+M'),
    A('clip-delete','Supprimer le clip',deleteClip,false,'Suppr')
   ],clipNode);return;
@@ -1940,7 +1943,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-group-clips]'))
 $('sessionRoot').innerHTML=['Do','Do♯','Ré','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'].map((name,i)=>`<option value="${i}">${name}</option>`).join('');
 for(const id of ['sessionRoot','sessionScale'])$(id).onchange=()=>{checkpoint();project.pianoKey=Number($('sessionRoot').value);project.pianoScale=$('sessionScale').value;delete project.keyName;changed(true);toast('Tonalité mise à jour pour le piano roll. Les notes existantes restent à leur hauteur.');};
 function copySelectedClip(){if(!currentClip())return;const items=selectedAudioClips();clipClipboard=items.length>1?{group:items.map(a=>({trackId:a.track.id,clip:clone(a.clip)})),origin:Math.min(...items.map(a=>a.clip.start))}:{clip:clone(currentClip()),type:currentTrack().type};toast('Clip copié.');}
-installAppMenus({command:action=>{if(recording||recordFinalizing)return toast('Termine la prise avant cette action.');const buttons={new:'newProject',open:'openProject',save:'saveProject',import:'importBtn',export:'exportWav'};if(buttons[action]){$(buttons[action]).click();return;}({demo:()=>demoMode.toggle(),detectTempo:()=>tempoTools.detect(),tapTempo:()=>tempoTools.tap(),consolidate:()=>consolidate.run(),stripSilence:()=>stripSilence.open(),io:()=>ioSetup.open(),markers:()=>markers.open(),undo:()=>undo(),redo:()=>undo(true),copy:copySelectedClip,cut:()=>{copySelectedClip();deleteClip();},paste:pasteClip,importMidi:()=>midiInput.click(),exportMidi,loopRecord:toggleLoopRecord,tempoMap:openTempoMap,duplicate:duplicateClip,muteClip:toggleClipMute,delete:deleteClip})[action]?.();}});
+installAppMenus({command:action=>{if(recording||recordFinalizing)return toast('Termine la prise avant cette action.');const buttons={new:'newProject',open:'openProject',save:'saveProject',import:'importBtn',export:'exportWav'};if(buttons[action]){$(buttons[action]).click();return;}({demo:()=>demoMode.toggle(),detectTempo:()=>tempoTools.detect(),analyseBeat:()=>tempoTools.analyse(),tapTempo:()=>tempoTools.tap(),consolidate:()=>consolidate.run(),stripSilence:()=>stripSilence.open(),io:()=>ioSetup.open(),markers:()=>markers.open(),undo:()=>undo(),redo:()=>undo(true),copy:copySelectedClip,cut:()=>{copySelectedClip();deleteClip();},paste:pasteClip,importMidi:()=>midiInput.click(),exportMidi,loopRecord:toggleLoopRecord,tempoMap:openTempoMap,duplicate:duplicateClip,muteClip:toggleClipMute,delete:deleteClip})[action]?.();}});
 installFadeHandles({getProject:()=>project,currentTrack,selectTrack,checkpoint,changed,busy:()=>recording||recordFinalizing});
 signature=installSignature({getProject:()=>project,getAssets:()=>assets,getEngine:()=>engine,currentTrack,currentClip,esc,modal,toast,checkpoint,changed,save,selectTrack,addTrack,setView,setDetailOpen,showTrackProperties,updateTransport,busy:()=>recording||recordFinalizing});
 installAnnotations({toast});
