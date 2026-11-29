@@ -75,3 +75,20 @@ test('nothing happens without a payload or a target',()=>{
  assert.equal(plan({kind:'effect',id:'prism'},null).ok,false);
  assert.equal(plan({kind:'effect',id:'prism'},{type:'track',trackId:'missing'}).ok,false);
 });
+const fx={kind:'preset',plugin:'effect',id:'prism',source:'factory',name:'Air doux',index:2},sound={kind:'preset',plugin:'instrument',id:'keys',source:'factory',name:'Tines',index:0};
+test('effect preset follows the effect rules and carries the preset to the drop',()=>{
+ const p=plan(fx,{type:'slot',trackId:'k',index:1});
+ assert.deepEqual([p.action,p.index,p.id,p.preset.name],['placeEffect',1,'prism','Air doux']);
+ assert.match(p.message,/preset « Air doux »/);
+ assert.equal(plan(fx,{type:'track',trackId:'b'}).ok,false,'full track');
+ assert.equal(plan(fx,{type:'empty'}).ok,false);
+ assert.equal(plan(fx,{type:'slot',trackId:'master',index:0,master:true}).ok,false);
+});
+test('instrument preset: same instrument loads the sound, another one changes instrument, empty space creates a track',()=>{
+ assert.deepEqual((({action,trackId})=>[action,trackId])(plan(sound,{type:'track',trackId:'k'})),['instrumentPreset','k']);
+ const change=plan(sound,{type:'track',trackId:'b'});assert.deepEqual([change.action,change.preset.name],['changeInstrument','Tines']);
+ assert.equal(plan(sound,{type:'empty'}).action,'newInstrumentTrack');
+ assert.equal(plan(sound,{type:'track',trackId:'a'}).ok,false);
+ assert.equal(plan(sound,{type:'track',trackId:'d'}).ok,false);
+ assert.equal(plan(sound,{type:'track',trackId:'f'}).ok,false,'frozen');
+});

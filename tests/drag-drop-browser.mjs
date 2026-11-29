@@ -24,7 +24,7 @@ try{
   await page.mouse.move(from.x+Math.min(20,from.width/2)+12,from.y+from.height/2+8,{steps:3});
   if(alt)await page.keyboard.down('Alt');
   await page.mouse.move(x,y,{steps:8});await page.mouse.move(x+1,y,{steps:2});
-  if(hold)await page.waitForTimeout(hold);
+  await page.waitForTimeout(Math.max(120,hold));
   const seen=read?await read():null;
   await page.mouse.up();if(alt)await page.keyboard.up('Alt');await page.waitForTimeout(500);return seen;
  }
@@ -107,6 +107,48 @@ try{
  const master=await drag(effect('prism'),page.locator('.mixer-master .insert-slot').first(),{read:()=>page.locator('.dnd-hint').innerText()});
  assert.match(master,/Master Rack/);
 
+
+ // A preset dragged from the browser: the effect is inserted with that setting.
+ await page.locator('[data-view="arrange"]').click();await page.waitForTimeout(400);
+ const presets=page.locator('[data-browser-presets="prism"]');await presets.scrollIntoViewIfNeeded();
+ await presets.locator(':scope > summary').click();await presets.locator('details details > summary').first().click();
+ const preset=presets.locator('.sidebar-preset:visible').first(),presetName=await preset.innerText();
+ const presetHint=await drag(preset,rows().nth(4).locator('.track-lane'),{position:{x:200,y:20},hold:200,read:()=>page.locator('.dnd-hint').innerText()});
+ assert.match(presetHint,new RegExp('Insérer PRISM en [A-L] · .* · preset « '+presetName+' »'));
+ assert.match(await toast(),new RegExp('PRISM · '+presetName+' · insert [A-L]'));
+ await page.keyboard.press('Escape');
+ // An instrument preset on a track that already plays this instrument only loads the sound.
+ const sounds=page.locator('[data-browser-presets="piano"]');await sounds.scrollIntoViewIfNeeded();
+ await sounds.locator(':scope > summary').click();await sounds.locator('details details > summary').first().click();
+ const sound=sounds.locator('.sidebar-preset:visible').first(),soundName=await sound.innerText();
+ const pianoRow=page.locator('#trackRows .track-row',{has:page.locator('.track-subtitle',{hasText:/GRAND/})}).first();
+ await drag(sound,pianoRow.locator('.track-head'),{position:{x:150,y:12},hold:150});
+ assert.equal(await toast(),soundName+' appliqué à '+(await pianoRow.locator('.track-title').innerText())+'.');
+ await page.keyboard.press('Escape');
+
+ // FL layout: holding a sound over the Channel Rack button opens the rack; dropping in the rack adds a channel.
+ await page.evaluate(()=>{const n=document.getElementById('studioLayoutProfile');n.selectedIndex=1;n.dispatchEvent(new Event('change',{bubbles:true}));});await page.waitForTimeout(700);
+ assert.equal(await page.evaluate(()=>document.body.dataset.layoutProfile),'fl');
+ {
+  const move=async(box,dx=0)=>{await page.mouse.move(box.x+box.width/2+dx,box.y+box.height/2,{steps:8});await page.mouse.move(box.x+box.width/2+dx+1,box.y+box.height/2);};
+  const source=page.locator('[data-instrument="bass"]:visible').first();await source.scrollIntoViewIfNeeded();const from=await source.boundingBox();
+  await page.mouse.move(from.x+15,from.y+from.height/2);await page.mouse.down();await page.mouse.move(from.x+27,from.y+from.height/2+8,{steps:3});
+  await move(await page.locator('[data-fl-window="rack"]').boundingBox());await page.waitForTimeout(900);
+  await page.locator('.fl-rack-window .rack-channel').first().waitFor({state:'visible'});
+  const channels=await page.locator('.rack-channel').count();
+  await move(await page.locator('.fl-rack-window .rack-toolbar').first().boundingBox());await page.waitForTimeout(200);
+  assert.match(await page.locator('.dnd-hint').innerText(),/Ajouter un canal/);
+  await page.mouse.up();await page.waitForTimeout(700);
+  assert.equal(await page.locator('.rack-channel').count(),channels+1,'the rack gains a channel');
+  assert.match(await toast(),/^Canal .* créé\.$/);
+  // Another instrument on an existing channel replaces its sound and keeps the notes.
+  const piano=page.locator('[data-instrument="piano"]:visible').first();await piano.scrollIntoViewIfNeeded();const p=await piano.boundingBox();
+  await page.mouse.move(p.x+15,p.y+p.height/2);await page.mouse.down();await page.mouse.move(p.x+27,p.y+p.height/2+8,{steps:3});
+  await move(await page.locator('.rack-channel').nth(1).locator('.rack-channel-name').boundingBox());await page.waitForTimeout(200);
+  assert.match(await page.locator('.dnd-hint').innerText(),/Remplacer l’instrument de .* notes conservées/);
+  await page.mouse.up();await page.waitForTimeout(700);
+  assert.match(await page.locator('.rack-channel').nth(1).locator('.rack-channel-name small').innerText(),/GRAND/,'the channel shows its new instrument');
+ }
  assert.deepEqual(errors,[],'no page error');
- console.log('PASS drag and drop: effect to track and to insert, instrument to new and existing track, session clip to bar 13, spring-loaded Mix tab, insert move / Alt copy, refusals');
+ console.log('PASS drag and drop: effect to track and to insert, instrument to new and existing track, session clip to bar 13, spring-loaded Mix tab, insert move / Alt copy, refusals, effect and instrument presets, Channel Rack');
 }finally{await browser.close();}

@@ -12,7 +12,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,3 +34,5 @@ jobs:
           node tests/context-menus-browser.mjs
           node tests/view-options-browser.mjs
           node tests/drag-drop-browser.mjs
+          node tests/midi-solo-browser.mjs
+          node tests/loop-record-browser.mjs

@@ -19,7 +19,10 @@ export function normaliseRouting(project){
 }
 export function audibleIds(tracks){
   const solos=tracks.filter(t=>t.solo);if(!solos.length)return new Set(tracks.map(t=>t.id));
-  const set=new Set();for(const t of tracks)if(solos.some(s=>reaches(tracks,s.id,t.id)||reaches(tracks,t.id,s.id)))set.add(t.id);return set;
+  const set=new Set();for(const t of tracks)if(solos.some(s=>reaches(tracks,s.id,t.id)||reaches(tracks,t.id,s.id)))set.add(t.id);
+  // Solo Safe (Pro Tools): a safed track is never muted by another track's solo, and the buses it feeds stay open.
+  const safes=tracks.filter(t=>t.soloSafe);for(const t of tracks)if(safes.some(s=>s.id===t.id||reaches(tracks,s.id,t.id)))set.add(t.id);
+  return set;
 }
 export function trackLatency(track,rate=48000){return (track.inserts||[]).reduce((sum,id)=>{
  if(!id||!track.effects?.[id]?.enabled)return sum;

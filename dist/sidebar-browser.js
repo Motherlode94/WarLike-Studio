@@ -29,7 +29,7 @@ export function mountSidebarBrowser({instruments,effects,readPresets,onPreset,re
    if(!sources.has(sourceLabel)){const source=document.createElement('details');source.open=true;source.dataset.browserSource=preset.source;const title=document.createElement('summary');title.textContent=sourceLabel;source.append(title);presets.append(source);sources.set(sourceLabel,source);}
    const groupLabel=presetFolder(preset.name),key=sourceLabel+'/'+groupLabel;
    if(!groups.has(key)){const group=document.createElement('details');group.open=!!query;const title=document.createElement('summary');title.textContent=groupLabel;group.append(title);sources.get(sourceLabel).append(group);groups.set(key,group);}
-   const button=document.createElement('button');button.type='button';button.className='sidebar-preset';button.textContent=preset.name;button.dataset.sidebarPreset=id;button.dataset.presetSource=preset.source;button.title='Appliquer '+preset.name;button.onclick=event=>{event.stopPropagation();onPreset(kind,id,preset);};groups.get(key).append(button);
+   const button=document.createElement('button');button.type='button';button.className='sidebar-preset';button.textContent=preset.name;button.dataset.sidebarPreset=id;button.dataset.presetSource=preset.source;button.dataset.presetKind=kind;button.dataset.presetName=preset.name;button.dataset.presetIndex=preset.index??'';button.title='Appliquer '+preset.name;button.onclick=event=>{event.stopPropagation();onPreset(kind,id,preset);};groups.get(key).append(button);
   }
   presets.querySelector(':scope > summary').textContent='Presets · '+entries.length;
   if(!matches){const empty=document.createElement('small');empty.textContent='Aucun preset trouvé.';presets.append(empty);}

@@ -14,6 +14,8 @@ import {createRecordingSignalDiagnostics} from './recording-signal-diagnostics.j
 import {createRecordingCountIn} from './recording-count-in.js';
 import {createRecordingPreRoll} from './recording-preroll.js';
 import {createRecordingSeries} from './recording-series.js';
+import {loopPasses,commitOrder,sliceBuffer} from './loop-record.js';
+import {loopBounds} from './loop-range.js';
 import {recordingWindow,rangePlacement} from './recording-range.js';
 import {mountRecordingRange,recordingRangeIndicator} from './recording-range-ui.js';
 import {evaluateLoopbackLatency} from './recording-loopback-analysis.js';
@@ -287,7 +289,12 @@ export function installStudioWorkflow(d){
       const mode=assignments.length?captureChannelMode(assignments):a.channel;
       engine().pause();engine().patternMode=null;engine().clipPreview=null;engine().takePreview=null;
       const originalPosition=engine().position;if(window){request.returnPosition=originalPosition;engine().position=window.playbackStart*16;}
-      const start=window?window.start*16:engine().position;previousLoop=engine().loop;engine().loop=false;
+      // Loop Record: with the option on and a loop defined, the transport keeps cycling and every pass becomes a take.
+      const loopRecord=!window&&!series&&recordingSettings(p().recording).loopRecord?loopBounds(p().loopRange,p().bars):null;
+      if(loopRecord&&!p().loopRange)throw Error('Enregistrement en boucle : définis d’abord la boucle (clic droit sur Boucle).');
+      if(loopRecord&&(loopRecord.end-loopRecord.start)*engine().stepDuration<=Math.abs(a.latencyMs||0)/1000+.25)throw Error('La boucle est trop courte pour un enregistrement en boucle.');
+      if(loopRecord)engine().position=loopRecord.start;
+      const start=window?window.start*16:engine().position;previousLoop=engine().loop;engine().loop=!!loopRecord;
       request.previousLoop=previousLoop;
       const countBars=recordingSettings(p().recording).countInBars;
       if(countBars||window?.preRollSeconds)await engine().prepareInstruments(engine().ctx,engine().getPlaybackProject());
@@ -323,10 +330,10 @@ export function installStudioWorkflow(d){
         else d.toast('Retour casque logiciel actif : utilise impérativement un casque pour éviter les larsens.');
       }
       const telemetryId=uid();
-      const rec={telemetryId,stream,graph,capture,journal,signalDiagnostics,track:targets[0].track,assignments:targets,start,originalPosition,window,previousLoop,series,seriesIndex:series?.state.current,options:clone(series?{...a,keepTakes:true}:a),captureMode:mode,autoLevel:recordingSettings(p().recording).autoLevel};
+      const rec={telemetryId,stream,graph,capture,journal,signalDiagnostics,track:targets[0].track,assignments:targets,start,originalPosition,window,previousLoop,series,seriesIndex:series?.state.current,options:clone(series?{...a,keepTakes:true}:a),captureMode:mode,autoLevel:recordingSettings(p().recording).autoLevel,loopRecord};
       activeRec=rec;pendingRecord=null;d.setRecording(rec);d.setFlags({micPending:false});engine().recordingTrackId=targets[0].track.id;
       engine().recordingEndStep=window?window.end*16:null;
-      engine().loop=false;
+      engine().loop=!!loopRecord;
       stream.getAudioTracks().forEach(inputTrack=>inputTrack.addEventListener('ended',()=>{if(d.getRecordState().recording===rec){d.toast('Micro déconnecté : finalisation et sauvegarde de la prise partielle.');void stopRecording();}},{once:true}));
       if(countBars)rec.countIn=createRecordingCountIn(engine().ctx,{bars:countBars,bpm:p().bpm,onChange:()=>d.updateTransport()});
       d.updateTransport();
@@ -358,7 +365,7 @@ export function installStudioWorkflow(d){
         if(seconds>900&&!rec.warned15){rec.warned15=true;d.toast('Prise de 15 minutes : termine bientôt la prise et vérifie la sauvegarde.');}
         if(seconds>1200){d.toast('Prise arrêtée après 20 minutes.');void stopRecording();}
       },500);
-      d.updateTransport();d.toast(targets.length>1?'Capture PCM synchronisée sur deux entrées.':'Capture PCM active. Stop termine la prise.');
+      d.updateTransport();d.toast(loopRecord?'Enregistrement en boucle : chaque passage devient une prise. Stop termine.':targets.length>1?'Capture PCM synchronisée sur deux entrées.':'Capture PCM active. Stop termine la prise.');
     }catch(error){
       series?.cancel();if(recordingSeries===series)recordingSeries=null;
       const owned=activeRec?d.getRecordState().recording===activeRec:pendingRecord===request;
@@ -395,23 +402,28 @@ export function installStudioWorkflow(d){
       const fullBuffer=rec.journal?await rec.journal.toAudioBuffer(engine().ctx):inMemory;
       const targets=rec.assignments||[{track:rec.track,channel:rec.options.channel}];
       // Validate all assets before committing any take; the originals remain separate.
-      const prepared=targets.map(({track,channel})=>{
-        const buffer=rec.captureMode==='stereo'&&targets.length===1?fullBuffer:
+      // Loop Record: one gapless capture is cut at every loop point; the input latency is skipped once so each pass starts on the loop start.
+      const sampleRate=fullBuffer.sampleRate,loop=rec.loopRecord,stepSeconds=60/p().bpm/4;
+      const passes=loop?commitOrder(loopPasses(fullBuffer.length,(loop.end-loop.start)*stepSeconds*sampleRate,{offsetFrames:Math.max(0,Math.round((rec.options.latencyMs||0)/1000*sampleRate)),minFrames:Math.round(sampleRate*.75)})):[null];
+      const looped=loop&&passes.length>1;
+      const prepared=passes.flatMap(pass=>targets.map(({track,channel})=>{
+        const whole=rec.captureMode==='stereo'&&targets.length===1?fullBuffer:
           rec.captureMode==='2'&&targets.length===1?fullBuffer:
           extractRecordedChannel(engine().ctx,fullBuffer,targets.length===1?'1':channel);
+        const buffer=looped?sliceBuffer(engine().ctx,whole,pass.from,pass.to):whole;
         const quality=inspectRecordedTake(buffer);
         const data=encodeWav(buffer,{bits:32}),levels=measureBuffer(buffer);
         const gain=rec.autoLevel?normalisationGain(levels):{gainDb:0};
-        const name='Prise '+(rec.series?rec.seriesIndex+'/'+rec.series.state.total+' · ':'')+new Date().toLocaleTimeString('fr-FR')+' · '+track.name;
-        const placement=rangePlacement(recordingPlacement(rec.start/16,buffer.duration,p().bpm,rec.options.latencyMs),rec.window,p().bpm);
+        const name='Prise '+(looped?'boucle '+(pass.index+1)+'/'+passes.length+' · ':rec.series?rec.seriesIndex+'/'+rec.series.state.total+' · ':'')+new Date().toLocaleTimeString('fr-FR')+' · '+track.name;
+        const placement=looped?{start:loop.start/16,sourceOffset:0,length:buffer.duration/(stepSeconds*16)}:rangePlacement(recordingPlacement(rec.start/16,buffer.duration,p().bpm,rec.options.latencyMs),rec.window,p().bpm);
         return {track,id:uid(),name,data,buffer,levels,gain,placement,quality};
-      });
+      }));
       if(prepared.some(item=>item.placement.length<1/10000)){d.toast('Prise trop courte.');return;}
       d.checkpoint();
       for(const item of prepared){
         assets().set(item.id,{name:item.name,data:item.data,buffer:item.buffer,levels:item.levels});
         const c={id:uid(),name:item.name,audioId:item.id,gainDb:item.gain.gainDb,recorded:true,...item.placement};
-        recordTake(item.track,c,p().bpm,uid,rec.options.keepTakes!==false);
+        recordTake(item.track,c,p().bpm,uid,looped||rec.options.keepTakes!==false);
         p().bars=fitSession(p().bars,c.start+c.length);
       }
       d.selectTrack(prepared[0].track.id);d.changed(true);
@@ -423,7 +435,7 @@ export function installStudioWorkflow(d){
         persisted=true;
         try{await rec.journal?.clear();}catch(error){console.warn('Journal de récupération conservé',error);}
         emitRecordingTelemetry('finalized',{takeId:rec.telemetryId,frames:rec.capture.frames,sampleRate:engine().ctx.sampleRate,signal:rec.signalDiagnostics.snapshot()});
-        d.toast(prepared.length+' prise(s) PCM enregistrée(s) et sauvegardée(s) localement.');
+        d.toast(looped?passes.length+' passages de boucle enregistrés : le dernier complet est sur la piste, les autres sont dans les prises.':prepared.length+' prise(s) PCM enregistrée(s) et sauvegardée(s) localement.');
       }catch(saveError){
         emitRecordingTelemetry('error',{takeId:rec.telemetryId,message:'Sauvegarde locale : '+saveError.message});
         d.toast('Prise en mémoire, mais sauvegarde locale échouée : '+saveError.message+'. Exporte le projet avant de fermer.');

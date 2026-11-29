@@ -64,3 +64,10 @@ body[data-track-height=jumbo] #trackRows .track-head{align-content:start}
 body[data-dnd=instrument] .timeline-empty,body[data-dnd=clip] .timeline-empty{outline:1px dashed #8fe0a5;outline-offset:-4px}
 body[data-dnd=effect] .insert-slot.empty,body[data-dnd=insert] .insert-slot.empty{box-shadow:inset 0 0 0 1px #8fe0a5aa}
 [data-instrument],[data-open-fx],[data-sidebar-clip]{-webkit-user-drag:element}
+
+/* Solo Safe: the Solo button is greyed out, as in Pro Tools. */
+button.solo-safe{background:#5b6068!important;color:#aeb4bb!important;border-color:#8a9099!important;box-shadow:inset 0 0 0 1px #0006}
+
+/* Loop Record armed: a loop sign on the record button, as on the Pro Tools transport. */
+#record.loop-record{position:relative}
+#record.loop-record::after{content:"⟳";position:absolute;right:-3px;bottom:-4px;width:14px;height:14px;border-radius:50%;background:#1b2026;color:#ff8f8f;font:700 11px/14px Arial,sans-serif;text-align:center;box-shadow:0 0 0 1px #ff8f8f}
