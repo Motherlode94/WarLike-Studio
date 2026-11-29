@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {STUDIO_STYLES,STUDIO_SETTINGS,studioSetting,sibilancePeak,matchedOutput,hasStudioSetting,SYLLABLE_PEAK} from '../dist/plugin-studio-setting.js';
 import {EFFECTS} from '../dist/plugins.js';
 
-const dark={loudness:-24,peak:-8,tone:{chest:-8,warmth:-5.5,box:-3.6,nose:-10,presence:-17,air:-26},sibilance:-44};
+const dark={loudness:-24,peak:-8,tone:{chest:-8,warmth:-5.5,box:-3.6,nose:-10,presence:-17,air:-26},sibilance:-44,floor:-58};
 test('every type and genre preset gives every supported plug-in values inside its control ranges',()=>{
  assert.ok(STUDIO_STYLES.length>=10);assert.equal(new Set(STUDIO_STYLES.map(s=>s.id)).size,STUDIO_STYLES.length);
  for(const type of Object.keys(STUDIO_SETTINGS)){
@@ -37,4 +37,10 @@ test('helpers',()=>{
  assert.equal(matchedOutput(-20,-26,0),6);assert.equal(matchedOutput(-20,-60,0,{max:12}),12);assert.equal(matchedOutput(NaN,-20,2),2);
  assert.equal(hasStudioSetting('vectorcomp'),true);assert.equal(hasStudioSetting('exospace'),false);assert.equal(studioSetting('vectorcomp',null,'pop-lead'),null);
  assert.equal(studioSetting('vectorcomp',dark,'unknown').values.ratio,STUDIO_STYLES[0].ratio,'an unknown style falls back to the first');
+});
+test('noise plug-ins follow the measured floor',()=>{
+ const noisy=studioSetting('forgeclean',dark,'pop-lead'),clean=studioSetting('forgeclean',{...dark,floor:-82},'pop-lead'),gate=studioSetting('hush',dark,'pop-lead');
+ assert.equal(noisy.values.reduction,18);assert.equal(clean.values.reduction,6);assert.match(clean.summary,/déjà propre/);
+ assert.equal(gate.values.threshold,-50,'the gate closes 8 dB above the floor');assert.match(gate.summary,/34,0 dB sous la voix/);
+ const none=studioSetting('hush',{...dark,floor:null},'pop-lead');assert.equal(none.values,null);assert.match(none.summary,/aucun silence/);
 });

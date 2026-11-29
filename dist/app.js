@@ -692,11 +692,12 @@ async function applyStudioSetting(trackId,id,styleId){
  const render=async(through,values)=>{const copy=clone(project);copy.tracks=copy.tracks.filter(t=>t.id===trackId).map(t=>{const x={...t,mute:false,solo:false,output:'master',sends:[]};delete x.automation;return x;});copy.mastering={bypass:true};delete copy.tempoMap;
   const t=copy.tracks[0];let reached=false;for(const slot of t.inserts){if(!slot||!t.effects[slot])continue;if(slot===id){reached=true;t.effects[slot].enabled=through;if(values)Object.assign(t.effects[slot],values);}else if(reached)t.effects[slot].enabled=false;}
   const buffer=await engine.renderRange({sampleRate:44100,startBar,endBar,tail:false,captureId:trackId,preFader:true,project:copy}),channels=[buffer.getChannelData(0),buffer.getChannelData(1)],stats=stemStats(channels,buffer.sampleRate);
-  return stats&&{...stats,sibilance:spec.sibilance?sibilancePeak(channels,buffer.sampleRate,6500):null};};
+  return stats&&{...stats,floor:Number.isFinite(stats.space)?stats.loudness+stats.space:null,sibilance:spec.sibilance?sibilancePeak(channels,buffer.sampleRate,6500):null};};
  const input=await render(false);
  if(ticket!==presetMeasure||!project.tracks.includes(tr)||!tr.effects[id])return;
  if(!input)return toast('Le passage mesuré est silencieux : place le curseur sur le son et recommence.');
  const setting=studioSetting(type,input,styleId);if(!setting)return toast('Mesure insuffisante pour régler ce plugin.');
+ if(!setting.values)return toast(effectDefinition(id).name+' · '+setting.summary+'.');
  let values=setting.values,matched='';
  if(spec.makeup){const output=await render(true,values);if(ticket!==presetMeasure||!tr.effects[id])return;if(output){const control=effectDefinition(id).controls.find(c=>c.key===spec.makeup),gain=matchedOutput(input.loudness,output.loudness,values[spec.makeup]||0,{min:control?.min??-12,max:control?.max??18});values={...values,[spec.makeup]:gain};matched=' · gain de sortie '+(gain>=0?'+':'−')+Math.abs(gain).toFixed(1).replace('.',',')+' dB pour garder le niveau';}}
  checkpoint();Object.assign(tr.effects[id],values,{enabled:true});changed(true);renderPlugins();renderFloatingPlugin();

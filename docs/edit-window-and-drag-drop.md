@@ -132,3 +132,23 @@ retenue, avec un diagnostic : bon niveau, faible, sature, aucun signal), le spec
 la forme d'onde qui défile ; la prise se dessine aussi en rouge sur sa piste. Le **retour micro** est un bouton
 RETOUR à côté du bouton d'enregistrement, et dans le panneau avec son niveau (−36 à −6 dB) : il s'active avant la
 prise ou pendant, sans passer par les réglages.
+
+## Suppression du bruit (FORGE CLEAN)
+
+Mesuré sur une voix de synthèse (syllabes, pauses, note tenue 4,5 s) dans un bruit stationnaire 20 dB sous la voix
+(`tests/forge-clean-dsp.test.mjs`), réduction réglée à 18 dB :
+
+| | avant | après |
+|---|---|---|
+| note tenue, écart à la voix propre | 10,5 dB | 20,2 dB |
+| niveau de la note après 4 s | −3,4 dB | −0,4 dB |
+| réduction 3 s après un silence numérique | 0 dB | 18 dB |
+| fluctuation du résidu dans les pauses | 0,8 dB | 0,4 dB |
+
+- Le plancher de bruit est le minimum glissant sur quatre secondes (il ne grimpe plus dans une note tenue) et
+  une harmonique ne peut pas entrer dans le profil de bruit.
+- Le silence numérique (pas de clip sous le curseur) n'est plus appris comme bruit : avant, il mettait le
+  plancher à zéro et la réduction ne faisait plus rien ensuite.
+- Gain « decision-directed » et détection de présence de la voix : les pauses atteignent toute la réduction
+  demandée, sans résidu qui gazouille.
+- FORGE CLEAN et HUSH ont le **Réglage studio** : ils se règlent d'après le bruit mesuré entre les phrases.
