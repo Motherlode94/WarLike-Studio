@@ -124,3 +124,11 @@ règle l'égalisation d'après le spectre, cale le dé-esseur sur les sifflantes
 Le preset de chaîne **CHAÎNE STUDIO · LEAD** monte en plus le routage : bus voix, retours partagés plate, slap,
 délai et compression parallèle (`dist/vocal-studio.js`), avec des départs calés pour placer chaque retour à une
 distance connue sous la voix.
+
+## Voir et entendre pendant l'enregistrement
+
+`dist/record-monitor.js` : pendant toute la prise, un panneau affiche le niveau d'entrée (RMS, crête, crête
+retenue, avec un diagnostic : bon niveau, faible, sature, aucun signal), le spectre du micro de 40 Hz à 16 kHz et
+la forme d'onde qui défile ; la prise se dessine aussi en rouge sur sa piste. Le **retour micro** est un bouton
+RETOUR à côté du bouton d'enregistrement, et dans le panneau avec son niveau (−36 à −6 dB) : il s'active avant la
+prise ou pendant, sans passer par les réglages.

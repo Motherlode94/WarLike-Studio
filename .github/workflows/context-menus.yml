@@ -40,3 +40,4 @@ jobs:
           node tests/beat-analysis-browser.mjs
           node tests/clip-move-browser.mjs
           node tests/plugin-studio-setting-browser.mjs
+          node tests/record-monitor-browser.mjs
