@@ -111,3 +111,5 @@ body[data-meter-map]:not([data-layout-profile=pt]) .pt-ruler-tick small,body[dat
 /* Moving a clip: it follows the pointer onto the destination track and says where it lands. */
 .clip.clip-moving{z-index:9;box-shadow:0 6px 18px rgba(0,0,0,.45);opacity:.92}
 .clip-move-tip{position:fixed;z-index:4000;white-space:nowrap;background:#12161b;color:#fff;border:1px solid rgba(255,255,255,.22);padding:3px 8px;border-radius:3px;pointer-events:none;font:600 11px/1.4 ui-monospace,Menlo,monospace;box-shadow:0 4px 14px rgba(0,0,0,.4)}.clip-move-tip[hidden]{display:none}
+/* Track headers stay above everything that scrolls under them: clip fade handles, trim grips, readouts. */
+#trackRows .track-head{z-index:30}

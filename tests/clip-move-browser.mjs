@@ -57,6 +57,14 @@ try{
  {await page.locator('[data-clip="take"]').click({position:{x:20,y:30}});
   const step=async(key,expected)=>{const before=(await state()).take.bar;await page.keyboard.press(key);const moved=((await state()).take.bar-before)*2;assert.ok(Math.abs(moved-expected)<2e-4,key+' moves '+moved+' s, expected '+expected);};
   await step('ArrowRight',.01);await step('Alt+ArrowRight',.001);await step('Shift+ArrowLeft',-.1);}
+ // Scrolled under the track header, a clip and its fade handles never show through it.
+ {for(let i=0;i<6;i++)await page.keyboard.press('Control+]');
+  const covered=await page.evaluate(()=>{const sc=document.getElementById('timelineScroll'),clip=document.querySelector('[data-clip="other"]'),head=clip.closest('.track-row').querySelector('.track-head');
+   sc.scrollLeft+=clip.getBoundingClientRect().left-head.getBoundingClientRect().left-40;
+   const h=head.getBoundingClientRect(),points=[...clip.querySelectorAll('.clip-fade-handle'),clip].map(n=>n.getBoundingClientRect()).filter(r=>r.left>=h.left&&r.left+4<h.right).map(r=>({x:r.left+4,y:r.top+4})).filter(p=>p.y>h.top&&p.y<h.bottom);
+   return {scrolled:sc.scrollLeft>0,points:points.length,through:points.filter(p=>!head.contains(document.elementFromPoint(p.x,p.y))).length};});
+  assert.ok(covered.scrolled&&covered.points>0,'a clip sits under the track header');assert.equal(covered.through,0,'nothing of the clip shows through the header');
+  await page.screenshot({path:out+'/under-header.png'});}
  assert.deepEqual(errors,[]);
  console.log('clip move browser test passed');
 }finally{await browser.close();}
