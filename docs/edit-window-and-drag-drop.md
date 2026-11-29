@@ -1,0 +1,71 @@
+# Fenêtre Édition et glisser-déposer — 0.15.17
+
+Audit de Studio face à Pro Tools et FL Studio. Les comportements ci-dessous reprennent ce que décrivent
+les manuels des deux références ; le code, les noms et l'interface sont ceux de Studio.
+
+## Sources consultées
+
+- FL Studio, manuel en ligne, *Browser* : glisser un élément sur une cible compatible le charge ; instruments sur un Channel, effets sur une piste du Mixer ou un slot FX, samples sur la Playlist.
+  https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/browser.htm
+- FL Studio, manuel en ligne, *Toolbar Panels* : survoler un bouton de fenêtre pendant un glisser amène cette fenêtre au premier plan.
+  https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/toolbar_panels.htm
+- Pro Tools, aide, *Importing and Exporting Audio and MIDI › Drag and Drop* : déposer sur une piste compatible place l'élément au point de dépôt ; déposer dans l'espace vide, ou avec Maj n'importe où, crée de nouvelles pistes.
+  https://apps.avid.com/proToolsFirstHelp/version12.0/enu/Pro%20Tools%20First%20Help/sess7.import.17.09.html
+- Pro Tools, aide, *Plug-In Inserts › Dragging and Dropping Plug-In Settings Files* : déposer sur un Insert de la fenêtre Mix ou Edit insère le plug-in.
+  https://apps.avid.com/proToolsFirstHelp/version12.0/enu/Pro%20Tools%20First%20Help/plugs1.plugins.40.41.html
+
+## Glisser-déposer (`dist/drag-drop.js`)
+
+| On glisse | On dépose sur | Résultat |
+|---|---|---|
+| Un effet (onglet SONS) | une piste, une tranche du mixeur | premier insert libre, la fenêtre du plugin s'ouvre |
+| Un effet | un insert précis | cet insert (remplace s'il est occupé) |
+| Un instrument (onglet SONS) | une piste instrument | change le son, les notes sont conservées |
+| Un instrument | l'espace vide sous les pistes | nouvelle piste |
+| Un clip de « Clips de la session » | une piste compatible | copie du clip à la mesure sous le pointeur (aimantée à la grille) |
+| Un clip de la liste | l'espace vide | nouvelle piste du même type avec ce clip |
+| Un insert (mixeur) | un autre insert de la piste | déplace, ou échange si l'insert est occupé |
+| Un insert | une autre piste ou un de ses inserts | déplace avec ses réglages ; **Alt** copie |
+| Des fichiers audio avec **Maj** | n'importe où dans Édition | nouvelles pistes (sans Maj : sur la piste visée, comme avant) |
+
+Pendant le glisser, un bandeau en bas d'écran annonce ce que fera le dépôt, la cible est entourée en vert
+(en pointillés rouges si le dépôt est refusé, avec la raison) et un trait jaune marque la mesure d'arrivée d'un clip.
+Garder le glisser une demi-seconde sur l'onglet **Édition** ou **Mix** affiche cette fenêtre.
+Refus : effet sur le Master (il se règle dans le Master Rack), piste gelée, instrument sur piste audio ou bus,
+batterie ↔ instrument mélodique, clip audio sur piste de notes et inversement. Chaque dépôt s'annule en un Ctrl+Z.
+
+## Fenêtre Édition (`dist/view-options.js`)
+
+- **Hauteur des pistes** (menu Affichage, Ctrl+↑ / Ctrl+↓) : Micro 28 px, Petite 50, Moyenne 78, Standard, Jumbo 172.
+- **Défilement** (menu Affichage) : Aucun, Page (par défaut), Continu. Un geste de la souris ou de la molette suspend le suivi un court instant.
+- **Zoom** : Ctrl+molette ou Alt+molette autour du pointeur, Ctrl+[ et Ctrl+] ; les boutons − / + gardent le centre de l'écran.
+- **Muter un clip** : Ctrl+M, menu Édition › Clip, clic droit sur le clip. Le clip reste en place, grisé et hachuré ; la lecture et l'export l'ignorent.
+- Profil FL : sur les pistes audio, M et S gardent leur taille ; Supprimer passe par le clic droit.
+
+## Session (deuxième passe)
+
+- **Solo Safe** (`studio-model.js`) : Ctrl+clic sur un bouton Solo, ou clic droit sur la piste. La piste et les bus qu'elle alimente restent audibles quand une autre piste est en solo ; le bouton S devient gris.
+- **Fichiers MIDI** (`dist/midi-file.js`) : Fichier › Import / Export › Exporter MIDI écrit un fichier format 1 (480 PPQ) avec le tempo, les changements de tempo et de mesure, les marqueurs, une piste par piste instrument et la batterie sur le canal 10 en notes General MIDI. Importer MIDI, ou glisser un `.mid` dans Édition, crée une piste par piste du fichier ; un fichier à une seule piste déposé sur une piste instrument s'y place à la mesure du dépôt. Une session vide reprend le tempo et la mesure du fichier.
+- **Enregistrement en boucle** (`dist/loop-record.js`) : Configuration › Enregistrement en boucle, ou Alt+L ; le bouton d'enregistrement porte alors un ⟳. Avec une boucle définie, la lecture tourne sans s'arrêter, la capture est continue et chaque passage devient une prise calée sur le début de la boucle. Le dernier passage complet reste sur la piste, les autres sont dans les prises. Un dernier passage de moins de 0,75 s est ignoré.
+- **Glisser un preset** : un preset d'effet déposé sur une piste ou un insert insère l'effet avec ce réglage ; un preset d'instrument déposé sur une piste charge le son (et change d'instrument si besoin), dans l'espace vide il crée la piste.
+- **Glisser vers le Channel Rack** (profil FL) : garder un son une demi-seconde sur le bouton Channel Rack ouvre le rack ; déposé sur un canal il remplace son instrument, ailleurs dans le rack il ajoute un canal au pattern.
+
+## Tempo et mesure variables (`dist/tempo-map.js`)
+
+Configuration › Tempo et mesure, ou un clic sur un drapeau de la règle. `project.bpm` reste le tempo de départ ;
+`project.tempoMap` liste les changements `[{bar,bpm}]` et `project.meterMap` les mesures `[{bar,numerator,denominator}]`.
+Les positions sont stockées comme celles des clips. Une session sans ces listes se comporte exactement comme avant.
+
+- **Lecture** : à chaque changement, le moteur garde l'instant audio du pas et recale son origine sur le nouveau tempo ; l'automation est reprogrammée à partir de ce point. Le compteur, le temps écoulé et le tempo affiché suivent la carte.
+- **Export** : le rendu hors ligne place chaque pas à l'instant donné par la carte ; l'automation est posée segment par segment.
+- **Audio** : un clip audio garde sa durée réelle. Sa longueur en mesures est recalculée à chaque modification de la carte, à l'import et à l'enregistrement.
+- **Mesure** : elle change le décompte des mesures, la règle, les lignes de mesure des pistes, la grille « Mesure », le métronome (temps fort au début de chaque mesure, clic à la croche en x/8) et le compteur. Les clips et les notes ne bougent pas.
+
+Limites : les effets synchronisés au tempo (délai, trémolo) et le décompte d'enregistrement suivent le tempo de départ ;
+les messages qui citent une mesure (« mesure 13 ») comptent encore en 4/4 ; le Piano Roll et le Channel Rack restent en pas de double croche.
+
+## Tests
+
+Règles : `tests/view-options.test.mjs`, `tests/drag-drop.test.mjs`, `tests/midi-file.test.mjs`, `tests/loop-record.test.mjs`, `tests/tempo-map.test.mjs`.
+Chromium : `tests/view-options-browser.mjs`, `tests/drag-drop-browser.mjs` (vrais glissers à la souris), `tests/midi-solo-browser.mjs`,
+`tests/loop-record-browser.mjs` (capture réelle sur deux passages et demi), `tests/tempo-map-browser.mjs` (instants des coups en lecture et dans le rendu).

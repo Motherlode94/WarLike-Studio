@@ -10,6 +10,8 @@ export const clampClipGain=value=>clamp(finite(value),CLIP_GAIN_MIN_DB,CLIP_GAIN
 export function recordingSettings(value={}) {
   const settings={gainDb:clamp(finite(value?.gainDb),0,24),autoLevel:value?.autoLevel!==false,countInBars:countInBars(value?.countInBars)};
   if(value?.range!=null)settings.range=recordingRange(value.range);
+  // Loop Record (Pro Tools): stored only when on, so existing projects keep the same settings object.
+  if(value?.loopRecord===true)settings.loopRecord=true;
   return settings;
 }
 export function measureChannels(channels) {
