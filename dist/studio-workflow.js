@@ -20,6 +20,7 @@ import {evaluateLoopbackLatency} from './recording-loopback-analysis.js';
 import {beginRecordingJournal} from './recording-recovery.js';
 import {createRecordingGraph,recordingSettings,measureBuffer,normalisationGain,armedRecordingTracks,captureChannelMode,extractRecordedChannel,recordingInputConstraints,validateRecordingInputChannels,inspectRecordedTake} from './recording.js?v=0.14.0';
 import {encodeWav} from './wav.js?v=0.14.0';
+import {latentInserts} from './dynamics-timing.js';
 import {zipWavBlobs} from './wav-export.js';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),clone=v=>structuredClone(v),safe=s=>String(s).replace(/[^\p{L}\p{N}_-]/gu,'_').slice(0,70),uid=()=>Math.random().toString(36).slice(2,11);
 export function automationParameters(track){const list=[{key:'volume',name:'Volume',min:-48,max:12,value:track.volume},{key:'pan',name:'Panoramique',min:-1,max:1,value:track.pan}];for(const s of track.sends||[])list.push({key:'send:'+s.id,name:'Envoi '+s.target,min:-60,max:12,value:s.level});for(const id of track.inserts||[])if(id){const d=effectDefinition(id);for(const c of d.controls)if(isAutomatableControl(effectType(id),c.key))list.push({key:id+':'+c.key,name:d.name+' · '+c.name,min:c.min,max:c.max,value:track.effects[id][c.key]});}return list;}
@@ -315,7 +316,11 @@ export function installStudioWorkflow(d){
           channel:channel==='2'?'2':'1',
           levelDb:channel==='2'?(a.monitorLevel2Db??-18):(a.monitorLevelDb??-18)
         })));
-        d.toast('Retour casque logiciel actif : utilise impérativement un casque pour éviter les larsens.');
+        // Low Latency Monitoring: plug-ins with latency (FORGE TUNE, ALTER, CLEAN…) are bypassed on the
+        // monitored tracks for the take only, then restored; the recording itself is never affected.
+        const rate=engine().ctx.sampleRate,bypassed=targets.flatMap(({track})=>latentInserts(track,rate).map(id=>effectDefinition(id)?.name||effectType(id)));
+        if(bypassed.length){engine().setLowLatencyMonitoring(targets.map(({track})=>track.id));d.toast('Retour casque sans latence : '+[...new Set(bypassed)].join(', ')+' contourné(s) pendant la prise, réactivé(s) ensuite. Utilise un casque.');}
+        else d.toast('Retour casque logiciel actif : utilise impérativement un casque pour éviter les larsens.');
       }
       const telemetryId=uid();
       const rec={telemetryId,stream,graph,capture,journal,signalDiagnostics,track:targets[0].track,assignments:targets,start,originalPosition,window,previousLoop,series,seriesIndex:series?.state.current,options:clone(series?{...a,keepTakes:true}:a),captureMode:mode,autoLevel:recordingSettings(p().recording).autoLevel};
@@ -435,7 +440,7 @@ export function installStudioWorkflow(d){
       d.updateTransport();
     }
   }
-  function graphCleanup(rec){rec.graph.dispose();rec.stream.getTracks().forEach(t=>t.stop());}
+  function graphCleanup(rec){rec.graph.dispose();rec.stream.getTracks().forEach(t=>t.stop());if(engine().lowLatencyMonitoring?.size)engine().setLowLatencyMonitoring([]);}
   function stopTest(){testGraph?.dispose();testGraph=null;}
   const dbGet=key=>new Promise((resolve,reject)=>{const db=d.getDB();if(!db){reject(Error('Stockage local indisponible.'));return;}const req=db.transaction('sessions').objectStore('sessions').get(d.projectStorageKey(key));req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
   const dbHas=key=>new Promise((resolve,reject)=>{const req=d.getDB().transaction('sessions').objectStore('sessions').getKey(d.projectStorageKey(key));req.onsuccess=()=>resolve(req.result!==undefined);req.onerror=()=>reject(req.error);});

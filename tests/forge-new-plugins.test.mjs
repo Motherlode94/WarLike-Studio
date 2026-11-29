@@ -21,3 +21,10 @@ test('FORGE TUNE follows the session key by default, explicit key/scale win',asy
  assert.deepEqual(tuneKeyScale({...def,key:2,scale:2},{key:7,scale:'major'}),{key:2,scale:2});
  assert.equal(effectLatency('forgetune',48000),2048/48000);
 });
+test('Low Latency Monitoring bypasses only latent inserts, on a copy',async()=>{
+ const {latentInserts,lowLatencyEffects}=await import('../dist/dynamics-timing.js');
+ const tr={inserts:['forgetune','glue','forgeclean',null,'forgealter__2'],effects:{forgetune:{enabled:true},glue:{enabled:true},forgeclean:{enabled:false},forgealter__2:{enabled:true}}};
+ assert.deepEqual(latentInserts(tr,48000),['forgetune','forgealter__2']);
+ const e=lowLatencyEffects(tr,48000);assert.equal(e.forgetune.enabled,false);assert.equal(e.glue.enabled,true);assert.equal(tr.effects.forgetune.enabled,true,'session untouched');
+ assert.equal(lowLatencyEffects({inserts:['glue'],effects:{glue:{enabled:true}}}).glue.enabled,true);
+});

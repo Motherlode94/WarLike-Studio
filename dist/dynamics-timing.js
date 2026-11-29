@@ -12,3 +12,12 @@ export function effectLatency(id,rate=48000){
  if(type==='forgelofi')return Math.round(.006*rate)/rate;
  return type==='voxshift'?voiceShiftLatency(rate):type==='voxtune'?.04:0;
 }
+
+// Low Latency Monitoring (as in Pro Tools): while a take is monitored through its track, the
+// inserts that add latency (STFT / lookahead plug-ins) are bypassed on that track only, so
+// the singer hears himself without delay. Runtime view only: the session keeps its inserts.
+// Only plug-ins above 10 ms count: the 6 ms compressor look-ahead is inaudible and keeps the
+// monitored voice controlled.
+export const LOW_LATENCY_THRESHOLD=.01;
+export function latentInserts(track,rate=48000){return (track?.inserts||[]).filter(id=>id&&track.effects?.[id]?.enabled&&effectLatency(id,rate)>LOW_LATENCY_THRESHOLD);}
+export function lowLatencyEffects(track,rate=48000){const latent=latentInserts(track,rate);if(!latent.length)return track.effects;const e={...track.effects};for(const id of latent)e[id]={...e[id],enabled:false};return e;}

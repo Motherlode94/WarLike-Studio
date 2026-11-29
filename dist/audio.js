@@ -1,7 +1,7 @@
 import {butterQ,DSP_REVISION} from './filter-q.js';
 import {masterRackLatency} from './master-rack-model.js';
 import {createCompressor} from './compressor-audio.js';
-import {dynamicsLatency} from './dynamics-timing.js';
+import {dynamicsLatency,lowLatencyEffects} from './dynamics-timing.js';
 import {SessionPreview} from './session-preview.js';
 import {expansionVoice} from './wl-expansion-voices.js';
 import {originsVoice} from './origins.js';
@@ -174,8 +174,13 @@ export class AudioEngine {
     if(!cache.has(key)){const size=Math.floor(ctx.sampleRate*key),b=ctx.createBuffer(2,size,ctx.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<size;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/size,3);}cache.set(key,b);}
     return cache.get(key);
   }
+  setLowLatencyMonitoring(trackIds=[]){
+    this.lowLatencyMonitoring=new Set(trackIds);
+    if(!this.ctx||!this.graph)return;const now=this.ctx.currentTime;
+    for(const tr of this.getProject().tracks){const ch=this.graph.channels.get(tr.id);if(ch)this.syncEffects(ch,tr,now);}
+  }
   syncEffects(ch,tr,now,initial=false) {
-    ensurePlugins(tr);const e=tr.effects,set=(param,value)=>initial?param.setValueAtTime(value,now):param.setTargetAtTime(value,now,.02);
+    ensurePlugins(tr);const e=this.lowLatencyMonitoring?.has(tr.id)?lowLatencyEffects(tr,ch.input.context.sampleRate):tr.effects,set=(param,value)=>initial?param.setValueAtTime(value,now):param.setTargetAtTime(value,now,.02);
     set(ch.filter.frequency,e.sculpt.enabled?e.sculpt.cutoff:20000);
     set(ch.highpass.frequency,e.sculpt.enabled?e.sculpt.highpass:20);
     set(ch.send.gain,e.echo.enabled?e.echo.mix:0);
