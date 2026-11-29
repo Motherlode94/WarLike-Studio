@@ -41,9 +41,21 @@ export function installRecordMonitor(d){
   +'<div class="rm-monitor"><button type="button" data-rm-monitor aria-pressed="false">Retour micro</button><label>Niveau du retour<input type="range" data-rm-level min="-36" max="-6" step="1" value="-18"></label><output data-rm-level-db>−18 dB</output></div>';
  document.body.append(hud);
  const q=name=>hud.querySelector('[data-rm-'+name+']'),spectrum=q('spectrum'),wave=q('wave');
+ // The panel can be moved out of the way by its title; the place is remembered.
+ {const header=hud.querySelector('header');header.style.cursor='grab';header.title='Glisse pour déplacer le panneau';
+  const place=(left,top)=>{const w=hud.offsetWidth||560,h=hud.offsetHeight||300;hud.style.left=Math.max(4,Math.min(innerWidth-w-4,left))+'px';hud.style.top=Math.max(4,Math.min(innerHeight-h-4,top))+'px';hud.style.right='auto';hud.style.bottom='auto';};
+  try{const saved=JSON.parse(localStorage.getItem('warlike.recordMonitor.position')||'null');if(saved&&Number.isFinite(saved.left)&&Number.isFinite(saved.top))hud.dataset.place=JSON.stringify(saved);}catch{}
+  hud.restorePlace=()=>{if(hud.dataset.place){const s=JSON.parse(hud.dataset.place);place(s.left,s.top);}};
+  let grab=null;
+  header.addEventListener('pointerdown',e=>{const r=hud.getBoundingClientRect();grab={x:e.clientX-r.left,y:e.clientY-r.top,id:e.pointerId};try{header.setPointerCapture(e.pointerId);}catch{}e.preventDefault();});
+  header.addEventListener('pointermove',e=>{if(grab&&e.pointerId===grab.id)place(e.clientX-grab.x,e.clientY-grab.y);});
+  const drop=e=>{if(!grab||e.pointerId!==grab.id)return;grab=null;const r=hud.getBoundingClientRect(),saved={left:Math.round(r.left),top:Math.round(r.top)};hud.dataset.place=JSON.stringify(saved);try{localStorage.setItem('warlike.recordMonitor.position',JSON.stringify(saved));}catch{}};
+  header.addEventListener('pointerup',drop);header.addEventListener('pointercancel',drop);}
  let time=null,freq=null,history=[],lanePeaks=[],hold=-Infinity,holdUntil=0,active=null,silentSince=0;
  const setup=()=>d.getProject().audioSetup||(d.getProject().audioSetup={});
- const paint=()=>{const on=setup().monitor===true;toggle.setAttribute('aria-pressed',String(on));toggle.classList.toggle('on',on);q('monitor').setAttribute('aria-pressed',String(on));q('monitor').textContent=on?'Retour micro · ACTIF':'Retour micro · coupé';const level=safeMonitorDb(setup().monitorLevelDb);q('level').value=level;q('level-db').textContent=(level+' dB').replace('-','−');};
+ // Called every frame: touch the page only when the choice actually changed.
+ let painted='';
+ const paint=()=>{const on=setup().monitor===true,state=on+':'+safeMonitorDb(setup().monitorLevelDb);if(state===painted)return;painted=state;toggle.setAttribute('aria-pressed',String(on));toggle.classList.toggle('on',on);q('monitor').setAttribute('aria-pressed',String(on));q('monitor').textContent=on?'Retour micro · ACTIF':'Retour micro · coupé';const level=safeMonitorDb(setup().monitorLevelDb);q('level').value=level;q('level-db').textContent=(level+' dB').replace('-','−');};
  // Applies the return to the take in progress, or only stores the choice when nothing is being recorded.
  const route=()=>{
   const rec=d.getRecording();if(!rec?.graph)return;
@@ -69,7 +81,7 @@ export function installRecordMonitor(d){
   const rec=d.getRecording();
   if(!rec?.graph?.analyser){if(active){active=null;hud.hidden=true;document.querySelectorAll('.recording-live-clip').forEach(n=>n.remove());}paint();return;}
   const analyser=rec.graph.analyser,engine=d.getEngine(),project=d.getProject();
-  if(active!==rec){active=rec;history=[];lanePeaks=[];hold=-Infinity;silentSince=performance.now();hud.hidden=false;time=new Float32Array(analyser.fftSize);freq=new Float32Array(analyser.frequencyBinCount);q('track').textContent=(rec.assignments||[{track:rec.track}]).map(x=>x.track.name).join(' + ');paint();}
+  if(active!==rec){active=rec;history=[];lanePeaks=[];hold=-Infinity;silentSince=performance.now();hud.hidden=false;hud.restorePlace();time=new Float32Array(analyser.fftSize);freq=new Float32Array(analyser.frequencyBinCount);q('track').textContent=(rec.assignments||[{track:rec.track}]).map(x=>x.track.name).join(' + ');paint();}
   analyser.getFloatTimeDomainData(time);analyser.getFloatFrequencyData(freq);
   const level=inputLevel(time),now=performance.now();
   if(level.peakDb>hold||now>holdUntil){hold=level.peakDb;holdUntil=now+1200;}

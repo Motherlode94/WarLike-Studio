@@ -54,6 +54,10 @@ import {stemStats,levelMatchTrim,describeChange,TRIM_STAGE,TONE_STAGE,adaptThres
 import {toneMatchGains,toneMatchEq,describeTone,toneOvershoot} from './vocal-tone.js';
 import {buildVocalStudio,sendLevelFor} from './vocal-studio.js';
 import {installRecordMonitor} from './record-monitor.js';
+import {findDuplicateClips,summariseDuplicates,duplicateKey,describePair,muteDuplicateCopies,DUPLICATE_ADVICE} from './duplicate-clips.js';
+let knownDuplicates=new Set(),duplicateProject=null,duplicateNotice=null;
+import {analyseHarmony} from './key-detect.js';
+import {pickProdClip,tunerValuesForKey,chainOverlap} from './session-helpers.js';
 import {STUDIO_STYLES,STUDIO_SETTINGS,hasStudioSetting,studioSetting,sibilancePeak,matchedOutput} from './plugin-studio-setting.js';
 let studioStyleChoice='pop-lead';
 import {refineMasteringForTarget} from './ai-mix-master.js';
@@ -433,11 +437,30 @@ function renderTracks(){
   // Elastic Audio selector on audio track headers (Pro Tools Edit window track header).
   for(const t of project.tracks)if(t.type==='audio'){const controls=document.querySelector(`.track-row[data-track="${CSS.escape(t.id)}"] .track-controls`);if(controls)controls.insertAdjacentHTML('afterbegin',`<select class="elastic-select ${elasticMode(t)?'on':''}" data-elastic-track="${t.id}" aria-label="Elastic Audio de ${esc(t.name)}" title="Elastic Audio : algorithme d’étirement de la piste (outil TCE)"><option value="">⧖ Off</option>${ELASTIC_MODES.map(([k,l,h])=>`<option value="${k}" ${t.elastic===k?'selected':''} title="${esc(h)}">⧖ ${l}</option>`).join('')}</select>`);}
   renderSessionSidebar();updateEditSelection();workflow.renderTimeline();requestAnimationFrame(drawClips);
+ markDuplicateClips();
 }
-function drawClips(){for(const t of project.tracks)for(const c of t.clips){const canvas=document.querySelector(`[data-clip-canvas="${c.id}"]`);if(canvas)drawClip(canvas,t,c);const el=document.querySelector(`[data-clip="${c.id}"]`),r=clipStretch(t,c);if(el){el.classList.toggle('stretched',r!==1);let badge=el.querySelector('.stretch-badge');if(r!==1){el.dataset.stretch='⧖ '+Math.round(r*100)+' %';if(!badge){badge=document.createElement('span');badge.className='stretch-badge';el.append(badge);}badge.textContent=el.dataset.stretch;}else{delete el.dataset.stretch;badge?.remove();}}}}
-function drawClip(canvas,tr,clip){
+// Clip previews are drawn once on a single off-screen canvas and shown as images.
+// A canvas that has been drawn on is a compositor layer of its own: with one per clip, a full song meant hundreds of
+// layers, the page spent its time compositing them during playback and could exhaust the graphics memory.
+// The on-screen <canvas> is never drawn on (so it stays an ordinary box) and only carries the picture as background.
+const clipPictures=new Map();let clipPaintCanvas=null;
+function clipPicture(canvas,t,c){
+ const width=Math.min(8192,Math.max(10,canvas.clientWidth)),height=Math.max(10,canvas.clientHeight),ratio=devicePixelRatio||1,resolved=resolvePatternClip(project,t,c);
+ const ink=getComputedStyle(document.documentElement).getPropertyValue('--wave-ink').trim()||t.color,audio=c.audioId?assets.get(c.audioId)?.buffer?.length:0;
+ const signature=[width,height,ratio,ink,t.type,clipStretch(t,c),engine.stepDuration,audio,JSON.stringify(resolved,(key,value)=>['id','name','start','muted','selected'].includes(key)?undefined:value)].join('|');
+ let picture=clipPictures.get(c.id);
+ if(!picture||picture.signature!==signature){
+  clipPaintCanvas??=document.createElement('canvas');drawClip(clipPaintCanvas,t,c,{width,height});
+  picture={signature,url:clipPaintCanvas.toDataURL()};clipPictures.delete(c.id);clipPictures.set(c.id,picture);
+  if(clipPictures.size>1500)clipPictures.delete(clipPictures.keys().next().value);
+ }
+ canvas.style.backgroundImage='url('+picture.url+')';canvas.style.backgroundSize='100% 100%';canvas.style.backgroundRepeat='no-repeat';
+}
+function drawClips(){for(const t of project.tracks)for(const c of t.clips){const canvas=document.querySelector(`[data-clip-canvas="${c.id}"]`);if(canvas)clipPicture(canvas,t,c);const el=document.querySelector(`[data-clip="${c.id}"]`),r=clipStretch(t,c);if(el){el.classList.toggle('stretched',r!==1);let badge=el.querySelector('.stretch-badge');if(r!==1){el.dataset.stretch='⧖ '+Math.round(r*100)+' %';if(!badge){badge=document.createElement('span');badge.className='stretch-badge';el.append(badge);}badge.textContent=el.dataset.stretch;}else{delete el.dataset.stretch;badge?.remove();}}}}
+function drawClip(canvas,tr,clip,size=null){
   clip=resolvePatternClip(project,tr,clip);
-  const width=Math.min(8192,Math.max(10,canvas.clientWidth)),height=Math.max(10,canvas.clientHeight),ratio=devicePixelRatio||1;canvas.width=width*ratio;canvas.height=height*ratio;const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--wave-ink').trim()||tr.color;ctx.strokeStyle=ctx.fillStyle;
+  const width=Math.min(8192,Math.max(10,size?.width??canvas.clientWidth)),height=Math.max(10,size?.height??canvas.clientHeight),ratio=devicePixelRatio||1;canvas.width=width*ratio;canvas.height=height*ratio;
+  const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--wave-ink').trim()||tr.color;ctx.strokeStyle=ctx.fillStyle;
   if(clip.audioId){const a=assets.get(clip.audioId);if(!a)return;const data=a.buffer.getChannelData(0),displayLength=clip.length*16*engine.stepDuration*a.buffer.sampleRate/clipStretch(tr,clip);for(let x=0;x<width;x++){const offset=(clip.sourceOffset||0)*a.buffer.sampleRate,lo=Math.floor(offset+x/width*displayLength),hi=Math.max(lo+1,Math.floor(offset+(x+1)/width*displayLength));let max=0;for(let j=lo;j<hi;j+=Math.max(1,Math.floor((hi-lo)/18)))max=Math.max(max,Math.abs(data[j]||0));const h=Math.max(1,Math.min(height,max*Math.pow(10,clampClipGain(clip.gainDb)/20)*height));ctx.fillRect(x,(height-h)/2,1,h);}}
   else if(tr.type==='drums'){const steps=clip.length*16,phase=clip.patternOffset||0;for(let s=Math.ceil(phase);s<phase+steps;s++)Object.entries(clip.pattern||{}).forEach(([_,p],i)=>{if(p[s%(clip.patternSteps||16)])ctx.fillRect((s-phase)/steps*width+1,i*(height/8)+1,Math.max(1,width/steps*.35),2);});}
   else{const notes=clip.notes||[],min=Math.min(24,...notes.map(n=>n.midi))-2,max=Math.max(69,...notes.map(n=>n.midi))+2,steps=clip.length*16;const phase=clip.patternOffset||0,period=clip.patternSteps||32;for(let base=Math.floor(phase/period)*period;base<phase+steps;base+=period)for(const n of notes){const start=base+n.step-phase,lo=Math.max(0,start),hi=Math.min(steps,start+n.len);if(hi<=lo)continue;ctx.fillRect(lo/steps*width,(1-(n.midi-min)/(max-min))*(height-5)+1,Math.max(1,(hi-lo)/steps*width-1),2);}}
@@ -618,6 +641,8 @@ function openMixMasterTemplates(kind,trackId=null){
   const template=byId(selected);if(!template)return;
   if(recording||recordFinalizing||micPending)return toast('Termine la prise avant de changer les chaînes.');
   const mode=master?'replace':document.querySelector('input[name="templateApplyMode"]:checked')?.value||'replace';
+  // Adding a chain on top of the same chain doubles every stage (two levelers, two reverbs): refuse and say why.
+  if(!master&&mode==='append'){const twice=chainOverlap(track,template,effectType);if(twice.doubled)return toast(track.name+' contient déjà '+twice.names.map(t=>effectDefinition(t)?.name||t).join(', ')+' : ajouter ce template doublerait ce traitement. Choisis « Remplacer les inserts », ou retire-les d’abord.');}
   const label=master?'la chaîne Master':'les inserts de '+track.name;
   if(mode==='replace'&&!confirm('Remplacer '+label+' par '+template.name+' ? Tu pourras utiliser Annuler.'))return;
   // Validate and stage on copies before checkpoint so failed applications never mutate the project.
@@ -679,6 +704,55 @@ async function calibrateVocalChain(trackId,template){
  const changes=describeChange(dry,wet),report={preset:template.name,trimDb:trimId?trim:0,makeupDb:comp?tr.effects[comp].output:null,threshold:comp?tr.effects[comp].threshold:null,dry,wet:{...wet,loudness:Math.round((wet.loudness+(trimId?trim:0))*10)/10},changes,bars:[startBar+1,endBar]};
  tr.presetReport=report;window.dispatchEvent(new CustomEvent('warlike:preset-measured',{detail:report}));
  toast(template.name+' · calé sur ta voix, '+(Math.abs(gap)<1?'niveau égal à la voix brute':'niveau '+Math.abs(gap).toFixed(1).replace('.',',')+' dB '+(gap>0?'sous':'au-dessus de')+' la voix brute (compense au fader)')+' · '+(changes.length?changes.join(' · '):'différences sous 1 dB')+'.');
+}
+// Clips that replay another track: striped on the timeline, announced once when they appear, listed on request.
+function markDuplicateClips(){
+ let list=[];try{list=findDuplicateClips(project);}catch{return;}
+ const kinds=new Map();for(const d of list)kinds.set(d.copy.clip.id,{kind:kinds.get(d.copy.clip.id)?.kind==='shifted'?'shifted':d.kind,d});
+ for(const node of document.querySelectorAll('#trackRows [data-clip]')){const hit=kinds.get(node.dataset.clip);
+  if(hit){node.dataset.duplicate=hit.kind;node.title=(hit.kind==='exact'?'Copie exacte de ':'Copie décalée de '+String(Math.round(Math.abs(hit.d.shiftMs)))+' ms de ')+hit.d.original.track.name+' · menu Clip › Clips en double…';}
+  else if(node.dataset.duplicate){delete node.dataset.duplicate;node.removeAttribute('title');}}
+ const keys=new Set(list.map(duplicateKey)),fresh=list.filter(d=>!knownDuplicates.has(duplicateKey(d)));
+ const sameProject=duplicateProject===project;duplicateProject=project;knownDuplicates=keys;
+ // Factory demos use copies as their doubles on purpose: no announcement there.
+ if(!fresh.length||recording||project.publicDemo)return;
+ const pairs=summariseDuplicates(sameProject?fresh:list);
+ // Said a moment later, so it is not replaced at once by the message of the action that caused it (import, paste…).
+ const message=(pairs.length===1?describePair(pairs[0]):list.length+' clips rejouent une autre piste ('+[...new Set(pairs.map(p=>p.to.name))].join(', ')+')')+'. Une copie ne double pas la voix, elle monte le volume ou fait un écho · menu Clip › Clips en double…';
+ clearTimeout(duplicateNotice);duplicateNotice=setTimeout(()=>{if(!recording&&findDuplicateClips(project).length)toast(message);},1400);
+}
+function openDuplicateClips(){
+ const list=findDuplicateClips(project),pairs=summariseDuplicates(list);
+ if(!list.length){modal('Clips en double','<p>Aucun clip en double : aucune piste ne rejoue le même audio qu’une autre au même moment.</p>','ÉDITION / CONTRÔLE');return;}
+ modal('Clips en double','<div class="duplicate-clips"><p>'+esc(DUPLICATE_ADVICE)+'</p><ul>'+pairs.map((p,i)=>'<li><div><strong>'+esc(describePair(p))+'</strong><small>'+p.clips.length+' clip'+(p.clips.length>1?'s':'')+' · '+String(p.seconds).replace('.',',')+' s en commun</small></div><button type="button" class="outline-btn" data-duplicate-show="'+i+'">Voir</button><button type="button" class="outline-btn" data-duplicate-mute="'+i+'">Muter les copies sur '+esc(p.to.name)+'</button><button type="button" class="outline-btn" data-duplicate-mute="'+i+'" data-duplicate-side="from" title="Si la piste à garder est '+esc(p.to.name)+'">…ou sur '+esc(p.from.name)+'</button></li>').join('')+'</ul><div class="duplicate-actions"><button type="button" class="primary-btn" data-duplicate-mute="all">Muter toutes les copies</button><small>Les clips sont mutés, pas supprimés : Ctrl+M sur un clip le réactive, Ctrl+Z annule.</small></div></div>','ÉDITION / CONTRÔLE');
+ const body=$('modalBody');
+ body.onclick=e=>{
+  const show=e.target.closest('[data-duplicate-show]'),mute=e.target.closest('[data-duplicate-mute]');
+  if(show){const pair=pairs[Number(show.dataset.duplicateShow)],clip=pair.clips[0];selectedTrack=pair.to.id;selectedClip=clip.id;$('modal').close();if(view!=='arrange')setView('arrange');render();document.querySelector('[data-clip="'+clip.id+'"]')?.scrollIntoView({block:'center',inline:'center'});return;}
+  if(mute){if(recording||recordFinalizing)return toast('Termine la prise avant cette action.');const which=mute.dataset.duplicateMute,target=which==='all'?list:list.filter(d=>d.original.track===pairs[Number(which)].from&&d.copy.track===pairs[Number(which)].to);
+   checkpoint();const n=mute.dataset.duplicateSide==='from'?muteDuplicateCopies(target.map(d=>({copy:d.original}))):muteDuplicateCopies(target);$('modal').close();changed(true);toast(n+' clip'+(n>1?'s':'')+' en double muté'+(n>1?'s':'')+'. Ctrl+Z pour annuler.');}
+ };
+}
+// Sets a pitch corrector (and the session) to the key detected in the instrumental of the session.
+async function tunerKeyFromProd(trackId,id){
+ const tr=project.tracks.find(t=>t.id===trackId);if(!tr?.effects[id])return;
+ const pick=pickProdClip(project,trackId,audioId=>assets.get(audioId)?.buffer?.duration||0);
+ if(!pick)return toast('Aucune prod trouvée : importe l’instrumental sur une piste audio (au moins 20 secondes), puis relance la détection.');
+ toast('Analyse de « '+pick.clip.name+' »…');await new Promise(r=>setTimeout(r,30));
+ const buffer=assets.get(pick.clip.audioId).buffer,offset=pick.clip.sourceOffset||0,barSeconds=240/project.bpm;
+ // Read from the first bar line of the prod: chords are read bar by bar, and the choice between a key and its
+ // relative depends on where the progression starts.
+ const firstBar=Math.ceil(pick.clip.start-1e-9),from=offset+(firstBar-pick.clip.start)*barSeconds,to=Math.min(offset+pick.seconds,from+Math.max(8,Math.floor(75/barSeconds))*barSeconds);
+ // A beat counted in double time (198 for 99 BPM) only changes how chords are grouped, not the key.
+ const result=analyseHarmony([buffer.getChannelData(0),buffer.getChannelData(buffer.numberOfChannels>1?1:0)],buffer.sampleRate,{from,to,bpm:project.bpm});
+ if(!result?.key||!project.tracks.includes(tr)||!tr.effects[id])return toast('Tonalité illisible sur cette prod.');
+ const before={key:tr.effects[id].key,scale:tr.effects[id].scale},values=tunerValuesForKey(effectType(id),result.key);
+ checkpoint();Object.assign(tr.effects[id],values);
+ if($('sessionRoot')&&$('sessionScale')){$('sessionRoot').value=String(result.key.root);$('sessionScale').value=result.key.scale==='major'?'major':'minor';$('sessionRoot').onchange?.();}
+ changed(true);renderPlugins();renderFloatingPlugin();
+ const moved=Math.round(before.key)!==values.key||Math.round(before.scale)!==values.scale;
+ window.dispatchEvent(new CustomEvent('warlike:tuner-key',{detail:{track:tr.name,clip:pick.clip.name,key:result.key,sure:result.sure,before,values}}));
+ toast(effectDefinition(id).name+' · tonalité de la prod : '+result.key.name+(result.key.relative?' (relative : '+result.key.relative.name+')':'')+(result.sure?'':' · lecture incertaine, vérifie à l’oreille')+(moved?' · le correcteur était réglé ailleurs, il suit maintenant la prod':' · le correcteur était déjà bien réglé')+'.');
 }
 // Réglage studio inside a plug-in: measure what reaches it on this track (everything after it switched off),
 // set its controls from that measurement and the chosen type/genre, then match its output level where it has one.
@@ -1611,6 +1685,11 @@ function renderPluginView(instance){
   panel.classList.add('suite-processor'); const identity=pluginIdentity(def,id==='instrument'?tr.type:effectType(id));panel.dataset.pluginFamily=identity.family;panel.dataset.processor=identity.processor;panel.dataset.pluginLayout=identity.layout;if(identity.processor==='vectoreq'){const params=panel.querySelector('.plugin-window-params');const knobs=Array.from(params.children);for(let i=0;i<6;i++){const group=document.createElement('section');group.className='vector-band';const heading=document.createElement('h4');heading.textContent='BAND '+(i+1);group.append(heading,...knobs.slice(i*3,i*3+3));params.append(group);}const output=document.createElement('section');output.className='vector-band vector-output';const heading=document.createElement('h4');heading.textContent='OUTPUT';output.append(heading,...knobs.slice(18));params.append(output);}panel.insertAdjacentHTML('afterbegin',`<div class="plugin-identity-banner"><strong>${esc(identity.label)}</strong><small>${esc(identity.layoutLabel)}</small></div>`);
   panel.insertAdjacentHTML('afterbegin',`<div class="suite-preset-bar"><label>PISTE<select id="suiteTrack" aria-label="Piste du plugin">${project.tracks.filter(t=>id!=='instrument'||t.type===tr.type).map(t=>`<option value="${t.id}" ${t.id===tr.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label><label>PRESET<select id="suitePreset" aria-label="Preset du plugin"><option value="-1" ${selected<0?'selected':''}>Personnalisé</option>${options.map((p,i)=>`<option value="${i}" ${i===selected?'selected':''}>${p.name}</option>`).join('')}</select></label></div>`);
   if(id==='instrument'&&tr.type==='origins'){panel.classList.add('origins-hardware');const voice=ORIGINS_BANK[Math.round(state.voice)]||ORIGINS_BANK[0];panel.insertAdjacentHTML('afterbegin',`<div class="origins-face"><strong>O R I G I N S</strong><small>WORLD WINDS · MODELLED SERIES</small><div class="origins-screen">${esc(voice.region)} / ${esc(voice.family)}<b>${esc(voice.name)}</b><svg viewBox="0 0 240 30" aria-hidden="true"><path d="M0 15 Q10 0 20 15 T40 15 T60 15 T80 15 T100 15 T120 15 T140 15 T160 15 T180 15 T200 15 T220 15 T240 15" fill="none" stroke="currentColor"/></svg></div><label>Bibliothèque<select id="originsBank">${[...new Set(ORIGINS_BANK.map(v=>v.region))].map(region=>`<optgroup label="${esc(region)}">${ORIGINS_BANK.filter(v=>v.region===region).map(v=>`<option value="${v.id}" ${v.id===voice.id?'selected':''}>${esc(v.family+' / '+v.name)}</option>`).join('')}</optgroup>`).join('')}</select></label></div>`);local('originsBank').onchange=e=>{checkpoint();applyFactoryPreset(tr,id,Number(e.target.value)*3);changed(true);};}
+  // Pitch correctors: read the key from the instrumental instead of guessing it.
+  if(id!=='instrument'&&['voxtune','forgetune'].includes(effectType(id))){
+   panel.insertAdjacentHTML('afterbegin',`<div class="studio-setting-bar tuner-key-bar" role="group" aria-label="Tonalité de la prod"><button class="primary-btn" id="tunerKeyFromProd">Détecter la tonalité de la prod</button><small>Analyse l’instrumental de la session et règle Key et Scale dessus : un correcteur réglé dans la mauvaise tonalité tire les notes à côté.</small></div>`);
+   local('tunerKeyFromProd').onclick=()=>tunerKeyFromProd(trackId,id).catch(error=>toast('Analyse impossible : '+error.message));
+  }
   // Réglage studio: presets by source type and genre that set the plug-in from the measured sound of this track.
   if(id!=='instrument'&&hasStudioSetting(effectType(id))&&tr.type!=='bus'){
    panel.insertAdjacentHTML('afterbegin',`<div class="studio-setting-bar" role="group" aria-label="Réglage studio mesuré sur la piste"><label>RÉGLAGE STUDIO<select id="studioStyle" aria-label="Type de source et genre">${[...new Set(STUDIO_STYLES.map(s=>s.source))].map(source=>`<optgroup label="${esc(source)}">${STUDIO_STYLES.filter(s=>s.source===source).map(s=>`<option value="${s.id}" ${s.id===studioStyleChoice?'selected':''}>${esc(s.name)}</option>`).join('')}</optgroup>`).join('')}</select></label><button class="primary-btn" id="studioSetting">Mesurer la piste et régler</button><small>Le plugin se règle d’après le son qui lui arrive : seuil sous le niveau de la prise, égalisation d’après son spectre.</small></div>`);
@@ -2088,7 +2167,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-group-clips]'))
 $('sessionRoot').innerHTML=['Do','Do♯','Ré','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'].map((name,i)=>`<option value="${i}">${name}</option>`).join('');
 for(const id of ['sessionRoot','sessionScale'])$(id).onchange=()=>{checkpoint();project.pianoKey=Number($('sessionRoot').value);project.pianoScale=$('sessionScale').value;delete project.keyName;changed(true);toast('Tonalité mise à jour pour le piano roll. Les notes existantes restent à leur hauteur.');};
 function copySelectedClip(){if(!currentClip())return;const items=selectedAudioClips();clipClipboard=items.length>1?{group:items.map(a=>({trackId:a.track.id,clip:clone(a.clip)})),origin:Math.min(...items.map(a=>a.clip.start))}:{clip:clone(currentClip()),type:currentTrack().type};toast('Clip copié.');}
-installAppMenus({command:action=>{if(recording||recordFinalizing)return toast('Termine la prise avant cette action.');const buttons={new:'newProject',open:'openProject',save:'saveProject',import:'importBtn',export:'exportWav'};if(buttons[action]){$(buttons[action]).click();return;}({demo:()=>demoMode.toggle(),detectTempo:()=>tempoTools.detect(),analyseBeat:()=>tempoTools.analyse(),tapTempo:()=>tempoTools.tap(),consolidate:()=>consolidate.run(),stripSilence:()=>stripSilence.open(),io:()=>ioSetup.open(),markers:()=>markers.open(),undo:()=>undo(),redo:()=>undo(true),copy:copySelectedClip,cut:()=>{copySelectedClip();deleteClip();},paste:pasteClip,importMidi:()=>midiInput.click(),exportMidi,loopRecord:toggleLoopRecord,tempoMap:openTempoMap,duplicate:duplicateClip,muteClip:toggleClipMute,delete:deleteClip})[action]?.();}});
+installAppMenus({command:action=>{if(recording||recordFinalizing)return toast('Termine la prise avant cette action.');const buttons={new:'newProject',open:'openProject',save:'saveProject',import:'importBtn',export:'exportWav'};if(buttons[action]){$(buttons[action]).click();return;}({demo:()=>demoMode.toggle(),detectTempo:()=>tempoTools.detect(),analyseBeat:()=>tempoTools.analyse(),duplicates:()=>openDuplicateClips(),tapTempo:()=>tempoTools.tap(),consolidate:()=>consolidate.run(),stripSilence:()=>stripSilence.open(),io:()=>ioSetup.open(),markers:()=>markers.open(),undo:()=>undo(),redo:()=>undo(true),copy:copySelectedClip,cut:()=>{copySelectedClip();deleteClip();},paste:pasteClip,importMidi:()=>midiInput.click(),exportMidi,loopRecord:toggleLoopRecord,tempoMap:openTempoMap,duplicate:duplicateClip,muteClip:toggleClipMute,delete:deleteClip})[action]?.();}});
 installFadeHandles({getProject:()=>project,currentTrack,selectTrack,checkpoint,changed,busy:()=>recording||recordFinalizing});
 signature=installSignature({getProject:()=>project,getAssets:()=>assets,getEngine:()=>engine,currentTrack,currentClip,esc,modal,toast,checkpoint,changed,save,selectTrack,addTrack,setView,setDetailOpen,showTrackProperties,updateTransport,busy:()=>recording||recordFinalizing});
 installAnnotations({toast});

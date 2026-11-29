@@ -41,3 +41,7 @@ jobs:
           node tests/clip-move-browser.mjs
           node tests/plugin-studio-setting-browser.mjs
           node tests/record-monitor-browser.mjs
+          node tests/plugin-knob-visuals-browser.mjs
+          node tests/tuner-key-browser.mjs
+          node tests/duplicate-clips-browser.mjs
+          node tests/timeline-layers-browser.mjs

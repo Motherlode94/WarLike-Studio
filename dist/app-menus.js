@@ -12,7 +12,7 @@ export const menuSpecs = [
  ['edit','Édition',[
   ['Historique',[['undo','Annuler','Ctrl+Z'],['redo','Rétablir','Ctrl+Maj+Z']]],
   ['Presse-papiers',[['cut','Couper le clip','Ctrl+X'],['copy','Copier le clip','Ctrl+C'],['paste','Coller le clip','Ctrl+V']]],
-  ['Clip',[['duplicate','Dupliquer','Ctrl+D'],['muteClip','Muter / réactiver le clip','Ctrl+M'],['delete','Supprimer','Suppr'],['stripSilence','Strip Silence…',''],['consolidate','Consolider le clip','Alt+Maj+3'],['detectTempo','Détecter le tempo du clip…',''],['analyseBeat','Analyser : tempo, tonalité, accords…','']]]]],
+  ['Clip',[['duplicate','Dupliquer','Ctrl+D'],['muteClip','Muter / réactiver le clip','Ctrl+M'],['delete','Supprimer','Suppr'],['stripSilence','Strip Silence…',''],['consolidate','Consolider le clip','Alt+Maj+3'],['detectTempo','Détecter le tempo du clip…',''],['analyseBeat','Analyser : tempo, tonalité, accords…',''],['duplicates','Clips en double…','']]]]],
  ['setup','Configuration',[
   ['Studio',[['io','Configuration E/S…',''],['markers','Marqueurs (Memory Locations)…','M'],['demo','Mode démo (vidéo)','Ctrl+Maj+D'],['tapTempo','Tap tempo','Alt+T'],['tempoMap','Tempo et mesure…',''],['loopRecord','Enregistrement en boucle (Loop Record)','Alt+L']]]]]
 ];

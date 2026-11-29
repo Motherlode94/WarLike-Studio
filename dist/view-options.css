@@ -138,3 +138,19 @@ body[data-meter-map]:not([data-layout-profile=pt]) .pt-ruler-tick small,body[dat
 .recording-live-clip{position:absolute;top:6px;bottom:6px;min-width:2px;background:rgba(217,60,52,.55);border:1px solid #ff6b60;border-radius:2px;z-index:5;pointer-events:none;overflow:hidden}
 .recording-live-clip canvas{position:absolute;inset:0;width:100%;height:100%}.recording-live-clip span{position:absolute;left:4px;top:2px;font:700 9px system-ui;color:#fff;white-space:nowrap}
 @media(max-width:700px){.record-monitor{left:8px;right:8px;top:auto;bottom:70px;width:auto}}
+/* Plug-in faces.
+   The icon rule `svg{stroke:currentColor}` leaked into every label drawn inside a plug-in display: the text was
+   covered by a pale outline (meter scales unreadable on a light dial, graph legends smeared). */
+svg text{stroke:none}
+/* Value boxes show their whole value instead of cutting "−20.0 dB" at the unit. */
+.floating-plugin .plugin-window .param>.param-value,.master-module .param>.param-value{white-space:nowrap;width:max-content;min-width:0;max-width:none;justify-self:center;align-self:center}
+/* VECTOR EQ: three bands per row, so the three knobs of a band stand side by side with readable labels. */
+.floating-plugin .plugin-window[data-processor=vectoreq] .vector-eq-hardware .vector-eq-controls,.master-module .vector-eq-hardware .vector-eq-controls{grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr))!important}
+.vector-eq-hardware .vector-eq-bank label{white-space:nowrap}
+.vector-eq-hardware .vector-eq-bank .param{display:grid;justify-items:center;gap:5px}
+/* Clips that replay another track at the same time. */
+.clip[data-duplicate]{background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.28) 0 6px,transparent 6px 12px);outline:1px dashed #ffd166;outline-offset:-2px}
+.clip[data-duplicate]::before{content:"COPIE";position:absolute;right:3px;bottom:2px;z-index:7;padding:0 4px;border-radius:2px;background:#ffd166;color:#241a00;font:700 8px/12px system-ui,sans-serif;letter-spacing:.06em;pointer-events:none}
+.clip[data-duplicate=shifted]::before{content:"COPIE DÉCALÉE";background:#ff8a65}
+.duplicate-clips ul{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}.duplicate-clips li{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line,#68765c);border-radius:4px}
+.duplicate-clips li>div{flex:1;min-width:0;display:grid;gap:2px}.duplicate-clips small{opacity:.75}.duplicate-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}

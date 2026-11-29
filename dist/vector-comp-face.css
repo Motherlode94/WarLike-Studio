@@ -14,7 +14,7 @@
 .vector-comp-bank h4{grid-column:1/-1;text-align:center;margin:0 0 5px;padding:4px;border-bottom:1px solid #77705d;font-size:10px;letter-spacing:.15em;color:#efdbb7}
 .floating-plugin .vector-comp-bank .param,.master-module .vector-comp-bank .param{min-width:0;width:auto;color:#f2e5cc}
 .floating-plugin .vector-comp-bank .knob,.master-module .vector-comp-bank .knob{width:52px;height:52px;max-width:100%;background:repeating-conic-gradient(from 0deg,#3b3c35 0deg 5deg,#505147 5deg 10deg);border:2px solid #b3a28a;border-radius:50%;box-shadow:0 3px 4px #151812;position:relative}
-.floating-plugin .vector-comp-bank .knob:before,.master-module .vector-comp-bank .knob:before{width:38px;height:38px;background:radial-gradient(circle at 35% 30%,#88604b,#543926 80%);border:1px solid #c4a687;left:50%;top:50%;transform:translate(-50%,-50%)}
+.floating-plugin .vector-comp-bank .knob:before,.master-module .vector-comp-bank .knob:before{width:38px;height:38px;background:radial-gradient(circle at 35% 30%,#88604b,#543926 80%);border:1px solid #c4a687;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
 .floating-plugin .vector-comp-bank .knob:after,.master-module .vector-comp-bank .knob:after{left:calc(50% - 1px);top:6px;height:12px;width:2px;background:#f5deb4;transform-origin:1px 19px;transform:rotate(var(--rotation))}
 .vector-comp-hardware .vector-comp-bank label{color:#f2e5cc;font-size:10px;white-space:normal;text-align:center}
 .vector-comp-hardware .vector-comp-bank .param-value{background:#171c18;color:#ffe0a1;border:1px solid #8b7b5b;font:11px monospace;max-width:100%;padding:3px}
