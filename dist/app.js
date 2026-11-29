@@ -656,6 +656,8 @@ async function calibrateVocalChain(trackId,template){
  if(!live()||!wet)return;
  const trimId=tr.inserts.findLast(id=>id&&effectType(id)===TRIM_STAGE&&tr.effects[id]?.enabled),trim=levelMatchTrim(dry,wet);
  let gap=trimId?0:dry.loudness-wet.loudness;if(trimId){const control=effectDefinition(trimId).controls.find(c=>c.key==='output'),was=tr.effects[trimId].output||0;tr.effects[trimId].output=Math.round(Math.max(control.min,Math.min(control.max,was+trim))*10)/10;gap=dry.loudness-wet.loudness-(tr.effects[trimId].output-was);}
+ // The trim stage is out of range: the compressor make-up carries the rest.
+ if(comp&&Math.abs(gap)>=.5){const was=tr.effects[comp].output||0;tr.effects[comp].output=Math.round(Math.max(-18,Math.min(18,was+gap))*10)/10;gap-=tr.effects[comp].output-was;}
  changed(true);
  const changes=describeChange(dry,wet),report={preset:template.name,trimDb:trimId?trim:0,makeupDb:comp?tr.effects[comp].output:null,threshold:comp?tr.effects[comp].threshold:null,dry,wet:{...wet,loudness:Math.round((wet.loudness+(trimId?trim:0))*10)/10},changes,bars:[startBar+1,endBar]};
  tr.presetReport=report;window.dispatchEvent(new CustomEvent('warlike:preset-measured',{detail:report}));
@@ -670,7 +672,8 @@ async function calibrateMasterLoudness(template){
  if(!Number.isFinite(before.integrated))return toast(template.name+' appliqué. Le morceau est silencieux : rien à caler.');
  proposal=refineMasteringForTarget(proposal,before);
  let after=await measure(proposal.mastering);
- if(Math.abs(after.integrated-template.target.lufs)>.6||after.truePeakDb>template.target.truePeak){proposal=refineMasteringForTarget(proposal,after);after=await measure(proposal.mastering);}
+ // Limiting is not linear: keep measuring and correcting until the target is met (five passes at most).
+ for(let pass=0;pass<4&&(Math.abs(after.integrated-template.target.lufs)>.5||after.truePeakDb>template.target.truePeak+.05);pass++){proposal=refineMasteringForTarget(proposal,after);after=await measure(proposal.mastering);if(ticket!==presetMeasure)return;}
  if(ticket!==presetMeasure)return;
  project.mastering=masteringSettings(proposal.mastering);changed(true);renderMastering();
  const report={preset:template.name,target:template.target,before:{lufs:Math.round(before.integrated*10)/10,truePeak:Math.round(before.truePeakDb*10)/10},after:{lufs:Math.round(after.integrated*10)/10,truePeak:Math.round(after.truePeakDb*10)/10},bars:[startBar+1,endBar]};
