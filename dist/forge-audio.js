@@ -17,6 +17,7 @@ const db=x=>10**(x/20);
 const CLIP_SPAN=4;
 export const LOFI_LATENCY=.006;
 export const ALTER_FRAMES=2048;
+export const TUNE_FRAMES=2048;
 export function clipTransfer(u,w){const a=Math.abs(u),sg=Math.sign(u);if(w<=1e-4)return sg*Math.min(1,a);if(a<=1-w)return u;if(a>=1+w)return sg;const d=a-(1-w);return sg*(a-d*d/(4*w));}
 function clipCurve(w){const c=new Float32Array(4097);for(let i=0;i<c.length;i++){const x=i/(c.length-1)*2-1;c[i]=clipTransfer(x*CLIP_SPAN,w)/CLIP_SPAN;}return c;}
 // FORGE INFLATE: f(u) = (1−e)·u + e·h(u), h a monotonic curve with h(±1) = ±1 that raises
@@ -65,6 +66,8 @@ export function createForgeEffects(ctx,scope,types=null){
     if(id==='forgealter'){m.proc=worklet(ctx,scope,'forge-alter');m.input.connect(m.proc);m.proc.connect(m.wet);
       // Dry path aligned with the 2048-frame STFT so Mix blends without comb filtering.
       m.dryDelay=node('createDelay',.1);m.dryDelay.delayTime.value=ALTER_FRAMES/ctx.sampleRate;m.input.connect(m.dryDelay);m.dryDelay.connect(m.dry);}
+    if(id==='forgetune'){m.proc=worklet(ctx,scope,'forge-tune');m.input.connect(m.proc);m.proc.connect(m.wet);
+      m.dryDelay=node('createDelay',.1);m.dryDelay.delayTime.value=TUNE_FRAMES/ctx.sampleRate;m.input.connect(m.dryDelay);m.dryDelay.connect(m.dry);}
     if(id==='forgeride'){m.proc=worklet(ctx,scope,'forge-ride');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);m.ride=0;m.proc.port.onmessage=e=>{if(e.data?.type==='ride')m.ride=e.data.db;};}
     if(id==='forgelow'){
       // Bass below Frequency → original level + harmonics generator; above → untouched. LR4 split sums flat.
@@ -95,7 +98,9 @@ export function createForgeEffects(ctx,scope,types=null){
   return modules;
 }
 
-export function syncForgeEffect(id,m,s,bpm,now=0,initial=false){
+// Key 12 / Scale 3 = follow the session key (Tonalité in the transport bar).
+export function tuneKeyScale(s,session){const key=Math.round(s.key)>=12?Number(session?.key??9):Math.round(s.key),scale=Math.round(s.scale)>=3?({major:1,chromatic:2}[session?.scale]??0):Math.round(s.scale);return {key:((key%12)+12)%12,scale};}
+export function syncForgeEffect(id,m,s,bpm,now=0,initial=false,session=null){
   const set=(p,v)=>initial?p.setValueAtTime(v,now):p.setTargetAtTime(v,now,.02);
   const on=s.enabled!==false,mix=on?(s.mix??1):0;
   set(m.wet.gain,mix);set(m.dry.gain,1-mix);set(m.trim.gain,db(s.output??0));
@@ -117,6 +122,7 @@ export function syncForgeEffect(id,m,s,bpm,now=0,initial=false){
     const mix=on?s.depth:0;set(m.wet.gain,mix);set(m.dry.gain,(1-mix)*(on?db(s.input):1));
   }
   if(id==='forgealter'){set(p('pitch'),s.pitch);set(p('formant'),s.formant);}
+  if(id==='forgetune'){const ks=tuneKeyScale(s,session);p('key').setValueAtTime(ks.key,now);p('scale').setValueAtTime(ks.scale,now);set(p('speed'),s.speed);set(p('amount'),s.amount);}
   if(id==='forgeride'){for(const k of ['target','rangeUp','rangeDown','sensitivity','speed'])set(p(k),s[k]);}
   if(id==='forgelow'){const nyq=m.input.context.sampleRate*.45,f=Math.min(s.frequency,nyq);m.lp.set(f,now,initial);m.hp.set(f,now,initial);m.hHP.set(f,now,initial);m.hLP.set(Math.min(f*7,nyq),now,initial);set(p('character'),s.character);p('frequency').setValueAtTime(f,now);set(m.original.gain,db(s.original));set(m.harm.gain,on?db(s.harmonics):0);}
   if(id==='forgeshards'){set(p('pitch'),s.pitch);set(p('splice'),s.splice);set(p('delay'),s.delay);set(p('recycle'),on?s.recycle:0);p('reverse').setValueAtTime(s.reverse>=.5?1:0,now);}

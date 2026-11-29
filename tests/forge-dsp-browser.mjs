@@ -101,6 +101,14 @@ const r=await p.evaluate(async()=>{
   const f1=150*2**(7/12),p7=await run('forgealter',{pitch:7,formant:0},vowel,2),p7f=await run('forgealter',{pitch:7,formant:7},vowel,2);
   out.alter.keepFormantHz=peak(p7,f1);out.alter.movedFormantHz=peak(p7f,f1);}
  {const t=v=>{let s=0;for(let i=Math.floor(.5*sr);i<Math.floor(1.5*sr);i++)s+=Math.abs(v[i]);return s;};out.alter.pitch75=+(harm(sawF,75)-harm(sawF,150)).toFixed(1);}
+ // TUNE: a vowel 40 cents sharp of D3 (in C minor) is pulled to D3 (146.83 Hz) at Retune 0;
+ // an in-tune vowel and unvoiced noise pass with their level.
+ const vowelAt=f0=>ctx=>{const b=ctx.createBuffer(2,ctx.length,sr);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++){let v=0;for(let h=1;h*f0<6000;h++){const f=f0*h;v+=(Math.exp(-(((f-800)/220)**2))+.6*Math.exp(-(((f-1200)/260)**2))+.04)*Math.sin(2*Math.PI*f*i/sr);}d[i]=.15*v;}}return b;};
+ const f0Of=(d)=>{let best=-1e9,bf=0;for(let f=135;f<=165;f+=.1){const m=harm(d,f);if(m>best){best=m;bf=f;}}return +bf.toFixed(1);};
+ const sharp=146.83*2**(40/1200),tuned=await run('forgetune',{key:0,scale:0,speed:0,amount:1},vowelAt(sharp),2);
+ out.tune={input:+sharp.toFixed(1),output:f0Of(tuned.subarray(0)),level:+(rms(tuned,.6,1.6)-rms(await run('forgetune',{mix:0},vowelAt(sharp),2),.6,1.6)).toFixed(1)};
+ const inTune=await run('forgetune',{key:0,scale:0,speed:0},vowelAt(146.83),2);out.tune.inTuneF0=f0Of(inTune);out.tune.oldPitchLeak=+(harm(tuned,sharp*5)-harm(tuned,146.83*5)).toFixed(1);
+ const nz=await run('forgetune',{},noisy(false),2),nzDry=await run('forgetune',{mix:0},noisy(false),2);out.tune.noiseLevel=+(rms(nz,.6,1.6)-rms(nzDry,.6,1.6)).toFixed(2);
  return out;});
 try{
  for(const level of ['0.8','0.08']){const x=r['punch'+level];assert.ok(x.attackPeakGain>9&&x.attackPeakGain<13,'punch attack '+level);assert.ok(Math.abs(x.tailGainSustain+18)<1.5,'punch sustain '+level);}
@@ -121,5 +129,6 @@ assert.ok(Math.abs(r['punch0.8'].attackPeakGain-r['punch0.08'].attackPeakGain)<.
  assert.ok(Math.abs(r.ott.flat)<.1,'OTT bands sum flat '+r.ott.flat);assert.ok(r.ott.loud<-6,'OTT pulls loud down '+r.ott.loud);assert.ok(r.ott.quiet>8,'OTT pulls quiet up '+r.ott.quiet);assert.ok(r.ott.silence<-150,'OTT leaves silence silent');
  assert.ok(r.alter.octave>20,'ALTER +12 st doubles the pitch '+r.alter.octave);assert.ok(r.alter.neutralResidual<-15,'ALTER neutral ≈ delayed input '+r.alter.neutralResidual);
  assert.ok(r.alter.centroidRatio>1.15,'ALTER formant up brightens '+r.alter.centroidRatio);assert.ok(Math.abs(r.alter.keepFormantHz-1000)<200,'ALTER pitch keeps the formant near 1 kHz '+r.alter.keepFormantHz);assert.ok(Math.abs(r.alter.movedFormantHz-1500)<260,'ALTER formant +7 moves it near 1.5 kHz '+r.alter.movedFormantHz);assert.ok(r.alter.pitch75<-20,'ALTER formant keeps the fundamental (no subharmonic) '+r.alter.pitch75);
- assert.deepEqual(errors,[]);console.log('PASS: FORGE punch level-independent, bands flat sum, crush levelling/darkness, tremor tempo grid and swing, heat clean/harmonics, shards pitch and reverse, ride range/hold/target, low harmonics, clip ceiling, inflate, clean, lofi, flange, ott, alter',JSON.stringify(r));
+ assert.ok(Math.abs(r.tune.output-146.8)<.6,'TUNE pulls the sharp vowel to D3 '+JSON.stringify(r.tune));assert.ok(Math.abs(r.tune.level)<1.5,'TUNE keeps the level '+r.tune.level);assert.ok(Math.abs(r.tune.inTuneF0-146.8)<.6,'TUNE leaves an in-tune vowel');assert.ok(r.tune.oldPitchLeak<-12,'TUNE: little of the old pitch remains '+r.tune.oldPitchLeak);assert.ok(Math.abs(r.tune.noiseLevel)<.5,'TUNE passes unvoiced noise '+r.tune.noiseLevel);
+ assert.deepEqual(errors,[]);console.log('PASS: FORGE punch level-independent, bands flat sum, crush levelling/darkness, tremor tempo grid and swing, heat clean/harmonics, shards pitch and reverse, ride range/hold/target, low harmonics, clip ceiling, inflate, clean, lofi, flange, ott, alter, tune',JSON.stringify(r));
 }finally{await b.close();}

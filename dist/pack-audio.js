@@ -36,11 +36,11 @@ export function createPackProcessors(ctx,cleanInput,creativeInput,{detached=fals
   Object.assign(modules,createExoEffects(ctx,scope,types),createStudioEffects(ctx,scope,types),createHardiEffects(ctx,scope,types),createHardiVocalEffects(ctx,scope,types),createElianaEffects(ctx,scope,types),createForgeEffects(ctx,scope,types));
   return {modules,cleanOutput,creativeOutput:last,dispose:()=>scope.dispose()};
 }
-export function syncPackProcessors(rack,effects,bpm,now=0,initial=false){
+export function syncPackProcessors(rack,effects,bpm,now=0,initial=false,session=null){
   const set=(p,v)=>initial?p.setValueAtTime(v,now):p.setTargetAtTime(v,now,.02);
-  for(const [id,m] of Object.entries(rack.modules)){const state=effects[id],on=state.enabled,signature=JSON.stringify([state,rack.inputChannelsByType?.[id]||rack.inputChannels]);if(signature===m.signature&&m.bpm===bpm)continue;m.signature=signature;m.bpm=bpm;
+  for(const [id,m] of Object.entries(rack.modules)){const state=effects[id],on=state.enabled,signature=JSON.stringify([state,rack.inputChannelsByType?.[id]||rack.inputChannels,id.startsWith('forgetune')?session:null]);if(signature===m.signature&&m.bpm===bpm)continue;m.signature=signature;m.bpm=bpm;
     if(id.startsWith('eliana')){syncElianaEffect(id,m,state,now,initial);continue;}
-    if(id.startsWith('forge')){syncForgeEffect(id,m,state,bpm,now,initial);continue;}
+    if(id.startsWith('forge')){syncForgeEffect(id,m,state,bpm,now,initial,session);continue;}
     if(Object.hasOwn(HARDI_VOCAL_EFFECTS,id)){syncHardiVocalEffect(id,m,state,now,initial);continue;}
     if(id.startsWith('hardi')){syncHardiEffect(id,m,state,now,initial);continue;}
     if(STUDIO_EFFECTS[id]){syncStudioEffect(m.input.context,id,m,state,bpm,now,initial,rack.inputChannelsByType?.[id]||rack.inputChannels||1);continue;}

@@ -290,7 +290,56 @@ class ForgeAlter extends AudioWorkletProcessor{
     return this.alive;
   }
 }
+// ---- FORGE TUNE: pitch correction by TD-PSOLA (pitch-synchronous overlap-add), the method
+// that keeps a voice's formants: two-period Hann grains taken every input period and laid
+// down every output period. YIN pitch detection (decimated ×2) every 256 samples, nearest
+// note of the key/scale, Retune speed in ms (0 = hard tune). Unvoiced or silent passages go
+// through unchanged (Hann OLA at 50 %). Fixed latency TUNE_LATENCY frames, reported.
+const TUNE_LATENCY=2048,TUNE_RING=8192,TUNE_SCALES=[[0,2,3,5,7,8,10],[0,2,4,5,7,9,11],[0,1,2,3,4,5,6,7,8,9,10,11]];
+function tuneTarget(midi,key,scale){const set=TUNE_SCALES[scale]||TUNE_SCALES[2];let best=midi,dist=1e9;for(let n=Math.floor(midi)-12;n<=Math.ceil(midi)+12;n++){if(!set.includes(((n-key)%12+12)%12))continue;const d=Math.abs(n-midi);if(d<dist){dist=d;best=n;}}return best;}
+class ForgeTune extends AudioWorkletProcessor{
+  static get parameterDescriptors(){const k=(name,def,min,max)=>({name,defaultValue:def,minValue:min,maxValue:max,automationRate:'k-rate'});return [k('key',0,0,11),k('scale',0,0,2),k('speed',0,0,400),k('amount',1,0,1)];}
+  constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;};
+    this.inp=[new Float32Array(TUNE_RING),new Float32Array(TUNE_RING)];this.acc=[new Float32Array(TUNE_RING),new Float32Array(TUNE_RING)];
+    this.n=0;this.nextSynth=0;this.ana=0;this.period=0;this.voiced=false;this.cents=0;this.pmax=Math.ceil(sampleRate/80);this.pmin=Math.floor(sampleRate/900);
+    this.dec=new Float32Array(512);this.yin=new Float32Array(Math.ceil(this.pmax/2)+2);this.detected=0;}
+  at(c,i){return this.inp[c][((i%TUNE_RING)+TUNE_RING)%TUNE_RING];}
+  detect(key,scale,speed,amount){
+    // YIN on the last 1024 input samples decimated by 2 (512 points), lags down to 80 Hz.
+    const W=256,d=this.dec,y=this.yin,maxT=Math.min(y.length-1,Math.floor(this.pmax/2)),minT=Math.max(2,Math.floor(this.pmin/2));let energy=0;
+    for(let j=0;j<512;j++){const i=this.n-1024+j*2;const v=(this.at(0,i)+this.at(0,i+1)+this.at(1,i)+this.at(1,i+1))*.25;d[j]=v;energy+=v*v;}
+    let voiced=false,tau=0;
+    if(energy/512>1e-6){let run=0;y[0]=1;for(let t=1;t<=maxT;t++){let s=0;for(let j=0;j<W;j++){const df=d[j]-d[j+t];s+=df*df;}run+=s;y[t]=run>0?s*t/run:1;}
+      for(let t=minT;t<maxT;t++)if(y[t]<.15){while(t+1<maxT&&y[t+1]<y[t])t++;const a=y[t-1],b=y[t],c=y[t+1],den=a-2*b+c;tau=t+(den?.5*(a-c)/den:0);voiced=true;break;}}
+    this.voiced=voiced;if(!voiced){this.cents=0;return;}
+    const period=tau*2,f=sampleRate/period,midi=69+12*Math.log2(f/440),target=tuneTarget(midi,key,scale),want=(target-midi)*100*amount;
+    this.period=this.period?.5*this.period+.5*period:period;this.detected=f;
+    const k=speed<=0?1:1-Math.exp(-256/(speed/1000*sampleRate));this.cents+=(want-this.cents)*k;
+  }
+  process(inputs,outputs,params){
+    const input=inputs[0],output=outputs[0];if(!input.length)return this.alive;
+    const key=Math.round(params.key[0]),scale=Math.round(params.scale[0]),speed=params.speed[0],amount=params.amount[0],n=input[0].length,nc=Math.min(2,output.length);
+    for(let i=0;i<n;i++){
+      const w=this.n%TUNE_RING;for(let c=0;c<2;c++)this.inp[c][w]=(input[c]||input[0])[i];
+      if(this.n%256===0&&this.n>=1024)this.detect(key,scale,speed,amount);
+      // Lay down every grain whose input is fully available (centre ≤ now − pmax).
+      while(this.nextSynth<=this.n-this.pmax){
+        const s=this.nextSynth,voiced=this.voiced&&this.period>0;let P,a,hop;
+        if(voiced){P=Math.round(this.period);while(this.ana+P<=s)this.ana+=P;if(this.ana>s+P)this.ana=s;a=Math.abs(this.ana-s)<=Math.abs(this.ana+P-s)?this.ana:this.ana+P;hop=Math.max(this.pmin,Math.round(P/2**(this.cents/1200)));}
+        else{P=256;a=s;hop=256;this.ana=s;}
+        const gain=voiced?Math.min(1.5,hop/P):1;
+        for(let j=-P;j<P;j++){const wv=.5+.5*Math.cos(Math.PI*j/P),idx=((s+j)%TUNE_RING+TUNE_RING)%TUNE_RING;for(let c=0;c<nc;c++)this.acc[c][idx]+=this.at(c,a+j)*wv*gain;}
+        this.nextSynth+=hop;
+      }
+      const r=((this.n-TUNE_LATENCY)%TUNE_RING+TUNE_RING)%TUNE_RING;
+      for(let c=0;c<nc;c++){output[c][i]=this.n>=TUNE_LATENCY?this.acc[c][r]:0;this.acc[c][r]=0;}
+      this.n++;
+    }
+    return this.alive;
+  }
+}
 registerProcessor('forge-shards',ForgeShards);
+registerProcessor('forge-tune',ForgeTune);
 registerProcessor('forge-alter',ForgeAlter);
 registerProcessor('forge-ott-band',ForgeOttBand);
 registerProcessor('forge-clean',ForgeClean);

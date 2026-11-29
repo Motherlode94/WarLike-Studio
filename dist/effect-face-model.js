@@ -6,7 +6,7 @@ const byKind={
  echo:'echo slap relay alterecho forgeshards',
  modulation:'orbit sway phase ring alterdouble voxdoubler hardistage hardidoubler forgetremor forgeflange',
  drive:'color ember circuitcolor voxwarm harditape forgeheat forgelow forgelofi',
- vocal:'voxtune voxclean voxmicmodel forgealter'
+ vocal:'voxtune voxclean voxmicmodel forgealter forgetune'
 };
 const names={eq:'SPECTRE / FILTRES',dynamics:'DYNAMIQUE / CONTRÔLE',space:'ESPACE / RÉVERBÉRATION',echo:'TEMPS / RÉPÉTITIONS',modulation:'MOUVEMENT / STÉRÉO',drive:'HARMONIQUES / GRAIN',vocal:'VOIX / CORRECTION',generic:'TRAITEMENT AUDIO'};
 const kinds=Object.fromEntries(Object.entries(byKind).flatMap(([kind,ids])=>ids.split(' ').map(id=>[id,kind])));

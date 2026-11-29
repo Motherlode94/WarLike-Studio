@@ -219,7 +219,7 @@ export class AudioEngine {
     if(ch.packSignature!==packSignature){for(const id of Object.keys(ch.pack.modules))delete ch.stages[id];ch.pack.dispose();ch.pack=createPackProcessors(ch.input.context,ch.input,ch.makeup,{detached:true,types});Object.assign(ch.stages,ch.pack.modules);ch.packSignature=packSignature;ch.routeSignature=null;}
     for(const [id,child] of ch.instanceChannels)if(!tr.inserts.includes(id)){this.disposeChannel(child);ch.instanceChannels.delete(id);delete ch.stages[id];ch.routeSignature=null;}
     ch.pack.inputChannels=tr.exoInputChannels||(tr.type==='bus'||tr.type==='exo'||ACOUSTIC_INSTRUMENTS[tr.type]||tr.id===this.recordingTrackId&&this.getProject().audioSetup?.channel==='stereo'||tr.clips?.some(c=>c.audioId&&this.getAssets().get(c.audioId)?.buffer.numberOfChannels>1)?2:1);ch.pack.inputChannelsByType=exoChannelMap(tr,ch.pack.inputChannels);
-    syncPackProcessors(ch.pack,e,this.getProject().bpm,now,initial);
+    syncPackProcessors(ch.pack,e,this.getProject().bpm,now,initial,{key:this.getProject().pianoKey??9,scale:this.getProject().pianoScale||'minor'});
     for(const id of tr.inserts.filter(id=>id&&id.includes('__'))){const type=effectType(id);let child=ch.instanceChannels.get(id);const sub={...tr,id:tr.id+'_'+id,exoInputChannels:ch.pack.inputChannelsByType[id]||ch.pack.inputChannels,inserts:[type],effects:{...pluginDefaults(tr.type).effects,[type]:e[id]},sends:[],automation:{mode:'off',curves:{}}};
       if(!child){child=this.makeChannel(ch.input.context,sub,null);child.stages[type].output.disconnect();ch.instanceChannels.set(id,child);ch.stages[id]=child.stages[type];}else this.syncEffects(child,sub,now,initial);
     }

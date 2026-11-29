@@ -13,3 +13,11 @@ test('inflate transfer: unity at 0 and ±1, lifts mid levels, clip holds full sc
  for(const c of [-50,0,50]){assert.ok(Math.abs(inflateTransfer(1,1,c,true)-1)<1e-9);assert.ok(inflateTransfer(.3,1,c,true)>.3);assert.equal(inflateTransfer(.3,0,c,true),.3);assert.equal(inflateTransfer(1.5,1,c,true),1);assert.equal(inflateTransfer(1.5,1,c,false),1.5);}
 });
 test('FORGE ALTER reports its 2048-frame STFT latency',()=>{assert.equal(effectLatency('forgealter',48000),2048/48000);assert.equal(effectLatency('forgealter__3',44100),2048/44100);});
+test('FORGE TUNE follows the session key by default, explicit key/scale win',async()=>{
+ const {tuneKeyScale}=await import('../dist/forge-audio.js'),{FORGE_EFFECTS}=await import('../dist/forge-pack.js');
+ const def=Object.fromEntries(FORGE_EFFECTS.forgetune.controls.map(c=>[c.key,c.default]));
+ assert.deepEqual(tuneKeyScale(def,{key:7,scale:'major'}),{key:7,scale:1});
+ assert.deepEqual(tuneKeyScale(def,null),{key:9,scale:0});
+ assert.deepEqual(tuneKeyScale({...def,key:2,scale:2},{key:7,scale:'major'}),{key:2,scale:2});
+ assert.equal(effectLatency('forgetune',48000),2048/48000);
+});

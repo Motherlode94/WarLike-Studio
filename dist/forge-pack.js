@@ -33,6 +33,9 @@
 // - FORGE ALTER  : pitch and formant moved independently (the Little AlterBoy idea): deep or
 //                  high voice layers that keep (or change) their timbre, gender/character
 //                  shifts with the note unchanged. Phase vocoder + cepstral envelope.
+// - FORGE TUNE   : pitch correction to a key/scale (the Auto-Tune idea) with TD-PSOLA, which
+//                  keeps the voice's formants: Retune 0 ms = the hard, robotic rap/rage tune,
+//                  slower = natural correction. YIN detection, 80–900 Hz.
 const c=(key,name,min,max,step,def,unit='')=>({key,name,min,max,step,default:def,unit});
 const fx=(name,subtitle,description,controls)=>({name,subtitle,description,pack:'forge',color:'#d08a4e',defaultEnabled:false,engraving:name.split(' ')[1],controls});
 export const TREMOR_RATES=[[16,'4 mes.'],[8,'2 mes.'],[4,'1 mes.'],[2,'1/2'],[1,'1/4'],[.5,'1/8'],[.25,'1/16'],[2/3,'1/4 T'],[1/3,'1/8 T'],[1/6,'1/16 T']];
@@ -74,7 +77,9 @@ export const FORGE_EFFECTS={
   c('depth','Depth',0,1,.01,.4,'%'),c('time','Time',0,1,.01,.3,'%'),c('upward','Upward',0,1,.01,1,'%'),c('downward','Downward',0,1,.01,1,'%'),
   c('lowGain','Low',-12,12,.25,0,'dB'),c('midGain','Mid',-12,12,.25,0,'dB'),c('highGain','High',-12,12,.25,0,'dB'),c('input','In gain',-12,12,.25,0,'dB'),c('output','Out gain',-12,6,.25,0,'dB')]),
  forgealter:fx('FORGE ALTER','PITCH + FORMANT','Change la hauteur et le timbre de la voix séparément. Pitch seul monte ou descend la note en gardant la voix naturelle ; Formant seul rend la voix plus grave/ronde ou plus fine/aiguë sans changer la note. Les deux ensemble donnent les voix graves ou « petite voix » des ad-libs. Latence 2048 échantillons, compensée.',[
-  c('pitch','Pitch',-12,12,.1,0,'st'),c('formant','Formant',-12,12,.1,0,'st'),c('mix','Mix',0,1,.01,1,'%'),c('output','Output',-12,6,.25,0,'dB')])
+  c('pitch','Pitch',-12,12,.1,0,'st'),c('formant','Formant',-12,12,.1,0,'st'),c('mix','Mix',0,1,.01,1,'%'),c('output','Output',-12,6,.25,0,'dB')]),
+ forgetune:fx('FORGE TUNE','PITCH CORRECTION','Corrige la justesse de la voix vers la gamme choisie. Retune à 0 ms donne l’effet autotune dur des voix rap, rage et trap ; 20 à 60 ms une correction plus naturelle. La correction se fait par périodes de la voix (PSOLA), ce qui garde son timbre. Key et Scale suivent par défaut la tonalité de la session (barre de transport). Les consonnes et les souffles passent sans traitement. Latence ≈ 43 ms, compensée.',[
+  c('key','Key',0,12,1,12,'tkey'),c('scale','Scale',0,3,1,3,'tscale'),c('speed','Retune',0,400,1,0,'ms'),c('amount','Amount',0,1,.01,1,'%'),c('mix','Mix',0,1,.01,1,'%'),c('output','Output',-12,6,.25,0,'dB')])
 };
 // Hardware engravings are six characters at most.
 export const FORGE_PRESETS={
@@ -95,4 +100,5 @@ FORGE_PRESETS.forgeflange=[['Avion classique',{rate:.15,depth:.8,delay:2.5,feedb
 FORGE_PRESETS.forgeinflate=[['Master léger',{effect:.3,curve:0,clip:1}],['Bus batterie',{effect:.6,curve:20,clip:1}],['808 plein',{input:2,effect:.7,curve:-20,clip:1,output:-1}],['Voix présente',{effect:.35,curve:10,clip:1}],['Maximum',{input:3,effect:1,curve:30,clip:1,output:-.5}]];
 FORGE_PRESETS.forgeott=[['Classique 40 %',{depth:.4}],['Voix rage dense',{depth:.35,time:.2,upward:.8,downward:1,highGain:1.5,output:-1}],['Synthé hyperpop',{depth:.7,time:.15,input:2,output:-3}],['808 et basses',{depth:.3,time:.5,upward:.4,downward:1,highGain:-3}],['Doux sur le master',{depth:.12,time:.6,upward:.6,downward:.8}],['Écrasé à 100 %',{depth:1,time:.1,output:-4}]];
 FORGE_PRESETS.forgealter=[['Voix grave naturelle',{pitch:-5,formant:0}],['Voix grave et sombre',{pitch:-7,formant:-3}],['Ad-lib aigu naturel',{pitch:7,formant:0}],['Petite voix (écureuil)',{pitch:7,formant:5}],['Même note, voix plus grave',{pitch:0,formant:-4}],['Même note, voix plus fine',{pitch:0,formant:4}],['Doublage octave basse',{pitch:-12,formant:0,mix:.4}]];
-export const FORGE_PACK={name:'FORGE',label:'FORGE / DYNAMIQUE & RYTHME',color:'#d08a4e',description:'Transitoires, multibande, compression destructrice, trémolo rythmique, saturation multibande, écho granulaire, rider de niveau, basse psychoacoustique, clipper, réduction de bruit, couleur rétro, flanger, inflator, compression multibande vers le haut et vers le bas, et pitch/formant.',modules:Object.keys(FORGE_EFFECTS),instruments:[]};
+FORGE_PRESETS.forgetune=[['Autotune dur (rap / rage)',{speed:0,amount:1}],['Trap moderne',{speed:12,amount:1}],['Naturel',{speed:45,amount:.85}],['Très léger',{speed:120,amount:.6}],['Chromatique dur',{scale:2,speed:0,amount:1}],['Mélodie, tonalité de la session',{key:12,scale:3,speed:20,amount:1}]];
+export const FORGE_PACK={name:'FORGE',label:'FORGE / DYNAMIQUE & RYTHME',color:'#d08a4e',description:'Transitoires, multibande, compression destructrice, trémolo rythmique, saturation multibande, écho granulaire, rider de niveau, basse psychoacoustique, clipper, réduction de bruit, couleur rétro, flanger, inflator, compression multibande vers le haut et vers le bas, pitch/formant et correction de justesse.',modules:Object.keys(FORGE_EFFECTS),instruments:[]};
