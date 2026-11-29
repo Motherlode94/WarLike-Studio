@@ -38,3 +38,4 @@ jobs:
           node tests/loop-record-browser.mjs
           node tests/tempo-map-browser.mjs
           node tests/beat-analysis-browser.mjs
+          node tests/clip-move-browser.mjs

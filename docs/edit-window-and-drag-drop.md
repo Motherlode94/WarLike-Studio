@@ -79,3 +79,24 @@ les messages qui citent une mesure (« mesure 13 ») comptent encore en 4/4 ; le
 Règles : `tests/view-options.test.mjs`, `tests/drag-drop.test.mjs`, `tests/midi-file.test.mjs`, `tests/loop-record.test.mjs`, `tests/tempo-map.test.mjs`.
 Chromium : `tests/view-options-browser.mjs`, `tests/drag-drop-browser.mjs` (vrais glissers à la souris), `tests/midi-solo-browser.mjs`,
 `tests/loop-record-browser.mjs` (capture réelle sur deux passages et demi), `tests/tempo-map-browser.mjs` (instants des coups en lecture et dans le rendu).
+
+## Déplacer un clip sans le décaler
+
+- **Changer de piste garde le temps.** Quand un clip est glissé vers une autre piste, la dérive latérale de la main
+  (moins de 28 px) est ignorée : le clip atterrit exactement à sa position d'origine, sans même être recalé sur la
+  grille. Un vrai mouvement horizontal reste pris en compte. **Maj** verrouille le temps quelle que soit la distance.
+- Le clip suit le pointeur sur la piste visée et une étiquette indique la piste, la position et l'écart en ms
+  (ou « temps verrouillé »).
+- **Slip aimanté** : sans grille, le début ou la fin du clip accroche les bords des clips voisins, le curseur de
+  lecture et le début de session (8 px). **Ctrl** déplace librement.
+- **Nudge** (← / →) : Slip 10 ms, Maj 100 ms, Alt 1 ms ; Grid un pas de grille, Maj une mesure, Alt 10 ms.
+
+## Presets mesurés (voix et master)
+
+Les presets marqués « MESURÉ » sont calés sur le son réel au moment où on les applique (`dist/real-presets.js`) :
+
+- **Voix** : la voix brute est mesurée, le seuil du compresseur et des dé-esseurs se place par rapport à son niveau,
+  le gain de rattrapage compense ce que le compresseur retire, puis le dernier étage ramène la chaîne au niveau de la
+  voix brute. Le message annonce ce qui a changé (présence, air, dynamique) et l'écart de niveau s'il en reste un.
+- **Master** : le passage le plus fort est mesuré, puis le gain et le limiteur sont réglés pour atteindre la cible
+  LUFS du preset ; le message donne le niveau mesuré et la crête vraie obtenus.
