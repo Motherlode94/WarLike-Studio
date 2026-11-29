@@ -6,16 +6,22 @@
 //   the tone, the dynamics and the space, and the result is reported in dB;
 // - a master chain is driven to its loudness target with a true-peak ceiling.
 // Pure data and helpers; app.js renders the audio and applies the correction.
+import {averageSpectrum,bandLevel,toneProfile,toneMatchEq} from './vocal-tone.js';
 const stage=(id,values)=>({id,values});
+// First stage of the vocal chains: a six-band EQ set from the measured tone of the take (see vocal-tone.js).
+export const TONE_STAGE='vectoreq';
 // Last stage of every vocal chain: a neutral tilt EQ whose output is the level-match trim.
 export const TRIM_STAGE='tilteq';
 // `press` is how far below the measured loudness of the raw voice the compressor threshold is set: the same preset
 // then compresses a quiet take and a loud take alike. De-essers follow the same measurement.
-const vocal=(id,name,description,stages,extra={})=>({id:'real-'+id,name,genre:'Vocal',category:'Voix',description,real:true,calibrate:'level',press:5,stages:[...stages.map(([effect,values])=>stage(effect,values)),stage(TRIM_STAGE,{tilt:0,pivot:1000,mix:1,output:0})],...extra});
+const vocal=(id,name,description,stages,extra={})=>({id:'real-'+id,name,genre:'Vocal',category:'Voix',description,real:true,calibrate:'level',press:5,tone:true,stages:[...(extra.tone===false?[]:[stage(TONE_STAGE,toneMatchEq(null))]),...stages.map(([effect,values])=>stage(effect,values)),stage(TRIM_STAGE,{tilt:0,pivot:1000,mix:1,output:0})],...extra});
 export const REAL_VOCAL_PRESETS=Object.freeze([
  vocal('clear-pop','VOIX CLAIRE · POP','Voix nette et brillante : grave nettoyé, 3 à 6 dB de compression, présence et air relevés, plate courte.',[
   ['voxclean',{highpass:95,threshold:-28,range:5}],['vectorcomp',{threshold:-24,ratio:3.5,attack:12,release:140,knee:10,mix:1,output:4}],
   ['voxaireq',{highpass:90,presenceFreq:3800,presence:3.5,airFreq:12500,air:5}],['sibil',{frequency:6800,threshold:-28,range:7}],['exospace',{predelay:35,decay:1.4,damping:7000,width:.9,mix:.14}]],{press:5}),
+ vocal('studio-lead','CHAÎNE STUDIO · LEAD','Montage de studio complet : égalisation sur ta prise, deux compresseurs en série (rapide 4:1 puis lent 2,5:1), dé-esseur, présence et air, saturation légère. L’espace vient de retours partagés créés avec le preset : plate, slap, délai et compression parallèle.',[
+  ['voxclean',{highpass:90,range:4}],['vectorcomp',{threshold:-24,ratio:4,attack:3,release:60,knee:4,mix:1,output:3}],['circuitbus',{threshold:-20,ratio:2.5,attack:30,release:300,knee:12,mix:1,output:1}],
+  ['sibil',{frequency:7000,threshold:-28,range:6}],['voxaireq',{highpass:80,presenceFreq:4000,presence:2,airFreq:11000,air:3,mix:1}],['circuitcolor',{drive:4,bias:.1,tone:14000,mix:.25,output:0}]],{press:6,glue:2,studio:true}),
  vocal('rap-front','RAP DEVANT · TRAP','Voix collée devant le beat : compression rapide 5:1, saturation parallèle, médiums creusés, présence +4,5 dB, écho court qui s’efface sous la voix.',[
   ['voxclean',{highpass:105,range:4}],['vectorcomp',{threshold:-26,ratio:5,attack:6,release:90,knee:6,mix:1,output:5}],['circuitcolor',{drive:8,bias:.2,tone:14000,mix:.4,output:-1}],
   ['circuiteq',{lowFreq:120,low:-2,bodyFreq:350,body:-2.5,presenceFreq:3200,presence:4.5,airFreq:10000,air:3}],['sibil',{threshold:-27,range:6}],['alterecho',{beats:.5,feedback:.22,tone:4200,duck:.8,mix:.12}]],{press:9}),
@@ -32,7 +38,7 @@ export const REAL_VOCAL_PRESETS=Object.freeze([
   ['voxclean',{highpass:130,range:4}],['vectorcomp',{threshold:-24,ratio:3,mix:1,output:3}],['voxdoubler',{voices:4,detune:14,delay:30,width:1,mix:.45}],
   ['voxaireq',{presence:-1,air:3}],['exospace',{decay:3.2,width:1,mix:.3}]],{press:5}),
  vocal('telephone','TÉLÉPHONE · RADIO','Effet de passage : bande réduite à 450 Hz – 3,2 kHz, saturation franche, compression écrasée.',[
-  ['sculpt',{highpass:450,cutoff:3200,resonance:1.2}],['circuitcolor',{drive:14,bias:.25,tone:6000,mix:.7,output:-2}],['vectorcomp',{threshold:-28,ratio:6,attack:5,release:100,mix:1,output:5}]],{press:10}),
+  ['sculpt',{highpass:450,cutoff:3200,resonance:1.2}],['circuitcolor',{drive:14,bias:.25,tone:6000,mix:.7,output:-2}],['vectorcomp',{threshold:-28,ratio:6,attack:5,release:100,mix:1,output:5}]],{press:10,tone:false}),
  vocal('adlib-far','AD-LIBS LOINTAINS','Réponses placées derrière la voix : grave et aigu rabotés, écho long, grande réverbe.',[
   ['sculpt',{highpass:250,cutoff:7000,resonance:.7}],['vectorcomp',{threshold:-24,ratio:3,mix:1,output:3}],['alterecho',{beats:.75,feedback:.45,tone:3800,duck:.3,mix:.35}],['exospace',{predelay:60,decay:3.5,width:1,mix:.38}]],{press:5}),
  vocal('intimate','INTIME · CHUCHOTÉ','Voix très proche : compression forte à seuil bas, air +6 dB, sifflantes tenues, presque pas d’espace.',[
@@ -66,11 +72,13 @@ export function stemStats(channels,sampleRate){
  if(!blocks.length||!(peak>0))return null;
  const loudest=Math.max(...blocks.map(b=>b.s)),gate=loudest*1e-3,active=blocks.filter(b=>b.s>=gate),quiet=blocks.filter(b=>b.s<gate);
  const mean=list=>list.reduce((a,b)=>a+b.s,0)/Math.max(1,list.length),level=mean(active);
- const band=(lo,hi)=>{let y1=0,y2=0,acc=0;const a=Math.exp(-2*Math.PI*lo/sampleRate),b=Math.exp(-2*Math.PI*hi/sampleRate);for(let i=0;i<n;i++){const m=(L[i]+R[i])/2;y1=(1-b)*m+b*y1;y2=(1-a)*y1+a*y2;const v=y1-y2;acc+=v*v;}return acc/n;},whole=blocks.reduce((a,b)=>a+b.s,0)/blocks.length;
+ // Bands are read on an FFT: simple filters leak so much that a +6 dB shelf looked like +0,1 dB.
+ const spectrum=averageSpectrum([L,R],sampleRate),total=spectrum?bandLevel(spectrum,60,16000):0,band=(lo,hi)=>spectrum?bandLevel(spectrum,lo,hi):0,whole=total;
  const round=v=>Math.round(v*10)/10,levels=active.map(b=>db(b.s)).sort((x,y)=>x-y),at=q=>levels[Math.min(levels.length-1,Math.floor(q*levels.length))];
  // range: how far apart the quiet and the loud syllables are (10th to 95th percentile); compression narrows it.
  return {loudness:round(db(level)),peak:round(20*Math.log10(peak)),crest:round(20*Math.log10(peak)-db(level)),range:round(at(.95)-at(.1)),
   bands:{low:round(db(band(60,250))-db(whole)),body:round(db(band(250,2000))-db(whole)),presence:round(db(band(2000,6000))-db(whole)),air:round(db(band(6000,16000))-db(whole))},
+  tone:toneProfile([L,R],sampleRate),
   width:round(db(active.reduce((a,b)=>a+b.side,0)/Math.max(1,active.length))-db(level)),space:quiet.length?round(db(mean(quiet))-db(level)):null};
 }
 // Trim that brings the processed voice back to the loudness of the unprocessed one.
@@ -89,7 +97,9 @@ export function describeChange(dry,wet){
 // Thresholds that follow the voice: the compressor sits `press` dB under the measured loudness, de-essers 8 dB under.
 export function adaptThresholds(preset,dryLoudness){
  const clamp=(v,lo,hi)=>Math.round(Math.max(lo,Math.min(hi,v))*10)/10;
- return {vectorcomp:{threshold:clamp(dryLoudness-(preset.press??5),-60,0)},sibil:{threshold:clamp(dryLoudness-8,-48,-6)},voxclean:{threshold:clamp(dryLoudness-8,-48,-6)}};
+ // Compressors detect peaks; syllables peak about 8 dB above the average level of a voice.
+ const peaks=dryLoudness+8;
+ return {vectorcomp:{threshold:clamp(peaks-(preset.press??5),-60,0)},...(Number.isFinite(preset.glue)?{circuitbus:{threshold:clamp(peaks-preset.glue,-60,0)}}:{}),sibil:{threshold:clamp(dryLoudness-8,-48,-6)},voxclean:{threshold:clamp(dryLoudness-8,-48,-6)}};
 }
 // Make-up for the compressor: the loudness it took away, within its output range.
 export const makeupFor=(dry,compressed,current=0,{min=-18,max=18}={})=>!dry||!compressed?current:Math.round(Math.max(min,Math.min(max,current+dry.loudness-compressed.loudness))*10)/10;

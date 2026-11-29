@@ -113,3 +113,28 @@ body[data-meter-map]:not([data-layout-profile=pt]) .pt-ruler-tick small,body[dat
 .clip-move-tip{position:fixed;z-index:4000;white-space:nowrap;background:#12161b;color:#fff;border:1px solid rgba(255,255,255,.22);padding:3px 8px;border-radius:3px;pointer-events:none;font:600 11px/1.4 ui-monospace,Menlo,monospace;box-shadow:0 4px 14px rgba(0,0,0,.4)}.clip-move-tip[hidden]{display:none}
 /* Track headers stay above everything that scrolls under them: clip fade handles, trim grips, readouts. */
 #trackRows .track-head{z-index:30}
+/* Réglage studio bar inside a plug-in window. */
+.studio-setting-bar{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--line,#68765c)}
+.studio-setting-bar label{display:grid;gap:3px;flex:1;min-width:200px;font-weight:600}
+.floating-plugin .studio-setting-bar select{min-height:29px;padding:4px 6px;font-size:11px;border-radius:4px;max-width:100%;border:1px solid var(--line,#68765c);background:var(--panel,#263129);color:var(--text,#eff3e7)}
+.studio-setting-bar small{flex-basis:100%;opacity:.75}
+/* Recording monitor: input meter, spectrum, waveform, mic return. */
+.mic-monitor-toggle{font:700 9px/1 system-ui,sans-serif;letter-spacing:.06em;min-width:54px;padding:0 6px}
+.mic-monitor-toggle.on{background:#2f6b4a;color:#eafff0;box-shadow:inset 0 -2px #7fe0a2}
+.record-monitor{position:fixed;z-index:3500;right:18px;top:128px;width:560px;max-width:calc(100vw - 24px);padding:12px 14px;background:#141a1f;color:#eef3ea;border:1px solid #d9534f;border-radius:6px;box-shadow:0 12px 34px rgba(0,0,0,.55);font:12px system-ui,sans-serif}
+.record-monitor[hidden]{display:none}
+.record-monitor header{display:flex;align-items:center;gap:10px;margin-bottom:8px}.record-monitor header strong{display:flex;align-items:center;gap:6px;color:#ff8a80;letter-spacing:.08em}
+.record-monitor header strong i{width:9px;height:9px;border-radius:50%;background:#ff4d43;animation:rm-blink 1s steps(2) infinite}@keyframes rm-blink{50%{opacity:.25}}
+.record-monitor header span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85}.record-monitor header output{font:600 14px ui-monospace,Menlo,monospace}
+.rm-meter{position:relative;height:16px;border-radius:3px;background:linear-gradient(90deg,#1f2a22 0 70%,#3a3520 70% 90%,#3d1f1c 90%);overflow:hidden}
+.rm-meter i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#49c27a,#b9d45a 78%,#ef6b5b);opacity:.85}
+.rm-meter b,.rm-meter em{position:absolute;top:0;bottom:0;width:2px;background:#fff}.rm-meter em{background:#ffb74d}
+.rm-readout{display:flex;align-items:baseline;gap:10px;margin:6px 0 8px}.rm-readout span:first-child{opacity:.6;letter-spacing:.08em;font-size:10px}.rm-readout output{font:700 18px ui-monospace,Menlo,monospace;min-width:92px}
+.rm-readout [data-level=ok]{color:#7fe0a2}.rm-readout [data-level=low]{color:#ffd166}.rm-readout [data-level=clip],.rm-readout [data-level=silent]{color:#ff8a80;font-weight:700}
+.record-monitor canvas{display:block;width:100%;background:#0c1013;border-radius:3px}.record-monitor canvas+canvas,.rm-scale+canvas{margin-top:6px}
+.rm-scale{display:flex;justify-content:space-between;font-size:9px;opacity:.55;margin-top:2px}
+.rm-monitor{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}.rm-monitor button{padding:6px 10px;border-radius:4px;border:1px solid #6b7a70;background:#222b26;color:inherit;font:600 12px system-ui;cursor:pointer}
+.rm-monitor button[aria-pressed=true]{background:#2f6b4a;border-color:#7fe0a2}.rm-monitor label{display:flex;align-items:center;gap:8px;flex:1;min-width:200px;font-size:11px;opacity:.9}.rm-monitor input{flex:1}
+.recording-live-clip{position:absolute;top:6px;bottom:6px;min-width:2px;background:rgba(217,60,52,.55);border:1px solid #ff6b60;border-radius:2px;z-index:5;pointer-events:none;overflow:hidden}
+.recording-live-clip canvas{position:absolute;inset:0;width:100%;height:100%}.recording-live-clip span{position:absolute;left:4px;top:2px;font:700 9px system-ui;color:#fff;white-space:nowrap}
+@media(max-width:700px){.record-monitor{left:8px;right:8px;top:auto;bottom:70px;width:auto}}

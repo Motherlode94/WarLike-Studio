@@ -100,3 +100,35 @@ Les presets marqués « MESURÉ » sont calés sur le son réel au moment où on
   voix brute. Le message annonce ce qui a changé (présence, air, dynamique) et l'écart de niveau s'il en reste un.
 - **Master** : le passage le plus fort est mesuré, puis le gain et le limiteur sont réglés pour atteindre la cible
   LUFS du preset ; le message donne le niveau mesuré et la crête vraie obtenus.
+
+### Ce que le mix d'une vraie session a corrigé (AMA SOUL)
+
+- **VOX LEVEL** baissait la voix de 4 à 16 dB sans rien rendre. Il restitue maintenant sa réduction moyenne
+  (suiveur de six secondes) : il égalise sans baisser.
+- **Tone match** (`dist/vocal-tone.js`) : les presets voix mesurés commencent par un égaliseur six bandes réglé
+  d'après le spectre FFT de la prise, vers une cible de voix lead équilibrée, en deux passes. Les graves ne sont
+  jamais relevés de plus de 3 à 4 dB. Sans objet pour l'effet Téléphone.
+- Les statistiques de bande passent par une FFT : les filtres simples d'avant faisaient lire +0,1 dB pour un
+  plateau de +6 dB.
+
+## Réglage studio dans le plugin
+
+Dans la fenêtre des plugins VECTOR EQ, VECTOR COMP, CIRCUIT BUS, GLUE, VOX LEVEL, VOX AIR EQ, SIBIL et VOX CLEAN,
+la barre **RÉGLAGE STUDIO** propose des presets par type de source et par genre (`dist/plugin-studio-setting.js`) :
+voix lead Pop, Afro / Amapiano, R&B / Soul, Rap / Trap, Drill, Rock, Gospel, chœurs, ad-libs, voix parlée.
+
+Un preset est un caractère (dureté et vitesse de compression, inclinaison du timbre), pas une liste de valeurs :
+« Mesurer la piste et régler » rend le son qui arrive au plugin, puis place le seuil sous les crêtes mesurées,
+règle l'égalisation d'après le spectre, cale le dé-esseur sur les sifflantes mesurées et rend le niveau en sortie.
+
+Le preset de chaîne **CHAÎNE STUDIO · LEAD** monte en plus le routage : bus voix, retours partagés plate, slap,
+délai et compression parallèle (`dist/vocal-studio.js`), avec des départs calés pour placer chaque retour à une
+distance connue sous la voix.
+
+## Voir et entendre pendant l'enregistrement
+
+`dist/record-monitor.js` : pendant toute la prise, un panneau affiche le niveau d'entrée (RMS, crête, crête
+retenue, avec un diagnostic : bon niveau, faible, sature, aucun signal), le spectre du micro de 40 Hz à 16 kHz et
+la forme d'onde qui défile ; la prise se dessine aussi en rouge sur sa piste. Le **retour micro** est un bouton
+RETOUR à côté du bouton d'enregistrement, et dans le panneau avec son niveau (−36 à −6 dB) : il s'active avant la
+prise ou pendant, sans passer par les réglages.

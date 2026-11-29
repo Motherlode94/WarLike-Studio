@@ -5,10 +5,10 @@ import {MIX_TEMPLATES,MASTER_TEMPLATES} from '../dist/mix-master-templates.js';
 
 const tone=(hz,gain,seconds=2,rate=44100)=>{const data=new Float32Array(rate*seconds);for(let i=0;i<data.length;i++)data[i]=Math.sin(2*Math.PI*hz*i/rate)*gain;return data;};
 test('measured presets are registered and end with the level trim',()=>{
- assert.equal(REAL_VOCAL_PRESETS.length,10);assert.equal(REAL_MASTER_PRESETS.length,6);
+ assert.equal(REAL_VOCAL_PRESETS.length,11);assert.equal(REAL_MASTER_PRESETS.length,6);
  for(const p of REAL_VOCAL_PRESETS){assert.ok(MIX_TEMPLATES.some(t=>t.id===p.id));assert.equal(p.real,true);assert.equal(p.calibrate,'level');assert.equal(p.stages.at(-1).id,TRIM_STAGE,p.id);assert.ok(Number.isFinite(p.press));}
  for(const p of REAL_MASTER_PRESETS){assert.ok(MASTER_TEMPLATES.some(t=>t.id===p.id));assert.equal(p.calibrate,'loudness');assert.ok(p.target.lufs<=-9&&p.target.lufs>=-16);assert.equal(p.target.truePeak,-1);}
- assert.equal(new Set([...REAL_VOCAL_PRESETS,...REAL_MASTER_PRESETS].map(p=>p.id)).size,16);
+ assert.equal(new Set([...REAL_VOCAL_PRESETS,...REAL_MASTER_PRESETS].map(p=>p.id)).size,17);
 });
 test('stemStats reads level and tone',()=>{
  const low=stemStats([tone(100,.25)],44100),high=stemStats([tone(6000,.25)],44100),quiet=stemStats([tone(100,.025)],44100);
@@ -21,7 +21,7 @@ test('level match, make-up and thresholds follow the measurement',()=>{
  assert.equal(levelMatchTrim({loudness:-18},{loudness:-40}),12,'bounded');
  assert.equal(makeupFor({loudness:-18},{loudness:-25},2),9);assert.equal(makeupFor({loudness:-18},{loudness:-60},0),18);assert.equal(makeupFor(null,null,3),3);
  const quiet=adaptThresholds({press:9},-30),loud=adaptThresholds({press:9},-12);
- assert.equal(quiet.vectorcomp.threshold,-39);assert.equal(loud.vectorcomp.threshold,-21);
+ assert.equal(quiet.vectorcomp.threshold,-31);assert.equal(loud.vectorcomp.threshold,-13);
  assert.equal(loud.vectorcomp.threshold-quiet.vectorcomp.threshold,18,'a quiet take and a loud take are compressed alike');
 });
 test('the report names what changed',()=>{

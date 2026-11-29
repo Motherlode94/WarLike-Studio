@@ -10,6 +10,8 @@ export function mountPluginCommandBar({root,body,panel,trackName,slot,canUndo,ca
   const presets=panel.querySelector('.suite-preset-bar');
   groupFactoryPresetOptions(findPluginControl(panel,'suitePreset'));
   primary.append(owner,presets);bar.append(primary,actions);
+  // Réglage studio (type / genre presets measured on the track) stays in view, right under the transport of the plug-in.
+  const studio=panel.querySelector('.studio-setting-bar');if(studio)bar.append(studio);
   const control=name=>findPluginControl(panel,name);
   for(const name of ['pluginPresetPrevious','pluginPresetNext']){
     const button=control(name);button.setAttribute('aria-label',button.textContent.trim());button.title=button.textContent.trim();button.textContent=name==='pluginPresetPrevious'?'←':'→';actions.append(button);
