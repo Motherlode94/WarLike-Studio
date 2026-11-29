@@ -61,6 +61,7 @@ import {NEW_GENRE_DEMOS,createGenreDemoSession} from './genre-demo-sessions.js';
 import {BEAT_DEMOS,createBeatDemoSession} from './beat-demo-sessions.js';
 import {completePublicDemoVocals} from './public-demo-completion.js';
 import {extendPublicDemoArrangement} from './public-demo-arrangements.js';
+import {arrangePublicDemoSong,producePublicDemoSong,songSummary} from './demo-song-composer.js';
 import {masterPublicDemo} from './demo-mastering.js';
 import {routeVocalFX} from './demo-vocal-fx.js';
 import {routeVocalSubgroups} from './demo-vocal-buses.js';
@@ -259,12 +260,15 @@ export async function launchPublicDemo(kind){
    demo.demoRevision=config.beat?demo.demoRevision:config.vocal||config.template?6:config.genre?1:3;
    const demoMedia=demo.vocalDemo?await createRecordedVocalDemoMedia(demo):[];
    if(kind==='trap'||kind==='trap808')extendPublicDemoArrangement(demo,kind);
+   // Every public demo is a complete song: form, written variations, then plugins and automation once the buses exist.
+   arrangePublicDemoSong(demo,kind);
    completePublicDemoVocals(demo);
    balancePublicDemo(demo);
    mixPublicDemoInstruments(demo);
    routePublicDemoGroups(demo);
    routeVocalSubgroups(demo);
    routeVocalFX(demo);
+   producePublicDemoSong(demo,kind);
    masterPublicDemo(demo,kind);
    setDemoPlaybackLevel(demo,kind,'public');
    stagePublicDemoMix(demo,kind);
@@ -284,9 +288,10 @@ export async function launchPublicDemo(kind){
    }
    $('modal').close();
    setView('arrange');fitTimeline();
-   if(demo.vocalDemo)engine.seek((kind==='trap'?8:4)*16); // Seek to first recorded verse.
+   // A song is heard from its intro to its ending: start at the top, without looping the session.
+   engine.seek(0);if(engine.loop)$('loop').click();
    updateTransport();
-   toast(demo.vocalDemo?'Démo '+config.label+' · voix humaines en anglais · COUPLET (mesure '+(kind==='trap'?'9':'5')+') · FX modifiables · '+demo.bars+' mesures. Appuie sur Lecture.':'Démo '+config.label+' chargée · '+demo.bpm+' BPM · '+demo.keyName+' · '+demo.bars+' mesures. Appuie sur Lecture.');
+   {const song=songSummary(demo),time=Math.floor(song.seconds/60)+':'+String(Math.round(song.seconds%60)).padStart(2,'0');toast('Démo '+config.label+' · morceau complet · '+demo.bars+' mesures · '+time+' · '+song.sections+' sections · '+song.plugins+' plugins'+(demo.vocalDemo?' · voix humaines en anglais':'')+'. Appuie sur Lecture.');}
  }catch(error){toast('Démo '+config.label+' indisponible : '+error.message);}
  finally{publicDemoOpening=false;document.querySelectorAll('[data-public-demo]').forEach(b=>b.disabled=false);}
 }

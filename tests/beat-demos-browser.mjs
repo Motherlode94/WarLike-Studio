@@ -113,13 +113,20 @@ try{
    assert(saved.project.tracks[5].clips.some(c=>Math.abs(c.start-1/48)<1e-9),
     'original microtiming must survive in an intro block');
   }else{
-   assert.equal(saved.project.bars,16);
-   assert.equal(bass?.clips.length,4);
-   assert.equal(saved.project.demoRevision,3);
+   // Every public beat is a complete song: form, written variations, plugins and automation.
+   const layout={drill:104,'trap-air':104,rage:88,funk:80}[kind],bars=saved.project.bars;
+   assert.equal(bars,layout,kind+' must be laid out as a full song');
+   assert.equal(saved.project.fullSong,true);assert.equal(saved.project.demoSong,1);
+   assert.ok(bars*240/saved.project.bpm>=130,'a song lasts more than two minutes');
+   assert.ok(saved.project.sections.length>=7&&/INTRO/.test(saved.project.sections[0].name)&&/OUTRO/.test(saved.project.sections.at(-1).name));
+   assert.ok(bass?.clips.length>=16,'the bass plays through the song');
+   for(const track of saved.project.tracks)for(const clip of track.clips)assert(clip.start>=0&&clip.start+clip.length<=bars+1e-7,'out-of-range clip');
+   assert.ok(saved.project.tracks.filter(t=>Object.keys(t.automation?.curves||{}).length).length>=5,'automation is written on tracks and buses');
+   assert.ok(saved.project.tracks.some(t=>t.inserts?.some(id=>id&&/^forge/.test(id))),'FORGE plugins are used');
   }
-  if(kind==='drill')assert.ok(saved.project.tracks[1].clips[1].notes.some(n=>n.slide===12));
-  if(kind==='drill')assert.equal(saved.project.tracks[5].clips[1].start,4+1/32);
-  if(kind==='trap-air'){assert.ok(Math.abs(saved.project.tracks[5].clips[0].start-1/48)<1e-9);assert.ok(Math.abs(saved.project.tracks[5].clips[1].start-1/24)<1e-9);}
+  if(kind==='drill')assert.ok(saved.project.tracks[1].clips.some(c=>c.notes.some(n=>n.slide===12)),'808 slides survive');
+  if(kind==='drill')assert.ok(saved.project.tracks[5].clips.some(c=>Math.abs(c.start%4-1/32)<1e-9),'hi-hat microtiming survives');
+  if(kind==='trap-air'){assert.ok(saved.project.tracks[5].clips.some(c=>Math.abs(c.start%4-1/48)<1e-9));assert.ok(saved.project.tracks[5].clips.some(c=>Math.abs(c.start%4-1/24)<1e-9));}
   await page.locator('#projectInput').setInputFiles(path);
   await page.waitForFunction(()=>document.getElementById('toast')?.textContent.includes('Projet importé et sauvegardé.'));
   await page.reload({waitUntil:'load'});await page.locator('[data-project-open]').first().waitFor({state:'visible'});

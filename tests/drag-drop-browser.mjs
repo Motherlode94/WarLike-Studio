@@ -63,12 +63,16 @@ try{
 
  // Clip from the session list to another instrument track, at the bar under the pointer.
  await page.locator('#showTrackList').click();await page.waitForTimeout(300);
- const listed=page.locator('[data-sidebar-clip]').nth(4),target=rows().nth(3),lane=target.locator('.track-lane');
+ // A clip of the third track (a note clip) goes to the fourth track, another instrument.
+ const sourceTrack=await rows().nth(2).getAttribute('data-track'),listed=page.locator(`[data-sidebar-clip][data-sidebar-track="${sourceTrack}"]`).first(),target=rows().nth(3),lane=target.locator('.track-lane');
+ const sessionBars=Number(await page.locator('#bars').inputValue());
  const count=await target.locator('.clip').count(),box=await lane.boundingBox();
- const marker=await drag(listed,lane,{position:{x:box.width*.8,y:30},read:()=>page.locator('.dnd-marker').isVisible()});
- assert.equal(marker,true,'a marker shows where the clip will land');
+ // A full song is wider than the window: the drop goes 500 px into the lane, which is on screen.
+ const dropX=500,landing=Math.floor(Math.round(dropX/box.width*sessionBars*16)/16)+1;
+ const marker=await drag(listed,lane,{position:{x:dropX,y:30},hold:200,read:async()=>({shown:await page.locator('.dnd-marker').isVisible(),hint:await page.locator('.dnd-hint').innerText()})});
+ assert.equal(marker.shown,true,'a marker shows where the clip will land: '+marker.hint);
  assert.equal(await target.locator('.clip').count(),count+1,'the clip is copied onto the track');
- assert.match(await toast(),/placé sur .* mesure 13/,'80 % of a 16-bar lane snaps to bar 13');
+ assert.match(await toast(),new RegExp('placé sur .* mesure '+landing+'\\.'),'the clip lands on the bar under the pointer: '+landing);
  await page.keyboard.press('Control+z');await page.waitForTimeout(400);
  assert.equal(await target.locator('.clip').count(),count,'one undo removes the dropped clip');
 
@@ -150,5 +154,5 @@ try{
   assert.match(await page.locator('.rack-channel').nth(1).locator('.rack-channel-name small').innerText(),/GRAND/,'the channel shows its new instrument');
  }
  assert.deepEqual(errors,[],'no page error');
- console.log('PASS drag and drop: effect to track and to insert, instrument to new and existing track, session clip to bar 13, spring-loaded Mix tab, insert move / Alt copy, refusals, effect and instrument presets, Channel Rack');
+ console.log('PASS drag and drop: effect to track and to insert, instrument to new and existing track, session clip to the bar under the pointer, spring-loaded Mix tab, insert move / Alt copy, refusals, effect and instrument presets, Channel Rack');
 }finally{await browser.close();}

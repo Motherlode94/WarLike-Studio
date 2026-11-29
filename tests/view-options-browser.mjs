@@ -47,7 +47,7 @@ try{
  // Ctrl+wheel zooms around the pointer.
  const before=await scroll();
  await page.mouse.move(1000,500);await page.keyboard.down('Control');
- for(let i=0;i<5;i++){await page.mouse.wheel(0,-200);await page.waitForTimeout(60);}
+ for(let i=0;i<14;i++){await page.mouse.wheel(0,-200);await page.waitForTimeout(60);}
  await page.keyboard.up('Control');await page.waitForTimeout(200);
  const zoomed=await scroll(),box=await page.locator('#timelineScroll').boundingBox(),pointer=1000-box.x;
  assert.ok(zoomed.lane>before.lane*3,'Ctrl+wheel zooms the timeline in');

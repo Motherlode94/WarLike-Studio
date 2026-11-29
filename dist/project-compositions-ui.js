@@ -14,7 +14,7 @@ export function compositionGenre(style=''){
  return 'Autres';
 }
 export const COMPOSITION_GENRES=['Trap','R&B','Pop','Afro · Rumba','Rock','Autres'];
-const DEMO_GROUPS=[['voices','🎙 Avec voix','Voix humaines enregistrées, chaîne vocale WarLike modifiable.'],['beats','Beats','Instrumentaux prêts à poser une voix.'],['short','Démos courtes par genre','Un aperçu rapide de chaque style.']];
+const DEMO_GROUPS=[['voices','🎙 Avec voix','Morceaux complets avec voix humaines enregistrées, chaîne vocale WarLike modifiable.'],['beats','Beats','Instrumentaux complets, de l’intro à la fin, prêts à poser une voix.'],['short','Morceaux par genre','Un morceau complet par style, à ouvrir et à modifier.']];
 
 export function mountProjectCompositions(root,{stop,sync,publicDemos=[]}){
  // One place for every demo: vocal demos and beats first, then the full compositions by genre.

@@ -22,7 +22,9 @@ try{
  assert.equal(midi.bpm,138,'the file carries the session tempo');
  assert.equal(midi.tracks.length,6,'the six instrument tracks of the demo are exported, audio and buses are not');
  assert.equal(midi.tracks[0].drums,true);assert.ok(midi.tracks.every(t=>t.notes.length>0));
- assert.ok(Math.max(...midi.tracks.flatMap(t=>t.notes.map(n=>n.step+n.len)))<=16*16+.01,'notes stay inside the 16-bar session');
+ const bars=Number(await page.locator('#bars').inputValue());
+ assert.ok(bars>=76,'the demo is a full song');
+ assert.ok(Math.max(...midi.tracks.flatMap(t=>t.notes.map(n=>n.step+n.len)))<=bars*16+.01,'notes stay inside the session');
  assert.match(await toast(),/MIDI exporté · 6 pistes · 138 BPM/);
 
  // Import the same file: one new track per MIDI track, notes kept.

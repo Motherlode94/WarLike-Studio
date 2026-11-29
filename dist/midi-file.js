@@ -36,7 +36,9 @@ export function trackEvents(project,track){
    each(n.step,n.len||1,(local,len)=>out.push({step:start+local,len,midi:Math.round(n.midi),velocity:n.velocity??1}));
   }
  }
- return out.sort((a,b)=>a.step-b.step||a.midi-b.midi);
+ // The same note twice on the same tick (a grid step under a programmed hit) is written once, at the louder velocity.
+ const unique=new Map();for(const e of out){const key=e.midi+':'+Math.round(e.step*STEP_TICKS),held=unique.get(key);if(!held||e.velocity>held.velocity)unique.set(key,e);}
+ return [...unique.values()].sort((a,b)=>a.step-b.step||a.midi-b.midi);
 }
 export function encodeMidi(project){
  const bpm=Math.max(20,Math.min(400,Number(project.bpm)||120)),us=Math.round(60000000/bpm);
