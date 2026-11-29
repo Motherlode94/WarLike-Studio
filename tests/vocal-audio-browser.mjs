@@ -55,7 +55,17 @@ try{
    assert(starts.some(start=>start>=24&&start<32),'Chorus must reuse its licensed recording');
    assert(starts.every(start=>start>=8&&start<92),'No vocals during intro/outro');
    assert(lead.clips.every(c=>c.derivedRepeat&&c.gainDb<=-7&&c.fadeIn>=.035&&c.fadeOut>=.055),'Vocal repeats need gain staging and smooth fades');
-  }else assert.deepEqual(starts,[4,8,12]);
+  }else{
+   // Every vocal demo is a complete song: the three licensed recordings are re-used across verses and choruses.
+   const sections=saved.project.sections,verse=sections.find(x=>/COUPLET/.test(x.name)),outro=sections.at(-1);
+   assert.equal(saved.project.fullSong,true);assert.ok(saved.project.bars>=76,'a vocal demo is a full song');
+   assert.ok(/INTRO/.test(sections[0].name)&&/OUTRO/.test(outro.name));
+   assert.equal(Math.min(...starts),verse.start,'the first sung line opens the first verse');
+   assert.ok(starts.every(start=>start>=verse.start&&start<outro.start),'no vocals during intro or outro');
+   assert.ok(sections.filter(x=>/REFRAIN/.test(x.name)).every(x=>starts.includes(x.start)),'every chorus is sung');
+   assert.equal(new Set(lead.clips.map(c=>c.audioId)).size,3,'verse A, verse B and chorus recordings are all used');
+   assert.ok(lead.clips.every(c=>c.fadeIn>=.02&&c.fadeOut>=.04),'repeats are faded');
+  }
   // Downloaded projects contain actual media, rather than hosted URL references.
   assert.ok(saved.assets.every(a=>Buffer.from(a.data,'base64').length>4096));
   if(kind==='vox-rnb'){
