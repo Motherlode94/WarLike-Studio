@@ -25,6 +25,7 @@ import {mountCircuitBus,updateCircuitBusFaces} from './circuit-bus-face.js';
 import {mountVoxLevel,updateVoxLevelFaces} from './vox-level-face.js';
 import {mountVoxClean,updateVoxCleanFaces} from './vox-clean-face.js';
 import {mountVoxTune,updateVoxTuneFaces} from './vox-tune-face.js';
+import {mountForgeDisplay,FORGE_DISPLAY_KINDS} from './forge-displays.js';
 import {mountVoxAir,updateVoxAirFaces} from './vox-air-face.js';
 import {mountVoxAmbience,updateVoxAmbienceFaces} from './vox-ambience-face.js';
 import {mountVoxMic} from './vox-mic-face.js';
@@ -1490,6 +1491,7 @@ function renderPluginView(instance){
   if(effectType(id)==='voxmicmodel')mountVoxMic(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id]});
   if(effectType(id)==='voxambience')mountVoxAmbience(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id]});
   if(effectType(id)==='voxaireq')mountVoxAir(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id]});
+  if(FORGE_DISPLAY_KINDS[effectType(id)])mountForgeDisplay(panel,{id,state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getStage:()=>engine.channels.get(trackId)?.stages?.[id],trackKey:()=>({key:project.pianoKey??9,scale:{major:1,chromatic:2}[project.pianoScale]??0})});
   if(effectType(id)==='voxtune')mountVoxTune(panel,{checkpoint,state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getStage:()=>engine.channels.get(trackId)?.stages?.[id]});
   if(effectType(id)==='voxclean')mountVoxClean(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getStage:()=>engine.channels.get(trackId)?.stages?.[id]});
   if(effectType(id)==='voxlevel')mountVoxLevel(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getStage:()=>engine.channels.get(trackId)?.stages?.[id]});

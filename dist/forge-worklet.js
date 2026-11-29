@@ -143,8 +143,10 @@ function fft(re,im,inverse){const n=re.length;for(let i=1,j=0;i<n;i++){let bit=n
   for(let len=2;len<=n;len<<=1){const ang=2*Math.PI/len*(inverse?1:-1),wr=Math.cos(ang),wi=Math.sin(ang);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let j=0;j<len/2;j++){const a=i+j,b=a+len/2,tr=re[b]*cr-im[b]*ci,ti=re[b]*ci+im[b]*cr;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;const nr=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=nr;}}}
   if(inverse)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n;}}
 class ForgeClean extends AudioWorkletProcessor{
+  // 48 log-spaced bands (40 Hz–20 kHz) of the learnt noise floor, the signal and the gain, for the face.
+  report(){const c=this.ch[0],B=CLEAN_N/2+1,bands=48,noise=[],signal=[],gain=[];for(let b=0;b<bands;b++){const lo=Math.max(1,Math.floor(40*2**(b*9/bands)/sampleRate*CLEAN_N)),hi=Math.max(lo+1,Math.min(B,Math.floor(40*2**((b+1)*9/bands)/sampleRate*CLEAN_N)));let nn=0,ss=0,gg=0;for(let k=lo;k<hi;k++){nn+=c.noise[k];ss+=c.ps[k];gg+=c.gain[k];}const w=hi-lo;noise.push(10*Math.log10(nn/w+1e-20));signal.push(10*Math.log10(ss/w+1e-20));gain.push(20*Math.log10(gg/w+1e-9));}this.port.postMessage({type:'forge-clean',noise,signal,gain});}
   static get parameterDescriptors(){const k=(name,def,min,max)=>({name,defaultValue:def,minValue:min,maxValue:max,automationRate:'k-rate'});return [k('reduction',12,0,30),k('sensitivity',3,-6,12),k('smooth',.5,0,1),k('learn',0,0,1)];}
-  constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;};
+  constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;if(e.data?.type==='forge-monitor')this.monitor=e.data.enabled===true;};
     const N=CLEAN_N,B=N/2+1;this.win=Float32Array.from({length:N},(_,i)=>Math.sqrt(.5-.5*Math.cos(2*Math.PI*i/N)));
     this.ch=[0,1].map(()=>({inp:new Float32Array(N),w:0,out:new Float32Array(N+CLEAN_H),fill:0,ps:new Float32Array(B),noise:new Float32Array(B),gain:new Float32Array(B).fill(1),frames:0}));
     this.re=new Float32Array(N);this.im=new Float32Array(N);this.g=new Float32Array(B);
@@ -172,6 +174,7 @@ class ForgeClean extends AudioWorkletProcessor{
         // inp holds the last N input samples; out[0..H) is the finished block delayed by N.
         output[ci][i]=c.out[this.pos];c.inp[c.w]=x;c.w=(c.w+1)%CLEAN_N;}
       if(++this.pos===CLEAN_H){this.pos=0;for(let ci=0;ci<nc;ci++)this.frame(this.ch[ci],red,sens,smooth,frozen);}
+      if(this.monitor&&this.pos===0&&(this.reportFrames=(this.reportFrames||0)+1)%24===0)this.report();
     }
     return this.alive;
   }
@@ -228,7 +231,7 @@ class ForgeFlange extends AudioWorkletProcessor{
 // 3:1 (max +24 dB, fading out toward −72 dBFS so silence is not pulled up).
 class ForgeOttBand extends AudioWorkletProcessor{
   static get parameterDescriptors(){const k=(name,def,min,max)=>({name,defaultValue:def,minValue:min,maxValue:max,automationRate:'k-rate'});return [k('time',.3,0,1),k('upward',1,0,1),k('downward',1,0,1),k('attackMs',3,.1,50),k('releaseMs',80,5,2000)];}
-  constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;};this.env=0;this.gDb=0;}
+  constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;if(e.data?.type==='forge-monitor')this.monitor=e.data.enabled===true;};this.env=0;this.gDb=0;this.count=0;}
   process(inputs,outputs,params){
     const input=inputs[0],output=outputs[0];if(!input.length)return this.alive;
     const t=params.time[0],up=params.upward[0],down=params.downward[0],n=input[0].length,ch=Math.min(input.length,output.length);
@@ -242,6 +245,7 @@ class ForgeOttBand extends AudioWorkletProcessor{
       this.gDb=target+(this.gDb-target)*smooth;const g=10**(this.gDb/20);
       for(let c=0;c<ch;c++)output[c][i]=input[c][i]*g;
     }
+    this.count+=n;if(this.monitor&&this.count>=1600){this.count=0;this.port.postMessage({type:'forge-ott',gainDb:this.gDb,levelDb:20*Math.log10(this.env+1e-9)});}
     return this.alive;
   }
 }
@@ -299,7 +303,7 @@ const TUNE_LATENCY=2048,TUNE_RING=8192,TUNE_SCALES=[[0,2,3,5,7,8,10],[0,2,4,5,7,
 function tuneTarget(midi,key,scale){const set=TUNE_SCALES[scale]||TUNE_SCALES[2];let best=midi,dist=1e9;for(let n=Math.floor(midi)-12;n<=Math.ceil(midi)+12;n++){if(!set.includes(((n-key)%12+12)%12))continue;const d=Math.abs(n-midi);if(d<dist){dist=d;best=n;}}return best;}
 class ForgeTune extends AudioWorkletProcessor{
   static get parameterDescriptors(){const k=(name,def,min,max)=>({name,defaultValue:def,minValue:min,maxValue:max,automationRate:'k-rate'});return [k('key',0,0,11),k('scale',0,0,2),k('speed',0,0,400),k('amount',1,0,1)];}
-  constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;};
+  constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;if(e.data?.type==='forge-monitor')this.monitor=e.data.enabled===true;};
     this.inp=[new Float32Array(TUNE_RING),new Float32Array(TUNE_RING)];this.acc=[new Float32Array(TUNE_RING),new Float32Array(TUNE_RING)];
     this.n=0;this.nextSynth=0;this.ana=0;this.period=0;this.voiced=false;this.cents=0;this.pmax=Math.ceil(sampleRate/80);this.pmin=Math.floor(sampleRate/900);
     this.dec=new Float32Array(512);this.yin=new Float32Array(Math.ceil(this.pmax/2)+2);this.detected=0;}
@@ -311,10 +315,11 @@ class ForgeTune extends AudioWorkletProcessor{
     let voiced=false,tau=0;
     if(energy/512>1e-6){let run=0;y[0]=1;for(let t=1;t<=maxT;t++){let s=0;for(let j=0;j<W;j++){const df=d[j]-d[j+t];s+=df*df;}run+=s;y[t]=run>0?s*t/run:1;}
       for(let t=minT;t<maxT;t++)if(y[t]<.15){while(t+1<maxT&&y[t+1]<y[t])t++;const a=y[t-1],b=y[t],c=y[t+1],den=a-2*b+c;tau=t+(den?.5*(a-c)/den:0);voiced=true;break;}}
-    this.voiced=voiced;if(!voiced){this.cents=0;return;}
+    this.voiced=voiced;if(!voiced){this.cents=0;if(this.monitor&&this.n%2048===0)this.port.postMessage({type:'forge-tune',frequency:0});return;}
     const period=tau*2,f=sampleRate/period,midi=69+12*Math.log2(f/440),target=tuneTarget(midi,key,scale),want=(target-midi)*100*amount;
     this.period=this.period?.5*this.period+.5*period:period;this.detected=f;
     const k=speed<=0?1:1-Math.exp(-256/(speed/1000*sampleRate));this.cents+=(want-this.cents)*k;
+    if(this.monitor&&this.n%2048===0)this.port.postMessage({type:'forge-tune',frequency:f,midi,target,cents:this.cents});
   }
   process(inputs,outputs,params){
     const input=inputs[0],output=outputs[0];if(!input.length)return this.alive;
