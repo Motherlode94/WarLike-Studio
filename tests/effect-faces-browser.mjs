@@ -12,9 +12,11 @@ const ids=Object.keys(EFFECTS);
 const report=[];
 for(const id of ids)assert.ok(EFFECTS[id],id+' missing native processor');
 const project=emptyProject();project.name='Individual effect faces QA';
-project.tracks=ids.map((id,i)=>{
- const track=createContentTrack('lead');track.id='fxface'+i;track.name='FX '+id;
- placeInsert(track,0,id);return track;
+// Sessions hold 64 tracks at most: past that, effects share tracks two per strip (inserts A and B).
+const perTrack=ids.length>64?2:1,slotOf=i=>Math.floor(i/perTrack);
+project.tracks=[];ids.forEach((id,i)=>{
+ let track=project.tracks[slotOf(i)];if(!track){track=createContentTrack('lead');track.id='fxface'+slotOf(i);track.name='FX '+id;project.tracks.push(track);}
+ placeInsert(track,i%perTrack,id);
 });
 const browser=await chromium.launch({headless:true});
 const errors=[];
@@ -31,7 +33,7 @@ try{
  await page.locator('#modal').waitFor({state:'hidden'});
  await page.locator('[data-view="mixer"]').click();
  for(const [i,id] of ids.entries()){
-  const track='fxface'+i,spec=effectFace(id,EFFECTS[id]);
+  const track='fxface'+slotOf(i),spec=effectFace(id,EFFECTS[id]);
   const strip=page.locator('#mixerView [data-mixer-track="'+track+'"]');
   const open=strip.locator('[data-plugin-open="'+id+'"],[data-insert-open="'+id+'"]').first();
   await open.evaluate(n=>{
@@ -86,7 +88,7 @@ try{
  }
  await resizeStudio(page,{width:390,height:844});
  // Verify an independent effect panel fits mobile width and retains its native inputs.
- const prismTrack='fxface'+ids.indexOf('prism');
+ const prismTrack='fxface'+slotOf(ids.indexOf('prism'));
  const button=page.locator('#mixerView [data-mixer-track="'+prismTrack+'"] [data-plugin-open="prism"],#mixerView [data-mixer-track="'+prismTrack+'"] [data-insert-open="prism"]').first();
  await button.click();
  const mobile=page.locator('.floating-plugin[data-plugin-track="'+prismTrack+'"]');
