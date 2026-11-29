@@ -24,10 +24,11 @@ const INFLATE_SPAN=2;
 export function inflateTransfer(u,effect,curve,clip){const a=Math.abs(u),sg=Math.sign(u);if(a>1)return clip?sg:u;const t=Math.max(-1,Math.min(1,curve/50)),s=Math.sin(Math.PI*u/2),h=t>=0?(1-t)*s+t*Math.tanh(3*u)/Math.tanh(3):(1+t)*s-t*(1.5*u-.5*u*u*u);return (1-effect)*u+effect*h;}
 function inflateCurve(e,c,clip){const out=new Float32Array(4097);for(let i=0;i<out.length;i++){const x=i/(out.length-1)*2-1;out[i]=inflateTransfer(x*INFLATE_SPAN,e,c,clip)/INFLATE_SPAN;}return out;}
 
+const STEREO_OUT=new Set(['forge-tremor','forge-flange']);
 function worklet(ctx,scope,name){
   if(!ctx.audioWorklet||typeof AudioWorkletNode==='undefined')throw Error('FORGE demande AudioWorklet et une connexion HTTPS.');
-  // TREMOR sort toujours en stéréo : Width décale la modulation droite, y compris sur une piste mono.
-  const node=new AudioWorkletNode(ctx,name,{numberOfInputs:1,numberOfOutputs:1,channelCount:2,channelCountMode:'clamped-max',...(name==='forge-tremor'?{outputChannelCount:[2]}:{})});
+  // TREMOR et FLANGE sortent toujours en stéréo : Width / Spread décalent la modulation droite, y compris sur une piste mono.
+  const node=new AudioWorkletNode(ctx,name,{numberOfInputs:1,numberOfOutputs:1,channelCount:2,channelCountMode:'clamped-max',...(STEREO_OUT.has(name)?{outputChannelCount:[2]}:{})});
   let disposed=false;const dispose=()=>{if(disposed)return;disposed=true;try{node.port.postMessage({type:'dispose'});node.port.close();}catch{}try{node.disconnect();}catch{}};
   scope.nodes.push(node);scope.cleanups.push(dispose);return node;
 }

@@ -2,7 +2,7 @@ import {findPluginControl} from './plugin-window-dom.js';
 import {groupFactoryPresetOptions,mountPluginPresetBrowser} from './plugin-preset-browser.js';
 
 // Move the existing functional controls; listeners and per-window IDs survive.
-export function mountPluginCommandBar({root,body,panel,trackName,slot,canUndo,canRedo,undo,redo,canEdit}){
+export function mountPluginCommandBar({root,body,panel,trackName,slot,canUndo,canRedo,undo,redo,canEdit,levelMatch=null}){
   const element=(tag,className,text)=>{const node=document.createElement(tag);node.className=className;if(text)node.textContent=text;return node;};
   const bar=element('section','plugin-command-bar');bar.setAttribute('aria-label','Commandes du plugin');
   const owner=element('span','plugin-command-owner',trackName+' · '+slot);owner.title=owner.textContent;
@@ -17,6 +17,15 @@ export function mountPluginCommandBar({root,body,panel,trackName,slot,canUndo,ca
   panel.querySelector('[aria-label="Parcourir les presets d’usine"]')?.remove();
   const bypass=panel.querySelector('.float-bypass');if(bypass)actions.append(bypass);
   for(const name of ['pluginCompareA','pluginCompareB']){const button=control(name);if(button){button.title='Réglage '+name.at(-1)+' de cet insert';actions.append(button);}}
+  // Écoute à niveau égal : compare l'effet actif/contourné sans l'avantage du volume.
+  if(levelMatch){
+    const match=element('button','outline-btn plugin-level-match','= Niveau');match.type='button';match.dataset.pluginLevelMatch='';
+    match.title='Écoute à niveau égal : compense automatiquement le gain de cet effet pour comparer le son et non le volume (écoute seulement, rien n’est enregistré ni exporté)';
+    const paint=state=>{match.setAttribute('aria-pressed',String(state.on));match.textContent=state.on?'= Niveau '+(state.db>=0?'+':'')+state.db.toFixed(1)+' dB':'= Niveau';};
+    paint(levelMatch.get());match.onclick=()=>paint(levelMatch.set(match.getAttribute('aria-pressed')!=='true'));
+    const timer=setInterval(()=>{if(!match.isConnected){clearInterval(timer);return;}if(match.getAttribute('aria-pressed')==='true')paint(levelMatch.get());},300);
+    actions.append(match);
+  }
   const more=element('details','plugin-command-more'),summary=element('summary','','Plus'),menu=element('div','plugin-command-menu');
   more.append(summary,menu);
   const comparisonCopy=control('pluginCompareCopy');if(comparisonCopy)menu.append(comparisonCopy);

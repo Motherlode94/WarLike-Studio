@@ -57,3 +57,4 @@
 @media(max-width:660px){
  .floating-plugin .plugin-rack-drawer[open]>.track-rack-catalog{max-height:175px;padding:8px}
 }
+.plugin-command-bar .plugin-level-match{min-width:9ch;font-variant-numeric:tabular-nums;white-space:nowrap}

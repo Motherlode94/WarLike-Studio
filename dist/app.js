@@ -1505,7 +1505,8 @@ function renderPluginView(instance){
   observePluginEdit(instance,tr,def);
   mountPluginCommandBar({root,body:win.body,panel,trackName:tr.name,slot:id==='instrument'?'Instrument':'Insert '+String.fromCharCode(65+tr.inserts.indexOf(id)),
     canUndo:pluginEdits.canUndo(instance.key),canRedo:pluginEdits.canRedo(instance.key),undo:()=>undoPluginEdit(instance),redo:()=>undoPluginEdit(instance,true),
-    canEdit:()=>{if(recording||recordFinalizing||micPending){toast('Termine la prise avant cette action.');return false;}return true;}});
+    canEdit:()=>{if(recording||recordFinalizing||micPending){toast('Termine la prise avant cette action.');return false;}return true;},
+    levelMatch:id==='instrument'?null:{get:()=>engine.levelMatchState(tr.id,id),set:on=>engine.setLevelMatch(tr.id,id,on)}});
   scopePluginWindowIds(root,win.uid,pluginWindows.active===instance);
   if(id==='prism'){panel.querySelector('.plugin-window-params').insertAdjacentHTML('beforebegin','<canvas id="prismResponse" class="prism-response" aria-label="Réponse en fréquence de PRISM"></canvas>');requestAnimationFrame(()=>drawPrismResponse(tr,panel));}
 }

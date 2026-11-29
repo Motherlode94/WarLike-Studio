@@ -224,10 +224,26 @@ export class AudioEngine {
       if(!child){child=this.makeChannel(ch.input.context,sub,null);child.stages[type].output.disconnect();ch.instanceChannels.set(id,child);ch.stages[id]=child.stages[type];}else this.syncEffects(child,sub,now,initial);
     }
     const order=tr.inserts.filter(id=>id&&e[id].enabled),signature=order.join(',');
-    if(ch.routeSignature!==signature){ch.input.disconnect();for(const stage of Object.values(ch.stages))stage.output.disconnect();let last=ch.input;for(const id of order){last.connect(ch.stages[id].input);last=ch.stages[id].output;}last.connect(ch.pan);ch.effectsOutput=last;ch.routeSignature=signature;}
+    const live=typeof OfflineAudioContext==='undefined'||!(ch.input.context instanceof OfflineAudioContext),matched=live?order.filter(id=>this.levelMatch?.has(tr.id+'\u0000'+id)):[],routeKey=signature+'|'+matched.join(',');
+    if(ch.routeSignature!==routeKey){ch.input.disconnect();for(const stage of Object.values(ch.stages))stage.output.disconnect();for(const m of ch.levelMatchNodes?.values()||[]){m.gain.disconnect();}let last=ch.input;for(const id of order){const stage=ch.stages[id];last.connect(stage.input);if(matched.includes(id)){const m=this.levelMatchNode(ch,id);last.connect(m.pre);stage.output.connect(m.post);stage.output.connect(m.gain);last=m.gain;}else last=stage.output;}
+      for(const [id,m] of ch.levelMatchNodes||[])if(!matched.includes(id)){try{m.pre.disconnect();m.post.disconnect();}catch{}ch.levelMatchNodes.delete(id);}
+      last.connect(ch.pan);ch.effectsOutput=last;ch.routeSignature=routeKey;}
     const drive=e.color.enabled?e.color.drive:0;
     if(ch.driveValue!==drive){ch.driveValue=drive;if(drive<.01)ch.drive.curve=null;else{const curve=new Float32Array(2048),k=1+drive*12,norm=Math.tanh(k);for(let i=0;i<curve.length;i++){const x=i*2/(curve.length-1)-1;curve[i]=Math.tanh(x*k)/norm;}ch.drive.curve=curve;}}
   }
+  // Écoute à niveau égal (A/B honnête) : derrière un insert, un gain suit la différence de niveau
+  // entre l'entrée et la sortie de l'effet pour que l'on compare le son et non le volume.
+  // Réglage d'écoute seulement : rien n'est enregistré dans le projet ni appliqué à l'export.
+  levelMatchNode(ch,id){ch.levelMatchNodes??=new Map();let m=ch.levelMatchNodes.get(id);if(m)return m;const ctx=ch.input.context,analyser=()=>{const a=ctx.createAnalyser();a.fftSize=2048;a.smoothingTimeConstant=0;return a;};
+    m={pre:analyser(),post:analyser(),gain:ctx.createGain(),db:0,buffer:new Float32Array(2048)};ch.levelMatchNodes.set(id,m);return m;}
+  setLevelMatch(trackId,insertId,on){this.levelMatch??=new Set();const key=trackId+'\u0000'+insertId;if(on)this.levelMatch.add(key);else this.levelMatch.delete(key);
+    const ch=this.channels?.get(trackId),tr=this.getProject().tracks.find(t=>t.id===trackId);if(ch&&tr&&this.ctx){ch.routeSignature=null;this.syncEffects(ch,tr,this.ctx.currentTime);}
+    clearInterval(this.levelMatchTimer);this.levelMatchTimer=this.levelMatch.size?setInterval(()=>this.updateLevelMatch(),100):null;return this.levelMatchState(trackId,insertId);}
+  levelMatchState(trackId,insertId){const on=!!this.levelMatch?.has(trackId+'\u0000'+insertId),m=this.channels?.get(trackId)?.levelMatchNodes?.get(insertId);return {on,db:on&&m?m.db:0};}
+  updateLevelMatch(){const rms=(a,b)=>{a.getFloatTimeDomainData(b);let s=0;for(const v of b)s+=v*v;return Math.sqrt(s/b.length);};
+    for(const ch of this.channels?.values()||[])for(const m of ch.levelMatchNodes?.values()||[]){const pre=rms(m.pre,m.buffer),post=rms(m.post,m.buffer);
+      if(pre<1e-3||post<1e-5)continue; // silence : on garde la compensation actuelle
+      const want=Math.max(-24,Math.min(24,20*Math.log10(pre/post)));m.db+=(want-m.db)*.15;m.gain.gain.setTargetAtTime(10**(m.db/20),m.gain.context.currentTime,.08);}}
   audible(tr) {return !tr.mute&&audibleIds(this.getProject().tracks).has(tr.id);}
   routeGraph(ctx,graph,initial=false){
     const p=this.getProject(),delays=compensationDelays(p.tracks,ctx.sampleRate),signature=JSON.stringify(p.tracks.map(t=>[t.id,t.output,(t.sends||[]).map(s=>[s.id,s.target,s.pre])]).sort((a,b)=>a[0].localeCompare(b[0])));
