@@ -223,7 +223,30 @@ class ForgeFlange extends AudioWorkletProcessor{
     return this.alive;
   }
 }
+// ---- FORGE OTT band: one band of the upward/downward compressor. Peak detector (fast
+// attack, Time-scaled release); downward above −24 dBFS at 1:7, upward below −36 dBFS at
+// 3:1 (max +24 dB, fading out toward −72 dBFS so silence is not pulled up).
+class ForgeOttBand extends AudioWorkletProcessor{
+  static get parameterDescriptors(){const k=(name,def,min,max)=>({name,defaultValue:def,minValue:min,maxValue:max,automationRate:'k-rate'});return [k('time',.3,0,1),k('upward',1,0,1),k('downward',1,0,1),k('attackMs',3,.1,50),k('releaseMs',80,5,2000)];}
+  constructor(){super();this.alive=true;this.port.onmessage=e=>{if(e.data?.type==='dispose')this.alive=false;};this.env=0;this.gDb=0;}
+  process(inputs,outputs,params){
+    const input=inputs[0],output=outputs[0];if(!input.length)return this.alive;
+    const t=params.time[0],up=params.upward[0],down=params.downward[0],n=input[0].length,ch=Math.min(input.length,output.length);
+    const scale=.1+t*3.9,att=coef(params.attackMs[0]*scale/1000,sampleRate),rel=coef(params.releaseMs[0]*scale/1000,sampleRate),smooth=coef(.002,sampleRate);
+    for(let i=0;i<n;i++){
+      let x=0;for(let c=0;c<ch;c++)x=Math.max(x,Math.abs(input[c][i]));
+      this.env=x>this.env?x+(this.env-x)*att:x+(this.env-x)*rel;
+      const l=20*Math.log10(this.env+1e-9);let target=0;
+      if(l>-24)target=-(l+24)*(1-1/7)*down;
+      else if(l<-36&&l>-72)target=Math.min(24,(-36-l)*(1-1/3))*up*Math.min(1,(l+72)/12);
+      this.gDb=target+(this.gDb-target)*smooth;const g=10**(this.gDb/20);
+      for(let c=0;c<ch;c++)output[c][i]=input[c][i]*g;
+    }
+    return this.alive;
+  }
+}
 registerProcessor('forge-shards',ForgeShards);
+registerProcessor('forge-ott-band',ForgeOttBand);
 registerProcessor('forge-clean',ForgeClean);
 registerProcessor('forge-lofi',ForgeLofi);
 registerProcessor('forge-flange',ForgeFlange);

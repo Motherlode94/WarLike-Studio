@@ -53,6 +53,14 @@ export function createForgeEffects(ctx,scope,types=null){
       // The wobble line sits 6 ms behind the input: delay the dry path too so Mix never combs.
       m.dryDelay=node('createDelay',.05);m.dryDelay.delayTime.value=LOFI_LATENCY;m.input.connect(m.dryDelay);m.dryDelay.connect(m.dry);}
     if(id==='forgeflange'){m.proc=worklet(ctx,scope,'forge-flange');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);}
+    if(id==='forgeott'){
+      // OTT crossovers 88 Hz / 2.5 kHz, same LR4 tree + all-pass as FORGE BANDS so the bands sum flat.
+      m.in=node('createGain');m.input.connect(m.in);m.input.connect(m.dry);
+      m.lowLP=lr4(scope,'lowpass',m.in);m.restHP=lr4(scope,'highpass',m.in);
+      const apSum=node('createGain');m.apLP=lr4(scope,'lowpass',m.lowLP.out);m.apHP=lr4(scope,'highpass',m.lowLP.out);m.apLP.out.connect(apSum);m.apHP.out.connect(apSum);
+      m.midLP=lr4(scope,'lowpass',m.restHP.out);m.highHP=lr4(scope,'highpass',m.restHP.out);
+      m.bands={};for(const [band,src,a,r] of [['low',apSum,8,180],['mid',m.midLP.out,3,90],['high',m.highHP.out,1,50]]){const proc=worklet(ctx,scope,'forge-ott-band'),gain=node('createGain');proc.parameters.get('attackMs').value=a;proc.parameters.get('releaseMs').value=r;src.connect(proc);proc.connect(gain);gain.connect(m.wet);m.bands[band]={proc,gain};}
+    }
     if(id==='forgeride'){m.proc=worklet(ctx,scope,'forge-ride');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);m.ride=0;m.proc.port.onmessage=e=>{if(e.data?.type==='ride')m.ride=e.data.db;};}
     if(id==='forgelow'){
       // Bass below Frequency → original level + harmonics generator; above → untouched. LR4 split sums flat.
@@ -98,6 +106,12 @@ export function syncForgeEffect(id,m,s,bpm,now=0,initial=false){
   if(id==='forgeclean'){for(const k of ['reduction','sensitivity','smooth'])set(p(k),s[k]);p('learn').setValueAtTime(s.learn>=.5?1:0,now);}
   if(id==='forgelofi'){for(const k of ['noise','crackle','wobble','distort'])set(p(k),s[k]);p('bits').setValueAtTime(s.bits,now);p('downsample').setValueAtTime(s.downsample,now);set(m.tone.frequency,Math.min(s.tone,m.input.context.sampleRate*.45));}
   if(id==='forgeflange'){for(const k of ['rate','depth','delay','feedback','spread'])set(p(k),s[k]);}
+  if(id==='forgeott'){
+    const nyq=m.input.context.sampleRate*.45;m.lowLP.set(88,now,initial);m.restHP.set(88,now,initial);for(const f of [m.apLP,m.apHP,m.midLP,m.highHP])f.set(Math.min(2500,nyq),now,initial);
+    set(m.in.gain,db(s.input));for(const band of ['low','mid','high']){const b=m.bands[band];for(const k of ['time','upward','downward'])set(b.proc.parameters.get(k),s[k]);set(b.gain.gain,db(s[band+'Gain']));}
+    // Depth is the parallel amount, like OTT; In gain drives both paths.
+    const mix=on?s.depth:0;set(m.wet.gain,mix);set(m.dry.gain,(1-mix)*(on?db(s.input):1));
+  }
   if(id==='forgeride'){for(const k of ['target','rangeUp','rangeDown','sensitivity','speed'])set(p(k),s[k]);}
   if(id==='forgelow'){const nyq=m.input.context.sampleRate*.45,f=Math.min(s.frequency,nyq);m.lp.set(f,now,initial);m.hp.set(f,now,initial);m.hHP.set(f,now,initial);m.hLP.set(Math.min(f*7,nyq),now,initial);set(p('character'),s.character);p('frequency').setValueAtTime(f,now);set(m.original.gain,db(s.original));set(m.harm.gain,on?db(s.harmonics):0);}
   if(id==='forgeshards'){set(p('pitch'),s.pitch);set(p('splice'),s.splice);set(p('delay'),s.delay);set(p('recycle'),on?s.recycle:0);p('reverse').setValueAtTime(s.reverse>=.5?1:0,now);}

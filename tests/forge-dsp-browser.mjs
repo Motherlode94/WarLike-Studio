@@ -79,6 +79,12 @@ const r=await p.evaluate(async()=>{
  // FLANGE: sane level, moves over time (depth), no NaN.
  const fl=await run('forgeflange',{rate:2,depth:.8,delay:2,feedback:.5,mix:.5},noisy(false),2);
  out.flange={finite:fl.every(Number.isFinite),level:+(rms(fl,.5,1.9)-(-50)).toFixed(1)};
+ // OTT: neutral (up/down 0) bands sum flat; at Depth 1 a loud tone is pulled down and a quiet one up.
+ const ottDry=await run('forgeott',{mix:0,depth:0},tone2(1000,.5),1);
+ const ottFlat=await run('forgeott',{depth:1,upward:0,downward:0},tone2(1000,.5),1);out.ott={flat:+(rms(ottFlat,.3,.9)-rms(ottDry,.3,.9)).toFixed(2)};
+ const ottLoud=await run('forgeott',{depth:1},tone2(1000,.5),1);out.ott.loud=+(rms(ottLoud,.4,.9)-rms(ottDry,.4,.9)).toFixed(1);
+ const ottQuiet=await run('forgeott',{depth:1},tone2(1000,.003),1),quietDry=await run('forgeott',{depth:0},tone2(1000,.003),1);out.ott.quiet=+(rms(ottQuiet,.4,.9)-rms(quietDry,.4,.9)).toFixed(1);
+ const ottSilence=await run('forgeott',{depth:1},ctx=>ctx.createBuffer(2,ctx.length,sr),1);out.ott.silence=+rms(ottSilence,.3,.9).toFixed(0);
  return out;});
 try{
  for(const level of ['0.8','0.08']){const x=r['punch'+level];assert.ok(x.attackPeakGain>9&&x.attackPeakGain<13,'punch attack '+level);assert.ok(Math.abs(x.tailGainSustain+18)<1.5,'punch sustain '+level);}
@@ -96,5 +102,6 @@ assert.ok(Math.abs(r['punch0.8'].attackPeakGain-r['punch0.08'].attackPeakGain)<.
  assert.ok(r.clean.noiseDrop<-8,'CLEAN lowers the noise floor '+r.clean.noiseDrop);assert.ok(Math.abs(r.clean.tone)<1.5,'CLEAN keeps the voice '+r.clean.tone);assert.ok(Math.abs(r.clean.latency-1024)<=2,'CLEAN latency 1024 '+r.clean.latency);
  assert.ok(r.lofi.neutralResidual<-35,'LOFI neutral = clean 6 ms delay (residual = tone filter phase) '+r.lofi.neutralResidual);assert.ok(r.lofi.bits4Residual>-30,'LOFI 4 bits quantises '+r.lofi.bits4Residual);
  assert.ok(r.flange.finite&&Math.abs(r.flange.level)<8,'FLANGE stable '+JSON.stringify(r.flange));
- assert.deepEqual(errors,[]);console.log('PASS: FORGE punch level-independent, bands flat sum, crush levelling/darkness, tremor tempo grid and swing, heat clean/harmonics, shards pitch and reverse, ride range/hold/target, low harmonics, clip ceiling, inflate, clean, lofi, flange',JSON.stringify(r));
+ assert.ok(Math.abs(r.ott.flat)<.1,'OTT bands sum flat '+r.ott.flat);assert.ok(r.ott.loud<-6,'OTT pulls loud down '+r.ott.loud);assert.ok(r.ott.quiet>8,'OTT pulls quiet up '+r.ott.quiet);assert.ok(r.ott.silence<-150,'OTT leaves silence silent');
+ assert.deepEqual(errors,[]);console.log('PASS: FORGE punch level-independent, bands flat sum, crush levelling/darkness, tremor tempo grid and swing, heat clean/harmonics, shards pitch and reverse, ride range/hold/target, low harmonics, clip ceiling, inflate, clean, lofi, flange, ott',JSON.stringify(r));
 }finally{await b.close();}

@@ -27,6 +27,9 @@
 // - FORGE INFLATE: loudness "inflator" curve (the Oxford Inflator idea): Effect raises the
 //                  perceived level without a compressor's envelope, Curve shapes the knee,
 //                  Clip 0 dB holds the output at full scale.
+// - FORGE OTT    : three-band upward + downward compressor (the Xfer OTT idea used all over
+//                  rage, hyperpop and EDM): Depth, Time, Upward / Downward amounts, per-band
+//                  output, In / Out gain. Squashes the dynamics and pulls up the detail.
 const c=(key,name,min,max,step,def,unit='')=>({key,name,min,max,step,default:def,unit});
 const fx=(name,subtitle,description,controls)=>({name,subtitle,description,pack:'forge',color:'#d08a4e',defaultEnabled:false,engraving:name.split(' ')[1],controls});
 export const TREMOR_RATES=[[16,'4 mes.'],[8,'2 mes.'],[4,'1 mes.'],[2,'1/2'],[1,'1/4'],[.5,'1/8'],[.25,'1/16'],[2/3,'1/4 T'],[1/3,'1/8 T'],[1/6,'1/16 T']];
@@ -63,7 +66,10 @@ export const FORGE_EFFECTS={
  forgeflange:fx('FORGE FLANGE','STEREO FLANGER','Flanger stéréo à retour : un retard très court modulé crée le balayage « avion » classique. Feedback positif ou négatif change le timbre, Spread décale gauche et droite pour un effet large.',[
   c('rate','Rate',.02,10,.01,.25,'Hz'),c('depth','Depth',0,1,.01,.7,'%'),c('delay','Delay',.3,10,.05,2,'ms'),c('feedback','Feedback',-.95,.95,.01,.5,'%'),c('spread','Spread',0,180,1,90,'°'),c('mix','Mix',0,1,.01,.5,'%'),c('output','Output',-12,6,.25,0,'dB')]),
  forgeinflate:fx('FORGE INFLATE','LOUDNESS INFLATOR','Gonfle le niveau perçu par une courbe de transfert sans enveloppe : les passages moyens montent, les crêtes restent sous 0 dB. Effect dose, Curve rend le genou plus dur ou plus doux, Clip 0 dB empêche tout dépassement. Sur un master ou un bus batterie, à petite dose.',[
-  c('input','Input',-12,12,.25,0,'dB'),c('effect','Effect',0,1,.01,.5,'%'),c('curve','Curve',-50,50,1,0,''),c('clip','Clip 0 dB',0,1,1,1,'onoff'),c('output','Output',-12,0,.25,0,'dB')])
+  c('input','Input',-12,12,.25,0,'dB'),c('effect','Effect',0,1,.01,.5,'%'),c('curve','Curve',-50,50,1,0,''),c('clip','Clip 0 dB',0,1,1,1,'onoff'),c('output','Output',-12,0,.25,0,'dB')]),
+ forgeott:fx('FORGE OTT','UPWARD / DOWNWARD MULTIBAND','Compression trois bandes vers le haut ET vers le bas : les crêtes sont écrasées, les détails faibles (souffle, queues, harmoniques) remontent. Le son devient dense, brillant et « en avant », signature des voix et synthés rage et hyperpop. Depth dose, Time règle la vitesse, Upward / Downward la part de chaque sens.',[
+  c('depth','Depth',0,1,.01,.4,'%'),c('time','Time',0,1,.01,.3,'%'),c('upward','Upward',0,1,.01,1,'%'),c('downward','Downward',0,1,.01,1,'%'),
+  c('lowGain','Low',-12,12,.25,0,'dB'),c('midGain','Mid',-12,12,.25,0,'dB'),c('highGain','High',-12,12,.25,0,'dB'),c('input','In gain',-12,12,.25,0,'dB'),c('output','Out gain',-12,6,.25,0,'dB')])
 };
 // Hardware engravings are six characters at most.
 export const FORGE_PRESETS={
@@ -82,4 +88,5 @@ FORGE_PRESETS.forgeclean=[['Voix maison',{reduction:12,sensitivity:3,smooth:.5}]
 FORGE_PRESETS.forgelofi=[['Cassette',{noise:.3,wobble:.35,distort:.15,tone:9000}],['Vinyle craquant',{noise:.15,crackle:.5,wobble:.15,tone:11000}],['Rage abîmé',{noise:.1,wobble:.55,distort:.45,bits:10,downsample:2,tone:14000}],['Radio AM',{noise:.2,distort:.35,bits:8,downsample:4,tone:3500}],['8-bit',{noise:0,wobble:0,distort:0,bits:6,downsample:6,tone:16000}]];
 FORGE_PRESETS.forgeflange=[['Avion classique',{rate:.15,depth:.8,delay:2.5,feedback:.6,mix:.5}],['Flanger négatif',{rate:.3,depth:.7,delay:1.5,feedback:-.7,mix:.5}],['Doux et large',{rate:.1,depth:.5,delay:4,feedback:.2,spread:180,mix:.35}],['Métallique',{rate:2,depth:.4,delay:.8,feedback:.85,mix:.45}],['Hi-hats qui tournent',{rate:.5,depth:.9,delay:1.2,feedback:.4,spread:120,mix:.6}]];
 FORGE_PRESETS.forgeinflate=[['Master léger',{effect:.3,curve:0,clip:1}],['Bus batterie',{effect:.6,curve:20,clip:1}],['808 plein',{input:2,effect:.7,curve:-20,clip:1,output:-1}],['Voix présente',{effect:.35,curve:10,clip:1}],['Maximum',{input:3,effect:1,curve:30,clip:1,output:-.5}]];
-export const FORGE_PACK={name:'FORGE',label:'FORGE / DYNAMIQUE & RYTHME',color:'#d08a4e',description:'Transitoires, multibande, compression destructrice, trémolo rythmique, saturation multibande, écho granulaire, rider de niveau, basse psychoacoustique, clipper, réduction de bruit, couleur rétro, flanger et inflator.',modules:Object.keys(FORGE_EFFECTS),instruments:[]};
+FORGE_PRESETS.forgeott=[['Classique 40 %',{depth:.4}],['Voix rage dense',{depth:.35,time:.2,upward:.8,downward:1,highGain:1.5,output:-1}],['Synthé hyperpop',{depth:.7,time:.15,input:2,output:-3}],['808 et basses',{depth:.3,time:.5,upward:.4,downward:1,highGain:-3}],['Doux sur le master',{depth:.12,time:.6,upward:.6,downward:.8}],['Écrasé à 100 %',{depth:1,time:.1,output:-4}]];
+export const FORGE_PACK={name:'FORGE',label:'FORGE / DYNAMIQUE & RYTHME',color:'#d08a4e',description:'Transitoires, multibande, compression destructrice, trémolo rythmique, saturation multibande, écho granulaire, rider de niveau, basse psychoacoustique, clipper, réduction de bruit, couleur rétro, flanger, inflator et compression multibande vers le haut et vers le bas.',modules:Object.keys(FORGE_EFFECTS),instruments:[]};
