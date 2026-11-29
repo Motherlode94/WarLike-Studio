@@ -152,3 +152,11 @@ Mesuré sur une voix de synthèse (syllabes, pauses, note tenue 4,5 s) dans un b
 - Gain « decision-directed » et détection de présence de la voix : les pauses atteignent toute la réduction
   demandée, sans résidu qui gazouille.
 - FORGE CLEAN et HUSH ont le **Réglage studio** : ils se règlent d'après le bruit mesuré entre les phrases.
+
+## Tonalité du correcteur, chaînes doublées, panneau d'enregistrement
+
+- **VOX TUNE et FORGE TUNE** ont un bouton « Détecter la tonalité de la prod » : l'instrumental de la session (le plus
+  long clip audio d'une autre piste) est analysé depuis sa première mesure, Key et Scale du correcteur et la tonalité
+  de la session sont réglés dessus. Le message donne aussi la tonalité relative et signale une lecture incertaine.
+- **Ajouter un template** dont la chaîne est déjà sur la piste est refusé avec la raison : il doublait chaque étage.
+- Le **panneau d'enregistrement** se déplace par son titre ; sa place est mémorisée.

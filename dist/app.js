@@ -54,6 +54,8 @@ import {stemStats,levelMatchTrim,describeChange,TRIM_STAGE,TONE_STAGE,adaptThres
 import {toneMatchGains,toneMatchEq,describeTone,toneOvershoot} from './vocal-tone.js';
 import {buildVocalStudio,sendLevelFor} from './vocal-studio.js';
 import {installRecordMonitor} from './record-monitor.js';
+import {analyseHarmony} from './key-detect.js';
+import {pickProdClip,tunerValuesForKey,chainOverlap} from './session-helpers.js';
 import {STUDIO_STYLES,STUDIO_SETTINGS,hasStudioSetting,studioSetting,sibilancePeak,matchedOutput} from './plugin-studio-setting.js';
 let studioStyleChoice='pop-lead';
 import {refineMasteringForTarget} from './ai-mix-master.js';
@@ -618,6 +620,8 @@ function openMixMasterTemplates(kind,trackId=null){
   const template=byId(selected);if(!template)return;
   if(recording||recordFinalizing||micPending)return toast('Termine la prise avant de changer les chaînes.');
   const mode=master?'replace':document.querySelector('input[name="templateApplyMode"]:checked')?.value||'replace';
+  // Adding a chain on top of the same chain doubles every stage (two levelers, two reverbs): refuse and say why.
+  if(!master&&mode==='append'){const twice=chainOverlap(track,template,effectType);if(twice.doubled)return toast(track.name+' contient déjà '+twice.names.map(t=>effectDefinition(t)?.name||t).join(', ')+' : ajouter ce template doublerait ce traitement. Choisis « Remplacer les inserts », ou retire-les d’abord.');}
   const label=master?'la chaîne Master':'les inserts de '+track.name;
   if(mode==='replace'&&!confirm('Remplacer '+label+' par '+template.name+' ? Tu pourras utiliser Annuler.'))return;
   // Validate and stage on copies before checkpoint so failed applications never mutate the project.
@@ -679,6 +683,27 @@ async function calibrateVocalChain(trackId,template){
  const changes=describeChange(dry,wet),report={preset:template.name,trimDb:trimId?trim:0,makeupDb:comp?tr.effects[comp].output:null,threshold:comp?tr.effects[comp].threshold:null,dry,wet:{...wet,loudness:Math.round((wet.loudness+(trimId?trim:0))*10)/10},changes,bars:[startBar+1,endBar]};
  tr.presetReport=report;window.dispatchEvent(new CustomEvent('warlike:preset-measured',{detail:report}));
  toast(template.name+' · calé sur ta voix, '+(Math.abs(gap)<1?'niveau égal à la voix brute':'niveau '+Math.abs(gap).toFixed(1).replace('.',',')+' dB '+(gap>0?'sous':'au-dessus de')+' la voix brute (compense au fader)')+' · '+(changes.length?changes.join(' · '):'différences sous 1 dB')+'.');
+}
+// Sets a pitch corrector (and the session) to the key detected in the instrumental of the session.
+async function tunerKeyFromProd(trackId,id){
+ const tr=project.tracks.find(t=>t.id===trackId);if(!tr?.effects[id])return;
+ const pick=pickProdClip(project,trackId,audioId=>assets.get(audioId)?.buffer?.duration||0);
+ if(!pick)return toast('Aucune prod trouvée : importe l’instrumental sur une piste audio (au moins 20 secondes), puis relance la détection.');
+ toast('Analyse de « '+pick.clip.name+' »…');await new Promise(r=>setTimeout(r,30));
+ const buffer=assets.get(pick.clip.audioId).buffer,offset=pick.clip.sourceOffset||0,barSeconds=240/project.bpm;
+ // Read from the first bar line of the prod: chords are read bar by bar, and the choice between a key and its
+ // relative depends on where the progression starts.
+ const firstBar=Math.ceil(pick.clip.start-1e-9),from=offset+(firstBar-pick.clip.start)*barSeconds,to=Math.min(offset+pick.seconds,from+Math.max(8,Math.floor(75/barSeconds))*barSeconds);
+ // A beat counted in double time (198 for 99 BPM) only changes how chords are grouped, not the key.
+ const result=analyseHarmony([buffer.getChannelData(0),buffer.getChannelData(buffer.numberOfChannels>1?1:0)],buffer.sampleRate,{from,to,bpm:project.bpm});
+ if(!result?.key||!project.tracks.includes(tr)||!tr.effects[id])return toast('Tonalité illisible sur cette prod.');
+ const before={key:tr.effects[id].key,scale:tr.effects[id].scale},values=tunerValuesForKey(effectType(id),result.key);
+ checkpoint();Object.assign(tr.effects[id],values);
+ if($('sessionRoot')&&$('sessionScale')){$('sessionRoot').value=String(result.key.root);$('sessionScale').value=result.key.scale==='major'?'major':'minor';$('sessionRoot').onchange?.();}
+ changed(true);renderPlugins();renderFloatingPlugin();
+ const moved=Math.round(before.key)!==values.key||Math.round(before.scale)!==values.scale;
+ window.dispatchEvent(new CustomEvent('warlike:tuner-key',{detail:{track:tr.name,clip:pick.clip.name,key:result.key,sure:result.sure,before,values}}));
+ toast(effectDefinition(id).name+' · tonalité de la prod : '+result.key.name+(result.key.relative?' (relative : '+result.key.relative.name+')':'')+(result.sure?'':' · lecture incertaine, vérifie à l’oreille')+(moved?' · le correcteur était réglé ailleurs, il suit maintenant la prod':' · le correcteur était déjà bien réglé')+'.');
 }
 // Réglage studio inside a plug-in: measure what reaches it on this track (everything after it switched off),
 // set its controls from that measurement and the chosen type/genre, then match its output level where it has one.
@@ -1611,6 +1636,11 @@ function renderPluginView(instance){
   panel.classList.add('suite-processor'); const identity=pluginIdentity(def,id==='instrument'?tr.type:effectType(id));panel.dataset.pluginFamily=identity.family;panel.dataset.processor=identity.processor;panel.dataset.pluginLayout=identity.layout;if(identity.processor==='vectoreq'){const params=panel.querySelector('.plugin-window-params');const knobs=Array.from(params.children);for(let i=0;i<6;i++){const group=document.createElement('section');group.className='vector-band';const heading=document.createElement('h4');heading.textContent='BAND '+(i+1);group.append(heading,...knobs.slice(i*3,i*3+3));params.append(group);}const output=document.createElement('section');output.className='vector-band vector-output';const heading=document.createElement('h4');heading.textContent='OUTPUT';output.append(heading,...knobs.slice(18));params.append(output);}panel.insertAdjacentHTML('afterbegin',`<div class="plugin-identity-banner"><strong>${esc(identity.label)}</strong><small>${esc(identity.layoutLabel)}</small></div>`);
   panel.insertAdjacentHTML('afterbegin',`<div class="suite-preset-bar"><label>PISTE<select id="suiteTrack" aria-label="Piste du plugin">${project.tracks.filter(t=>id!=='instrument'||t.type===tr.type).map(t=>`<option value="${t.id}" ${t.id===tr.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label><label>PRESET<select id="suitePreset" aria-label="Preset du plugin"><option value="-1" ${selected<0?'selected':''}>Personnalisé</option>${options.map((p,i)=>`<option value="${i}" ${i===selected?'selected':''}>${p.name}</option>`).join('')}</select></label></div>`);
   if(id==='instrument'&&tr.type==='origins'){panel.classList.add('origins-hardware');const voice=ORIGINS_BANK[Math.round(state.voice)]||ORIGINS_BANK[0];panel.insertAdjacentHTML('afterbegin',`<div class="origins-face"><strong>O R I G I N S</strong><small>WORLD WINDS · MODELLED SERIES</small><div class="origins-screen">${esc(voice.region)} / ${esc(voice.family)}<b>${esc(voice.name)}</b><svg viewBox="0 0 240 30" aria-hidden="true"><path d="M0 15 Q10 0 20 15 T40 15 T60 15 T80 15 T100 15 T120 15 T140 15 T160 15 T180 15 T200 15 T220 15 T240 15" fill="none" stroke="currentColor"/></svg></div><label>Bibliothèque<select id="originsBank">${[...new Set(ORIGINS_BANK.map(v=>v.region))].map(region=>`<optgroup label="${esc(region)}">${ORIGINS_BANK.filter(v=>v.region===region).map(v=>`<option value="${v.id}" ${v.id===voice.id?'selected':''}>${esc(v.family+' / '+v.name)}</option>`).join('')}</optgroup>`).join('')}</select></label></div>`);local('originsBank').onchange=e=>{checkpoint();applyFactoryPreset(tr,id,Number(e.target.value)*3);changed(true);};}
+  // Pitch correctors: read the key from the instrumental instead of guessing it.
+  if(id!=='instrument'&&['voxtune','forgetune'].includes(effectType(id))){
+   panel.insertAdjacentHTML('afterbegin',`<div class="studio-setting-bar tuner-key-bar" role="group" aria-label="Tonalité de la prod"><button class="primary-btn" id="tunerKeyFromProd">Détecter la tonalité de la prod</button><small>Analyse l’instrumental de la session et règle Key et Scale dessus : un correcteur réglé dans la mauvaise tonalité tire les notes à côté.</small></div>`);
+   local('tunerKeyFromProd').onclick=()=>tunerKeyFromProd(trackId,id).catch(error=>toast('Analyse impossible : '+error.message));
+  }
   // Réglage studio: presets by source type and genre that set the plug-in from the measured sound of this track.
   if(id!=='instrument'&&hasStudioSetting(effectType(id))&&tr.type!=='bus'){
    panel.insertAdjacentHTML('afterbegin',`<div class="studio-setting-bar" role="group" aria-label="Réglage studio mesuré sur la piste"><label>RÉGLAGE STUDIO<select id="studioStyle" aria-label="Type de source et genre">${[...new Set(STUDIO_STYLES.map(s=>s.source))].map(source=>`<optgroup label="${esc(source)}">${STUDIO_STYLES.filter(s=>s.source===source).map(s=>`<option value="${s.id}" ${s.id===studioStyleChoice?'selected':''}>${esc(s.name)}</option>`).join('')}</optgroup>`).join('')}</select></label><button class="primary-btn" id="studioSetting">Mesurer la piste et régler</button><small>Le plugin se règle d’après le son qui lui arrive : seuil sous le niveau de la prise, égalisation d’après son spectre.</small></div>`);
