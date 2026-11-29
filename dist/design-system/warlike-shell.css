@@ -230,3 +230,14 @@ html[data-warlike-app="warlike-studio"] .floating-plugin .plugin-command-bar .su
 }
 /* This caption sits on the deliberately dark effect face, not shared chrome. */
 html[data-warlike-app="warlike-studio"] .floating-plugin .suite-processor[data-effect-face] .plugin-window-meta>span{color:var(--fx-muted)!important}
+
+/* Mes projets : la fenêtre ne dépasse jamais l'écran. L'en-tête et les onglets restent visibles,
+   le contenu de l'onglet (démos, compositions, projets) défile à l'intérieur jusqu'au dernier élément. */
+html[data-warlike-app="warlike-studio"] #modal[open]:has(.session-dashboard){display:flex;flex-direction:column;max-height:calc(100dvh - 24px);overflow:hidden}
+html[data-warlike-app="warlike-studio"] #modal:has(.session-dashboard) .modal-heading{flex:none}
+html[data-warlike-app="warlike-studio"] #modal:has(.session-dashboard) #modalBody{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+html[data-warlike-app="warlike-studio"] #modal .project-home.session-dashboard{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+html[data-warlike-app="warlike-studio"] #modal .project-home.session-dashboard>.session-dashboard-tabs,
+html[data-warlike-app="warlike-studio"] #modal .project-home.session-dashboard>.session-dashboard-header{position:sticky;top:0;z-index:2;background:var(--wl-surface,#303747);padding-bottom:6px}
+/* Une seule zone de défilement : la liste des démos ne crée plus de second ascenseur. */
+html[data-warlike-app="warlike-studio"] #modal .project-home.session-dashboard .project-public-demos{max-height:none;overflow:visible}
