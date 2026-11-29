@@ -54,7 +54,7 @@ class ForgeTremor extends AudioWorkletProcessor{
   process(inputs,outputs,params){
     const input=inputs[0],output=outputs[0];if(!input.length)return this.alive;
     const depth=params.depth[0],rate=params.rate[0],shape=Math.round(params.shape[0]),groove=params.groove[0],feel=params.feel[0]/1000,accent=params.accent[0],width=params.width[0],bps=params.bpm[0]/60,origin=params.origin[0];
-    const n=input[0].length,ch=Math.min(input.length,output.length),split=1+groove/3;
+    const n=input[0].length,ch=output.length,last=input.length-1,split=1+groove/3;
     for(let i=0;i<n;i++){
       const beats=(currentTime+i/sampleRate-origin-feel)*bps,cycles=beats/rate;
       for(let c=0;c<Math.max(ch,1)&&c<2;c++){
@@ -64,7 +64,7 @@ class ForgeTremor extends AudioWorkletProcessor{
         const onBeat=Math.abs((index*rate)%1)<1e-6||rate>=1,d=depth*(onBeat?1:1-accent);
         const target=1-d*(1-this.lfo(shape,phase));this.g[c]=target+(this.g[c]-target)*this.smooth;
       }
-      for(let c=0;c<ch;c++)output[c][i]=input[c][i]*this.g[Math.min(c,1)];
+      for(let c=0;c<ch;c++)output[c][i]=input[Math.min(c,last)][i]*this.g[Math.min(c,1)];
     }
     return this.alive;
   }

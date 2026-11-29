@@ -112,3 +112,14 @@ html[data-warlike-app=warlike-studio] .floating-plugin .suite-processor[data-eff
 .floating-plugin .sidechain-panel select{min-width:0}
 .floating-plugin .sidechain-panel button[aria-pressed=true]{background:#d8a43b!important;color:#1a1408!important;border-color:#f0c766!important}
 .floating-plugin .sidechain-panel small{grid-column:1/-1;color:var(--fx-muted,#b5cbd3);font-size:10.5px;line-height:1.45}
+
+/* Répartition des sections selon leur nombre de réglages : une section de six boutons
+   prend plus de largeur qu'une section d'un seul bouton, au lieu de trois colonnes égales
+   qui empilaient les boutons sur plusieurs lignes et laissaient des cases vides. */
+@media(min-width:661px){
+ .floating-plugin .suite-processor[data-effect-face] .plugin-window-params:has(>.effect-control-group){display:flex;flex-wrap:wrap;align-items:stretch}
+ .floating-plugin .suite-processor[data-effect-face] .plugin-window-params>.effect-control-group{
+  flex:var(--fx-count,1) 1 calc(min(var(--fx-count,1),4) * 100px + 22px);
+  grid-template-columns:repeat(auto-fill,minmax(92px,1fr))
+ }
+}

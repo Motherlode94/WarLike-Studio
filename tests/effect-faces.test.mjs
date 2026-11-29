@@ -39,7 +39,7 @@ test('each of 40 native effects gets a stable individual engraved hardware ident
   const a=effectHardwareIdentity(id,definition),b=effectHardwareIdentity(id,definition);
   assert.deepEqual(a,b,id+' non-deterministic visual identity');
   assert(Object.isFrozen(a),id+' mutable hardware identity');
-  assert.match(a.engraving,/^[A-Z0-9]{1,6}$/);
+  assert.match(a.engraving,/^[A-Z0-9][A-Z0-9 ]{0,11}$/);
   assert.match(a.serial,/^\d{4}$/);
   assert.match(a.accent,/^hsl\(\d+ 68% 75%\)$/);
   assert(!identities.has(a.variant),id+' duplicates a hardware variant');
@@ -49,4 +49,12 @@ test('each of 40 native effects gets a stable individual engraved hardware ident
  assert.equal(housings.size,4,'all four native housing styles must be represented');
  assert.equal(JSON.stringify(EFFECTS),before,'visual identities must not modify the DSP registry');
  assert.throws(()=>effectHardwareIdentity('unknown',null),/invalide/);
+});
+
+test('la gravure reprend le nom du module, sans couper les mots',async()=>{
+ const {engravingFor}=await import('../dist/effect-face-model.js');
+ assert.equal(engravingFor('circuitbus',{name:'CIRCUIT BUS'}),'BUS');
+ assert.equal(engravingFor('voxaireq',{name:'VOX AIR EQ'}),'AIR EQ');
+ assert.equal(engravingFor('voxformant',{name:'VOX FORMANT COLOR'}),'FORMANT');
+ assert.equal(engravingFor('tilteq',{name:'TILT EQ'}),'TILT EQ');
 });

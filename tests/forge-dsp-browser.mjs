@@ -26,6 +26,11 @@ const r=await p.evaluate(async()=>{
  const bright=await run('forgecrush',{crush:.3,darkness:0},tone(8000),1),dark=await run('forgecrush',{crush:.3,darkness:1},tone(8000),1);out.crushDarkness8k=+(rms(dark,.3,.9)-rms(bright,.3,.9)).toFixed(2);
  // Tremor: 120 bpm, 1/4 rate (0.5 s), square, depth 1: first half of each beat open, second half closed.
  const t=await run('forgetremor',{depth:1,rate:4,shape:2},tone(500),2,0);out.tremor={open:+rms(t,.52,.72).toFixed(1),closed:+rms(t,.78,.98).toFixed(1),open2:+rms(t,1.02,1.22).toFixed(1)};
+ // Width sur une piste mono : la sortie devient stéréo (canal droit décalé), Width 0 reste mono.
+ const monoTremor=async width=>{const ctx=new OfflineAudioContext(2,sr,sr);await prepareStudioContext(ctx);ctx.__songOrigin=0;const scope={nodes:[],cleanups:[],node:(k,...a)=>ctx[k](...a)};const m=createForgeEffects(ctx,scope,['forgetremor']).forgetremor;const def=Object.fromEntries(FORGE_EFFECTS.forgetremor.controls.map(c=>[c.key,c.default]));syncForgeEffect('forgetremor',m,{...def,depth:1,rate:4,width,mix:1,enabled:true},120,0,true);
+  const src=ctx.createBufferSource(),buf=ctx.createBuffer(1,ctx.length,sr),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=.25*Math.sin(2*Math.PI*500*i/sr);src.buffer=buf;src.connect(m.input);m.output.connect(ctx.destination);src.start();
+  const r=await ctx.startRendering(),L=r.getChannelData(0),R=r.getChannelData(1);let side=0,sum=0;for(let i=Math.floor(.1*sr);i<L.length;i++){side+=(L[i]-R[i])**2;sum+=(L[i]+R[i])**2}return 10*Math.log10(side/sum+1e-20)};
+ out.tremorWidthMono={width0:+(await monoTremor(0)).toFixed(1),width1:+(await monoTremor(1)).toFixed(1)};
  const sw=await run('forgetremor',{depth:1,rate:4,shape:2,groove:1},tone(500),2,0);out.tremorSwing={openLate:+rms(sw,1.25,1.32).toFixed(1),closedLate:+rms(sw,1.38,1.62).toFixed(1)};
 
  // HEAT: clean when quiet, harmonics when loud, flat two-band split at 0 dB drive.
@@ -55,7 +60,7 @@ assert.ok(Math.abs(r['punch0.8'].attackPeakGain-r['punch0.08'].attackPeakGain)<.
  for(const [k,v] of Object.entries(r.bands))if(k.startsWith('flat'))assert.ok(Math.abs(v)<.1,'bands sum flat at '+k+': '+v);
  assert.ok(Math.abs(r.bands.lowGain6-6)<.3);assert.ok(r.bands.midCompressed<-10);
  assert.ok(Math.abs(r.crushInputDiff20dB_outputDiff)<3,'crush levels a 20 dB input change');assert.ok(r.crushDarkness8k<-20);
- assert.ok(r.tremor.open>-17&&r.tremor.closed<-60&&r.tremor.open2>-17,'tremor follows the beat grid');assert.ok(r.tremorSwing.openLate>-17&&r.tremorSwing.closedLate<-60,'swing delays the second pulse');
+ assert.ok(r.tremor.open>-17&&r.tremor.closed<-60&&r.tremor.open2>-17,'tremor follows the beat grid');assert.ok(r.tremorWidthMono.width0<-60&&r.tremorWidthMono.width1>-12,'Width spreads a mono track in stereo: '+JSON.stringify(r.tremorWidthMono));assert.ok(r.tremorSwing.openLate>-17&&r.tremorSwing.closedLate<-60,'swing delays the second pulse');
  assert.ok(Math.abs(r.heatQuietGain)<.5,'HEAT clean when quiet '+r.heatQuietGain);assert.ok(Math.abs(r.heatSplitFlat)<.1,'HEAT split flat');assert.ok(r.heatTubeH2>-40,'tube adds even harmonics');
  assert.ok(r.shardsOctave>20,'SHARDS +12 st doubles the pitch '+r.shardsOctave);assert.ok(r.shardsReverse440>20,'reverse grains keep pitch 0');
  assert.ok(Math.abs(r.ride.quiet-6)<1,'RIDE lifts a quiet phrase by the +range '+r.ride.quiet);assert.ok(Math.abs(r.ride.loud+6)<1,'RIDE pulls a loud phrase by the −range '+r.ride.loud);assert.ok(Math.abs(r.ride.gap-r.ride.quiet)<1.5,'RIDE holds under Sensitivity '+r.ride.gap);assert.ok(Math.abs(r.ride.toTarget+18)<1,'RIDE reaches Target inside range '+r.ride.toTarget);

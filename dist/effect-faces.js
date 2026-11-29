@@ -24,7 +24,7 @@ export function mountEffectFace(panel,{id,definition,state,formatValue}){
  // controls; never discard its native grouping, graphs or event listeners.
  if(controls.every(node=>node.parentElement===params)){
   params.replaceChildren(...spec.groups.map(group=>{
-   const section=el('section',null,'effect-control-group');section.dataset.effectGroup=group.name;
+   const section=el('section',null,'effect-control-group');section.dataset.effectGroup=group.name;section.style.setProperty('--fx-count',String(group.keys.length));
    section.append(el('h3',group.name));for(const key of group.keys){const node=byKey.get(key);node.dataset.effectControl=key;section.append(node);}
    return section;
   }));

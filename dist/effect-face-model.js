@@ -30,6 +30,15 @@ export function effectFace(id,definition){
  while(focus.length<Math.min(2,keys.length))focus.push(keys.find(k=>!focus.includes(k)));
  return {id,kind,label:names[kind],groups:groups.filter(x=>x.keys.length),focus};
 }
+// Gravure de la façade : le nom du module sans la marque de la gamme (CIRCUIT BUS → BUS,
+// VOX AIR EQ → AIR EQ), au lieu des six premières lettres de l'identifiant (« CIRCUI », « ALTERE »).
+const FAMILIES=new Set(['CIRCUIT','VECTOR','ALTER','HARDI','ELIANA','FORGE','VOX','EXO']);
+export function engravingFor(id,definition={}){
+ const words=String(definition.name||id).toUpperCase().normalize('NFD').replace(/[^A-Z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
+ const rest=words.length>1&&FAMILIES.has(words[0])?words.slice(1):words;let out='';
+ for(const w of rest){const next=out?out+' '+w:w;if(next.length>12)break;out=next}
+ return out||rest[0]?.slice(0,12)||id.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);
+}
 export function effectReadout(control,value,format){
  return format(control,Number.isFinite(value)?value:control.default);
 }
@@ -48,7 +57,7 @@ export function effectHardwareIdentity(id,definition){
   throw Error('Identité matérielle de plugin invalide.');
  const seed=[...id].reduce((n,char)=>((n*33)^char.charCodeAt(0))>>>0,5381);
  const hue=seed%360;
- const engraving=definition.engraving||id.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+ const engraving=definition.engraving||engravingFor(id,definition);
  const serial=String(seed%10000).padStart(4,'0');
  const geometry=['console','rack','pedal','module'][seed%4];
  const accent='hsl('+hue+' 68% 75%)';

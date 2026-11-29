@@ -14,7 +14,8 @@ const db=x=>10**(x/20);
 
 function worklet(ctx,scope,name){
   if(!ctx.audioWorklet||typeof AudioWorkletNode==='undefined')throw Error('FORGE demande AudioWorklet et une connexion HTTPS.');
-  const node=new AudioWorkletNode(ctx,name,{numberOfInputs:1,numberOfOutputs:1,channelCount:2,channelCountMode:'clamped-max'});
+  // TREMOR sort toujours en stéréo : Width décale la modulation droite, y compris sur une piste mono.
+  const node=new AudioWorkletNode(ctx,name,{numberOfInputs:1,numberOfOutputs:1,channelCount:2,channelCountMode:'clamped-max',...(name==='forge-tremor'?{outputChannelCount:[2]}:{})});
   let disposed=false;const dispose=()=>{if(disposed)return;disposed=true;try{node.port.postMessage({type:'dispose'});node.port.close();}catch{}try{node.disconnect();}catch{}};
   scope.nodes.push(node);scope.cleanups.push(dispose);return node;
 }
