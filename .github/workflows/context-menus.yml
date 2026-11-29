@@ -43,3 +43,4 @@ jobs:
           node tests/record-monitor-browser.mjs
           node tests/plugin-knob-visuals-browser.mjs
           node tests/tuner-key-browser.mjs
+          node tests/duplicate-clips-browser.mjs

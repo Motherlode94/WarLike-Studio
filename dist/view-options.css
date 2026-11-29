@@ -148,3 +148,9 @@ svg text{stroke:none}
 .floating-plugin .plugin-window[data-processor=vectoreq] .vector-eq-hardware .vector-eq-controls,.master-module .vector-eq-hardware .vector-eq-controls{grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr))!important}
 .vector-eq-hardware .vector-eq-bank label{white-space:nowrap}
 .vector-eq-hardware .vector-eq-bank .param{display:grid;justify-items:center;gap:5px}
+/* Clips that replay another track at the same time. */
+.clip[data-duplicate]{background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.28) 0 6px,transparent 6px 12px);outline:1px dashed #ffd166;outline-offset:-2px}
+.clip[data-duplicate]::before{content:"COPIE";position:absolute;right:3px;bottom:2px;z-index:7;padding:0 4px;border-radius:2px;background:#ffd166;color:#241a00;font:700 8px/12px system-ui,sans-serif;letter-spacing:.06em;pointer-events:none}
+.clip[data-duplicate=shifted]::before{content:"COPIE DÉCALÉE";background:#ff8a65}
+.duplicate-clips ul{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}.duplicate-clips li{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line,#68765c);border-radius:4px}
+.duplicate-clips li>div{flex:1;min-width:0;display:grid;gap:2px}.duplicate-clips small{opacity:.75}.duplicate-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}

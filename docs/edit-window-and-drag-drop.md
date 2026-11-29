@@ -160,3 +160,11 @@ Mesuré sur une voix de synthèse (syllabes, pauses, note tenue 4,5 s) dans un b
   de la session sont réglés dessus. Le message donne aussi la tonalité relative et signale une lecture incertaine.
 - **Ajouter un template** dont la chaîne est déjà sur la piste est refusé avec la raison : il doublait chaque étage.
 - Le **panneau d'enregistrement** se déplace par son titre ; sa place est mémorisée.
+
+## Clips en double
+
+`dist/duplicate-clips.js` repère le même audio joué sur deux pistes au même moment : copie exacte (les mêmes
+échantillons alignés, même à travers des découpes différentes) ou copie décalée de moins de 300 ms. Une autre prise
+n'est pas un doublon. Les copies sont hachurées sur la timeline avec une étiquette, annoncées une fois quand elles
+apparaissent, et listées dans Clip › Clips en double…, d'où on peut les muter (annulable). La piste « copie » est
+la plus faible au fader, sinon celle qui a le moins de matière propre, sinon la plus basse.
