@@ -56,3 +56,6 @@
 .vector-eq-hardware .knob:focus-within{outline:2px solid #f4d49b;outline-offset:2px}
 .vector-eq-footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:8px;letter-spacing:.1em;color:#f1dfc4;padding-top:10px}
 @media(max-width:660px){.vector-eq-hardware{padding:8px}.vector-eq-screen{padding:4px}.vector-eq-hardware .eq-curve-editor svg{min-height:100px}}
+
+/* Live spectrum behind EQ curves (eq-curve.js) */
+.eq-spectrum{fill:#7fb0d433;stroke:#9cc6e655;stroke-width:1;pointer-events:none}

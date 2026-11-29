@@ -3,12 +3,28 @@ import {mountVectorEqFace} from './vector-eq-face.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),ns='http://www.w3.org/2000/svg';
 export function eqBands(id){if(id==='vectoreq')return Array.from({length:6},(_,i)=>({f:'f'+i,g:'g'+i,q:'q'+i,type:'peaking'}));if(id==='circuiteq')return ['low','body','presence','air'].map((g,i)=>({f:['lowFreq','bodyFreq','presenceFreq','airFreq'][i],g,type:i===0?'lowshelf':i===3?'highshelf':'peaking',proportional:true}));if(id==='prism')return ['low','mid','high'].map((g,i)=>({f:g+'Freq',g,q:i===1?'q':null,type:i===0?'lowshelf':i===2?'highshelf':'peaking'}));return null;}
 let responseContext;
-export function mountEqCurve({root,id,state,definition,checkpoint,change,master=false}){const bands=eqBands(id);if(!bands)return;responseContext??=new OfflineAudioContext(1,128,48000);const filters=bands.map(b=>{const f=responseContext.createBiquadFilter();f.type=b.type;return f;}),section=document.createElement('section');section.className='eq-curve-editor';section.innerHTML='<div><strong>ÉGALISATION · COURBE DIRECTE</strong><span>Glisse : Hz / dB · molette : Q · double-clic : réinitialiser</span></div><svg viewBox="0 0 640 220" preserveAspectRatio="none" tabindex="0" aria-label="Courbe EQ interactive"></svg><output></output>';const target=root.querySelector(master?'.master-module-params':'.plugin-window-params');target.before(section);const svg=section.querySelector('svg'),status=section.querySelector('output'),frequencies=Float32Array.from({length:240},(_,i)=>20*1000**(i/239)),magnitudes=new Float32Array(240),phases=new Float32Array(240);let selected=0,drag=null,circuitFace=null;
+export function mountEqCurve({root,id,state,definition,checkpoint,change,master=false,getStage=null}){const bands=eqBands(id);if(!bands)return;responseContext??=new OfflineAudioContext(1,128,48000);const filters=bands.map(b=>{const f=responseContext.createBiquadFilter();f.type=b.type;return f;}),section=document.createElement('section');section.className='eq-curve-editor';section.innerHTML='<div><strong>ÉGALISATION · COURBE DIRECTE</strong><span>Glisse : Hz / dB · molette : Q · double-clic : réinitialiser</span></div><svg viewBox="0 0 640 220" preserveAspectRatio="none" tabindex="0" aria-label="Courbe EQ interactive"></svg><output></output>';const target=root.querySelector(master?'.master-module-params':'.plugin-window-params');target.before(section);const svg=section.querySelector('svg'),status=section.querySelector('output'),frequencies=Float32Array.from({length:240},(_,i)=>20*1000**(i/239)),magnitudes=new Float32Array(240),phases=new Float32Array(240);let selected=0,drag=null,circuitFace=null;
  const x=f=>Math.log(f/20)/Math.log(1000)*640,y=g=>110-g/24*100,element=(tag,attrs)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el;};
  // Create persistent SVG elements once. Updating attributes cannot remove focus,
  // invalidate pointer targets or interrupt repeated arrow-key editing.
  for(const freq of [50,100,500,1000,5000,10000]){svg.append(element('path',{d:`M${x(freq)} 0V220`,class:'eq-grid'}));const label=element('text',{x:x(freq)+3,y:16});label.textContent=freq>=1000?freq/1000+'k':freq;svg.append(label);}
  for(const gain of [-18,-12,-6,0,6,12,18])svg.append(element('path',{d:`M0 ${y(gain)}H640`,class:gain===0?'eq-zero':'eq-grid'}));
+ // Live spectrum behind the curve (as in modern parametric EQs): post-EQ output, read-only
+ // tap ending in an AnalyserNode, drawn only while the panel is visible and audio flows.
+ const spectrum=element('path',{class:'eq-spectrum'});svg.append(spectrum);
+ if(getStage){let tap=null,stageRef=null,frame=0;const bins=new Float32Array(240);
+  const attach=stage=>{detachTap();if(!stage?.output?.context)return;const an=stage.output.context.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=.78;an.minDecibels=-100;an.maxDecibels=0;stage.output.connect(an);tap={an,node:stage.output,data:new Float32Array(an.frequencyBinCount)};stageRef=stage;};
+  function detachTap(){if(tap){try{tap.node.disconnect(tap.an);}catch{}tap=null;}stageRef=null;}
+  const draw=()=>{if(!svg.isConnected){detachTap();return;}frame=requestAnimationFrame(draw);
+   if(!svg.getClientRects().length){if(tap)detachTap();spectrum.setAttribute('d','');return;}
+   const stage=getStage();if(stage!==stageRef)attach(stage);if(!tap){spectrum.setAttribute('d','');return;}
+   tap.an.getFloatFrequencyData(tap.data);const sr=tap.an.context.sampleRate,hz=sr/tap.an.fftSize;let loud=false;
+   for(let i=0;i<240;i++){const lo=Math.max(1,Math.floor(frequencies[i]/1.0145/hz)),hi=Math.max(lo,Math.ceil(frequencies[i]*1.0145/hz));let m=-100;for(let k=lo;k<=hi&&k<tap.data.length;k++)m=Math.max(m,tap.data[k]);bins[i]=m;if(m>-90)loud=true;}
+   if(!loud){spectrum.setAttribute('d','');return;}
+   // Tilted +4.5 dB/oct around 1 kHz (pink-noise reference) so a balanced mix reads flat; −90…0 dB over the height.
+   let d='M0 220';for(let i=0;i<240;i++){const tilt=4.5*Math.log2(frequencies[i]/1000),v=Math.max(-90,Math.min(0,bins[i]+tilt));d+=`L${x(frequencies[i]).toFixed(1)} ${(220-(v+90)/90*220).toFixed(1)}`;}spectrum.setAttribute('d',d+'L640 220Z');};
+  frame=requestAnimationFrame(draw);
+ }
  const response=element('polyline',{class:'eq-response'});svg.append(response);
  const points=bands.map((b,i)=>{const point=element('circle',{'data-eq-band':i,tabindex:0,role:'slider','aria-label':'Bande '+(i+1)+' fréquence et gain'});svg.append(point);return point;});
  function paint(){

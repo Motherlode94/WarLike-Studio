@@ -15,6 +15,6 @@ export function mountVectorEqFace(root,section,params,state){
  const banks=VECTOR_BANDS.map((label,i)=>{const bank=document.createElement('section');bank.className='vector-band vector-eq-bank';bank.dataset.vectorBand=String(i);bank.style.setProperty('--band-accent',['#e0b478','#d4c477','#b2c69c','#78c4bd','#8daed9','#c2a4d6'][i]);const heading=document.createElement('h4');heading.textContent='B'+(i+1)+' · '+label;bank.append(heading,...vectorBandKeys(i).map(k=>keys.get(k)));return bank;});
  const output=document.createElement('section');output.className='vector-band vector-output vector-eq-bank';const title=document.createElement('h4');title.textContent='OUTPUT';output.append(title,keys.get('output'));
  params.replaceChildren(...banks,output);
- const caption=document.createElement('small');caption.className='vector-eq-caption';caption.textContent='Réponse calculée des 6 filtres · avant gain de sortie · pas un analyseur spectral';face.querySelector('.vector-eq-screen').append(caption);
+ const caption=document.createElement('small');caption.className='vector-eq-caption';caption.textContent='Courbe : réponse calculée des 6 filtres · fond : spectre en direct après l’EQ (pente 4,5 dB/oct)';face.querySelector('.vector-eq-screen').append(caption);
  return face;
 }

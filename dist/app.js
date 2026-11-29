@@ -120,6 +120,7 @@ import {decorateTrimVca,installTrimVca} from './trim-vca-ui.js';
 import {installStripSilence} from './strip-silence.js';
 import {installTabToTransient} from './tab-to-transient.js';
 import {installDemoMode} from './demo-mode.js';
+import {installConsolidate} from './consolidate.js';
 import {normaliseMarkers,renderMarkerFlags,installMarkers} from './markers.js';
 import {normaliseGroups,linkVolume,linkState,linkAutomationMode} from './mix-groups.js';
 import {decorateGroups,installGroups} from './mix-groups-ui.js';
@@ -626,7 +627,7 @@ function renderMastering(){
   divinityUI.mountMaster($('masteringView'));
   $('extensionMasterPreset').onchange=event=>{if(event.target.value!=='')applyExtensionMaster(Number(event.target.value))};
   $('masterPreset').onchange=event=>{const index=Number(event.target.value);if(index<0)return;checkpoint();const name=applyMasterPreset(project,index);changed();renderMastering();toast(name+' appliqué au master.');};updateMasterMeters();
-  for(const id of legacyLeaves){const root=$('masteringView').querySelector(`[data-master-power="${id}"]`)?.closest('.master-module');if(root)mountEqCurve({root,id,state:state[id],definition:MASTER_MODULES[id],checkpoint,master:true,change:(key,value)=>{syncMasterWidgets(id+'.'+key,MASTER_MODULES[id].controls.find(c=>c.key===key),value);changed();}});}
+  for(const id of legacyLeaves){const root=$('masteringView').querySelector(`[data-master-power="${id}"]`)?.closest('.master-module');if(root)mountEqCurve({root,id,state:state[id],definition:MASTER_MODULES[id],checkpoint,master:true,getStage:()=>engine.graph?.mastering?.effects?.get(id)?.channel?.stages?.[id],change:(key,value)=>{syncMasterWidgets(id+'.'+key,MASTER_MODULES[id].controls.find(c=>c.key===key),value);changed();}});}
   if(legacyLeaves.includes('vectorcomp')){const root=$('masteringView').querySelector('[data-master-power="vectorcomp"]')?.closest('.master-module');if(root)mountVectorComp(root,{master:true,state:()=>project.mastering.vectorcomp,getReduction:()=>project.mastering.bypass||!project.mastering.vectorcomp?.enabled?0:engine.graph?.mastering?.effects?.get('vectorcomp')?.channel?.stages?.vectorcomp?.comp?.reduction??0});}
   if(legacyLeaves.includes('vectorlimit')){const root=$('masteringView').querySelector('[data-master-power="vectorlimit"]')?.closest('.master-module');if(root)mountVectorLimit(root,{master:true,state:()=>({...project.mastering.vectorlimit,enabled:!project.mastering.bypass&&project.mastering.vectorlimit?.enabled}),getStage:()=>engine.graph?.mastering?.effects?.get('vectorlimit')?.channel?.stages?.vectorlimit});}
   for(const id of legacyLeaves.filter(isVector)){const root=$('masteringView').querySelector('[data-master-power="'+id+'"]')?.closest('.master-module');if(root)mountVectorMasterPresets(root,{id,definition:MASTER_MODULES[id],state:()=>project.mastering[id],factory:FACTORY_PRESETS,storage:localStorage,checkpoint,changed:()=>{changed();renderMastering();},toast,busy:()=>recording||recordFinalizing||micPending});}
@@ -1474,7 +1475,7 @@ function renderPluginView(instance){
   local('suitePreset').onchange=e=>{const index=Number(e.target.value);if(index<0)return;checkpoint();const name=applyFactoryPreset(tr,id,index);changed(true);toast('Preset '+name+' appliqué à '+tr.name+'.');};
   local('exportRack').onclick=()=>{download(JSON.stringify(exportRack(tr),null,2),tr.name.replace(/[^a-z0-9_-]/gi,'_')+'.chayahfx','application/json');toast('Rack CHAYAH Suite téléchargé.');};
   local('importRack').onclick=()=>{bundleOwner=instance;$('bundleInput').click();};
-  mountEqCurve({root:panel,id:effectType(id),state,definition:def,checkpoint,change:(key,value)=>{syncParameterWidgets(id+'.'+key,def.controls.find(c=>c.key===key),value,'data-param',tr.id);changed();}});
+  mountEqCurve({root:panel,id:effectType(id),state,definition:def,checkpoint,getStage:()=>engine.channels.get(tr.id)?.stages?.[id],change:(key,value)=>{syncParameterWidgets(id+'.'+key,def.controls.find(c=>c.key===key),value,'data-param',tr.id);changed();}});
   if(effectType(id)==='circuitcolor')mountCircuitColor(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id]});
   if(effectType(id)==='alterfilter')mountAlterFilter(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getBpm:()=>project.bpm});
   if(effectType(id)==='alterecho')mountAlterEcho(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getBpm:()=>project.bpm,getStage:()=>engine.channels.get(trackId)?.stages?.[id]});
@@ -1642,6 +1643,7 @@ document.addEventListener('click',e=>{if(e.target.closest?.('[data-io-open]'))io
 const markers=installMarkers({project:()=>project,modal,checkpoint,changed,toast,uid,seek:step=>{engine.seek(step);updateTransport();},position:()=>engine.getPosition()});
 const stripSilence=installStripSilence({project:()=>project,track:()=>currentTrack(),clip:()=>currentClip(),assets:()=>assets,stretch:clipStretch,modal,close:()=>$('modal').close(),checkpoint,changed,toast,uid});
 const demoMode=installDemoMode({toast});
+const consolidate=installConsolidate({engine:()=>engine,project:()=>project,assets:()=>assets,selected:()=>selectedAudioClips(),busy:()=>!!recording||recordFinalizing,uid,encodeWav:encodeCertificationWav,checkpoint,changed,toast,select:(trackId,clipId)=>selectTrack(trackId,clipId)});
 const tabToTransient=installTabToTransient({project:()=>project,track:()=>currentTrack(),clip:()=>currentClip(),assets:()=>assets,stretch:clipStretch,toast,active:()=>view==='arrange'&&!$('modal').open&&!recording,seek:step=>{engine.seek(step);updateTransport();},position:()=>engine.getPosition()});
 const mixGroups=installGroups({project:()=>project,modal,checkpoint,changed,toast,uid});
 // Alt / Option suspends group links for the current gesture (Pro Tools).
@@ -1699,6 +1701,7 @@ document.addEventListener('contextmenu',e=>{
    G('clip-edit','Édition',[A('clip-copy','Copier',copySelectedClip,false,'Ctrl+C'),A('clip-cut','Couper',()=>{copySelectedClip();deleteClip();},false,'Ctrl+X'),A('clip-paste','Coller au curseur',pasteClip,!clipClipboard),A('clip-duplicate','Dupliquer',duplicateClip,false,'Ctrl+D')]),
    G('clip-split','Découpage',[A('clip-split-here','Découper ici',()=>performSplit(at),!inside(at)),A('clip-split-cursor','Découper au curseur',()=>performSplit(cursor),!inside(cursor),'B')]),
    A('clip-strip','Strip Silence…',()=>stripSilence.open(),!clip.audioId),
+   A('clip-consolidate','Consolider le clip (Alt+Maj+3)',()=>consolidate.run(),!clip.audioId),
    A('clip-delete','Supprimer le clip',deleteClip,false,'Suppr')
   ],clipNode);return;
  }
@@ -1771,7 +1774,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-group-clips]'))
 $('sessionRoot').innerHTML=['Do','Do♯','Ré','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'].map((name,i)=>`<option value="${i}">${name}</option>`).join('');
 for(const id of ['sessionRoot','sessionScale'])$(id).onchange=()=>{checkpoint();project.pianoKey=Number($('sessionRoot').value);project.pianoScale=$('sessionScale').value;delete project.keyName;changed(true);toast('Tonalité mise à jour pour le piano roll. Les notes existantes restent à leur hauteur.');};
 function copySelectedClip(){if(!currentClip())return;const items=selectedAudioClips();clipClipboard=items.length>1?{group:items.map(a=>({trackId:a.track.id,clip:clone(a.clip)})),origin:Math.min(...items.map(a=>a.clip.start))}:{clip:clone(currentClip()),type:currentTrack().type};toast('Clip copié.');}
-installAppMenus({command:action=>{if(recording||recordFinalizing)return toast('Termine la prise avant cette action.');const buttons={new:'newProject',open:'openProject',save:'saveProject',import:'importBtn',export:'exportWav'};if(buttons[action]){$(buttons[action]).click();return;}({demo:()=>demoMode.toggle(),stripSilence:()=>stripSilence.open(),io:()=>ioSetup.open(),markers:()=>markers.open(),undo:()=>undo(),redo:()=>undo(true),copy:copySelectedClip,cut:()=>{copySelectedClip();deleteClip();},paste:pasteClip,duplicate:duplicateClip,delete:deleteClip})[action]?.();}});
+installAppMenus({command:action=>{if(recording||recordFinalizing)return toast('Termine la prise avant cette action.');const buttons={new:'newProject',open:'openProject',save:'saveProject',import:'importBtn',export:'exportWav'};if(buttons[action]){$(buttons[action]).click();return;}({demo:()=>demoMode.toggle(),consolidate:()=>consolidate.run(),stripSilence:()=>stripSilence.open(),io:()=>ioSetup.open(),markers:()=>markers.open(),undo:()=>undo(),redo:()=>undo(true),copy:copySelectedClip,cut:()=>{copySelectedClip();deleteClip();},paste:pasteClip,duplicate:duplicateClip,delete:deleteClip})[action]?.();}});
 installFadeHandles({getProject:()=>project,currentTrack,selectTrack,checkpoint,changed,busy:()=>recording||recordFinalizing});
 signature=installSignature({getProject:()=>project,getAssets:()=>assets,getEngine:()=>engine,currentTrack,currentClip,esc,modal,toast,checkpoint,changed,save,selectTrack,addTrack,setView,setDetailOpen,showTrackProperties,updateTransport,busy:()=>recording||recordFinalizing});
 installAnnotations({toast});
