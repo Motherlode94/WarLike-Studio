@@ -95,3 +95,21 @@ body[data-meter-map]:not([data-layout-profile=pt]) .pt-ruler-tick small,body[dat
 .tempo-map-add label{display:grid;gap:3px;font-size:10px;letter-spacing:.04em;text-transform:uppercase;opacity:.9}
 .tempo-map-add input{width:84px;min-height:28px}
 .tempo-map-add select,.tempo-map-list select{min-height:28px}
+
+/* Beat analysis window: tempo, key and one chord per bar. */
+.beat-analysis section{display:grid;gap:8px;padding:10px 0;border-top:1px solid #ffffff1a}
+.beat-analysis section:first-child{border-top:0;padding-top:0}
+.beat-analysis h3{margin:0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+.chord-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;max-height:232px;overflow:auto}
+.chord-grid span{display:grid;gap:1px;padding:5px 6px;border:1px solid #ffffff26;border-radius:3px;background:#ffffff0d;font:700 13px/1.2 ui-monospace,Consolas,monospace;min-width:0}
+.chord-grid span small{font:400 9px/1 Arial,sans-serif;opacity:.6}
+.chord-grid span.empty{opacity:.45;font-weight:400}
+@media(max-width:760px){.chord-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.analysis-warning{padding:7px 9px;border-left:3px solid #e8b77f;background:#e8b77f1f;border-radius:0 3px 3px 0}
+
+/* Moving a clip: it follows the pointer onto the destination track and says where it lands. */
+.clip.clip-moving{z-index:9;box-shadow:0 6px 18px rgba(0,0,0,.45);opacity:.92}
+.clip-move-tip{position:fixed;z-index:4000;white-space:nowrap;background:#12161b;color:#fff;border:1px solid rgba(255,255,255,.22);padding:3px 8px;border-radius:3px;pointer-events:none;font:600 11px/1.4 ui-monospace,Menlo,monospace;box-shadow:0 4px 14px rgba(0,0,0,.4)}.clip-move-tip[hidden]{display:none}
+/* Track headers stay above everything that scrolls under them: clip fade handles, trim grips, readouts. */
+#trackRows .track-head{z-index:30}

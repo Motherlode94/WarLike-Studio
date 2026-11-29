@@ -2,6 +2,7 @@
 // (clip menu "Détecter le tempo…"), as in FL Studio's tap / Detect tempo and the tempo
 // analysis of Ableton Live and Pro Tools. Applying a tempo goes through the normal BPM field,
 // so every existing guard (recording, frozen tracks, session length) still applies.
+import {analyseHarmony} from './key-detect.js';
 export const TAP_RESET_SECONDS=2;
 // Average interval of the last taps (up to 8); a pause longer than 2 s starts a new count.
 export function tapTempo(taps,now){
@@ -62,5 +63,36 @@ export function installTempoTools(d){
     document.querySelectorAll('[data-tempo-apply]').forEach(b=>b.onclick=()=>{d.close();apply(Number(b.dataset.tempoApply));});
     return r;
   }
-  return {tap,detect,reset(){taps=[];}};
+  // Beat analysis: tempo, key and chords of an audio clip in one window (key-detect.js for the harmony).
+  function analyse(){
+    const clip=d.clip(),asset=clip?.audioId&&d.assets().get(clip.audioId);if(!asset?.buffer)return d.toast('Sélectionne un clip audio (prod, beat, instrumental) à analyser.');
+    const buf=asset.buffer,tr=d.track(),stretch=d.stretch(tr,clip),barSeconds=240/d.project().bpm,from=clip.sourceOffset||0,to=from+clip.length*barSeconds/stretch;
+    const channels=Array.from({length:buf.numberOfChannels},(_,i)=>buf.getChannelData(i)),tempo=detectTempo(channels,buf.sampleRate,{from,to});
+    const candidates=tempo?[[tempo.bpm,'Détecté'],[tempo.half,'Moitié'],[tempo.double,'Double']].filter(([v])=>v>=40&&v<=240):[];
+    // The bar grid for the chords: the detected tempo when there is one, otherwise the session tempo.
+    let grid=tempo?.bpm>=40&&tempo?.bpm<=240?tempo.bpm:d.project().bpm;
+    const read=bpm=>analyseHarmony(channels,buf.sampleRate,{from,to,bpm});
+    let harmony=read(grid);
+    if(!harmony)return d.toast('Clip trop court pour l’analyse (une seconde de son au minimum).');
+    const clock=bar=>{const s=bar*240/grid;return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');};
+    const draw=()=>{
+      const key=harmony.key,shown=harmony.chords.slice(0,64);
+      d.modal('Analyse · '+clip.name,`<div class="io-setup beat-analysis">
+<section><h3>Tempo</h3>${tempo?`<p class="io-note"><b>${tempo.bpm.toFixed(1)} BPM</b> · fiabilité ${Math.round(tempo.confidence*100)} %. Un beat trap peut se lire à 70 ou 140 : choisis la valeur musicale.</p><div class="io-actions">${candidates.map(([v,l])=>`<button type="button" class="${l==='Détecté'?'primary-btn':'outline-btn'}" data-tempo-apply="${v}">${esc(l)} · ${v.toFixed(1)} BPM</button>`).join('')}</div>`:'<p class="io-note">Extrait trop court pour le tempo (2 s minimum).</p>'}</section>
+<section><h3>Tonalité</h3>${harmony.sure?'':'<p class="io-note analysis-warning" data-analysis-unsure>Lecture incertaine : mix dense, saturé ou dominé par la batterie. Prends la tonalité et les accords comme une piste à vérifier à l’oreille ou sur un passage plus dépouillé.</p>'}${key?`<p class="io-note"><b data-analysis-key>${esc(key.name)}</b> · fiabilité ${Math.round(key.confidence*100)} % · relative : ${esc(key.relative.name)} (mêmes notes).</p><div class="io-actions"><button type="button" class="primary-btn" data-key-apply="${key.root}:${key.scale}">Appliquer ${esc(key.name)} à la session</button><button type="button" class="outline-btn" data-key-apply="${key.relative.root}:${key.relative.scale}">Appliquer ${esc(key.relative.name)}</button></div>`:'<p class="io-note">Pas de hauteur détectée (batterie seule ?).</p>'}</section>
+<section><h3>Accords · une mesure par case à ${grid.toFixed(1)} BPM</h3>${candidates.length>1?`<div class="io-actions">Grille : ${candidates.map(([v,l])=>`<button type="button" class="${Math.abs(v-grid)<.05?'primary-btn':'outline-btn'}" data-chord-grid="${v}">${v.toFixed(1)}</button>`).join('')}</div>`:''}
+<div class="chord-grid" data-analysis-chords>${shown.map(c=>`<span class="${c.name?'':'empty'}" title="mesure ${c.bar+1} · ${clock(c.bar)}${c.name?' · netteté '+Math.round(c.strength*100)+' %':''}"><small>${c.bar+1}</small>${c.name?esc(c.name):'—'}</span>`).join('')}</div>
+<p class="io-note">Progression : ${harmony.progression.filter(p=>p.name).slice(0,24).map(p=>esc(p.name)+(p.bars>1?' ×'+p.bars:'')).join(' → ')||'aucun accord net'}${harmony.chords.length>shown.length?' …':''}</p>
+<div class="io-actions"><button type="button" class="outline-btn" data-chord-markers ${harmony.progression.some(p=>p.name)?'':'disabled'}>Poser les accords en marqueurs</button></div>
+<p class="io-note">Lecture de l’harmonie (accords majeurs et mineurs), à confirmer à l’oreille : les accords enrichis sont ramenés à leur triade.</p></section></div>`,'WARLIKE / ANALYSE');
+      document.querySelectorAll('[data-tempo-apply]').forEach(b=>b.onclick=()=>{d.close();apply(Number(b.dataset.tempoApply));});
+      document.querySelectorAll('[data-key-apply]').forEach(b=>b.onclick=()=>{const [root,scale]=b.dataset.keyApply.split(':');d.close();d.applyKey(Number(root),scale);});
+      document.querySelectorAll('[data-chord-grid]').forEach(b=>b.onclick=()=>{grid=Number(b.dataset.chordGrid);harmony=read(grid)||harmony;draw();});
+      const markers=document.querySelector('[data-chord-markers]');
+      // A chord lasts bars of `grid` BPM in the audio; on the timeline that is stretched like the clip itself.
+      if(markers)markers.onclick=()=>{d.close();d.addChordMarkers(harmony.progression.filter(p=>p.name).map(p=>({name:p.name,bar:clip.start+p.bar*(240/grid)*stretch/barSeconds})).filter(m=>m.bar<clip.start+clip.length-1e-6));};
+    };
+    draw();return {tempo,harmony};
+  }
+  return {tap,detect,analyse,reset(){taps=[];}};
 }
