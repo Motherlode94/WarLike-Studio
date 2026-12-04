@@ -1,0 +1,9 @@
+/* Grabbing tracks and clips (0.15.x). */
+/* The track grip « ⠿ » keeps its look, but its hit area covers the whole left strip of the track header. */
+.track-head .track-grip{position:relative}
+.track-head .track-grip::before{content:'';position:absolute;top:-14px;bottom:-14px;left:-4px;right:-5px}
+/* A clip dragged over a track that cannot take it: the tip says why, in the « invalid » colour. */
+.clip-move-tip.refused{background:#4a1c22;border-color:#e0707c;color:#ffe3e6}
+/* The site-wide « Mises à jour en cours » notice sits in the status bar instead of over the clips and notes. */
+.warlike-update-notice:not([open]){bottom:0;right:175px;border-radius:9px;box-shadow:none}
+.warlike-update-notice:not([open])>summary{padding:0 10px;font-size:11px;line-height:18px;min-height:0}

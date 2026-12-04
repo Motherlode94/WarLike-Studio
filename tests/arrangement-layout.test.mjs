@@ -33,3 +33,25 @@ test('moving a pattern occurrence materializes its source channel without alteri
  const before=structuredClone(pat);
  assert.ok(transferClip({patterns:[pat]},a,b,c));assert.equal(c.patternId,undefined);assert.equal(c.notes[0].midi,60);assert.equal(c.patternSteps,64);assert.deepEqual(pat,before);
 });
+
+test('a track that cannot take a clip says why, and the rule is the same as canTransferClip',async()=>{
+ const {transferRefusal,canTransferClip}=await import('../dist/arrangement-layout.js');
+ const clip=(extra={})=>({id:'c'+Math.random(),start:0,length:1,...extra});
+ const track=(type,clips=[],extra={})=>({id:type+Math.random(),type,clips,...extra});
+ const cases=[];
+ {const c=clip();cases.push(['drums → melodic',track('drums',[c]),track('mono'),c,/batterie va sur une piste de batterie/]);}
+ {const c=clip();cases.push(['melodic → drums',track('grand',[c]),track('drums'),c,/mélodiques ne vont pas sur une piste de batterie/]);}
+ {const c=clip();cases.push(['MIDI → audio',track('grand',[c]),track('audio'),c,/MIDI va sur une piste d’instrument/]);}
+ {const c=clip({audioId:'a'});cases.push(['audio → MIDI',track('audio',[c]),track('grand'),c,/audio va sur une piste audio/]);}
+ {const c=clip({audioId:'a',groupId:'g'});cases.push(['grouped audio',track('audio',[c]),track('audio'),c,/groupé/]);}
+ {const c=clip();cases.push(['bus',track('grand',[c]),track('bus'),c,/bus/]);}
+ {const c=clip();cases.push(['frozen',track('grand',[c]),track('violin',[],{frozenTrack:true}),c,/gelée/]);}
+ {const c=clip();cases.push(['full',track('grand',[c]),track('violin',Array.from({length:512},()=>clip())),c,/pleine/]);}
+ for(const [name,source,target,c,reason] of cases){
+  assert.match(transferRefusal(source,target,c)||'',reason,name);
+  assert.equal(canTransferClip(source,target,c),false,name);
+ }
+ {const c=clip();const s=track('grand',[c]),t=track('violin');assert.equal(transferRefusal(s,t,c),null);assert.equal(canTransferClip(s,t,c),true);}
+ {const c=clip({audioId:'a'});const s=track('audio',[c]),t=track('audio');assert.equal(transferRefusal(s,t,c),null);assert.equal(canTransferClip(s,t,c),true);}
+ {const c=clip();const s=track('drums',[c]),t=track('drums');assert.equal(canTransferClip(s,t,c),true);}
+});
