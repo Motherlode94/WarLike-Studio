@@ -54,18 +54,18 @@ export function installRecordMonitor(d){
  let time=null,freq=null,history=[],lanePeaks=[],hold=-Infinity,holdUntil=0,active=null,silentSince=0;
  const setup=()=>d.getProject().audioSetup||(d.getProject().audioSetup={});
  // Called every frame: touch the page only when the choice actually changed.
- let painted='';
- const paint=()=>{const on=setup().monitor===true,state=on+':'+safeMonitorDb(setup().monitorLevelDb);if(state===painted)return;painted=state;toggle.setAttribute('aria-pressed',String(on));toggle.classList.toggle('on',on);q('monitor').setAttribute('aria-pressed',String(on));q('monitor').textContent=on?'Retour micro · ACTIF':'Retour micro · coupé';const level=safeMonitorDb(setup().monitorLevelDb);q('level').value=level;q('level-db').textContent=(level+' dB').replace('-','−');};
+ let painted='',routedState='';
+ const paint=()=>{const on=setup().monitor===true,state=on+':'+safeMonitorDb(setup().monitorLevelDb);if(state===painted)return;painted=state;toggle.setAttribute('aria-pressed',String(on));toggle.classList.toggle('on',on);q('monitor').setAttribute('aria-pressed',String(on));q('monitor').textContent=on?'Retour direct · ACTIF':'Retour direct · coupé';const level=safeMonitorDb(setup().monitorLevelDb);q('level').value=level;q('level-db').textContent=(level+' dB').replace('-','−');};
  // Applies the return to the take in progress, or only stores the choice when nothing is being recorded.
  const route=()=>{
   const rec=d.getRecording();if(!rec?.graph)return;
   const a=setup(),engine=d.getEngine();
-  if(!a.monitor){rec.graph.stopMonitor();return;}
-  const routes=(rec.assignments||[{track:rec.track,channel:'1'}]).map(({track,channel})=>({target:engine.channels.get(track.id)?.input,channel:channel==='2'?'2':'1',levelDb:safeMonitorDb(channel==='2'?(a.monitorLevel2Db??a.monitorLevelDb):a.monitorLevelDb)})).filter(r=>r.target);
+  if(!a.monitor){rec.graph.stopMonitor();engine.clearDirectMonitoring();return;}
+  const routes=(rec.assignments||[{track:rec.track,channel:'1'}]).map(({track,channel})=>({target:engine.directMonitorTarget(track.id),channel:channel==='2'?'2':'1',levelDb:safeMonitorDb(channel==='2'?(a.monitorLevel2Db??a.monitorLevelDb):a.monitorLevelDb)})).filter(r=>r.target);
   if(routes.length)rec.graph.monitorMany(routes.slice(0,2));
  };
  const switchMonitor=()=>{const a=setup();a.monitor=a.monitor!==true;a.monitorLevelDb=safeMonitorDb(a.monitorLevelDb);try{route();}catch(error){a.monitor=false;d.toast('Retour micro indisponible : '+error.message);}paint();d.save?.();
-  d.toast(a.monitor?'Retour micro actif'+(d.getRecording()?'':' pour la prochaine prise')+' : utilise un casque, sinon le micro reprend les enceintes (larsen).':'Retour micro coupé.');};
+  d.toast(a.monitor?'Retour casque direct actif'+(d.getRecording()?'':' pour la prochaine prise')+' : utilise un casque, sinon le micro reprend les enceintes (larsen).':'Retour micro coupé.');};
  toggle.onclick=switchMonitor;q('monitor').onclick=switchMonitor;
  q('level').oninput=e=>{const a=setup();a.monitorLevelDb=a.monitorLevel2Db=safeMonitorDb(e.target.value);paint();if(a.monitor)try{route();}catch{}};
  q('level').onchange=()=>d.save?.();
@@ -79,9 +79,10 @@ export function installRecordMonitor(d){
  const draw=()=>{
   requestAnimationFrame(draw);
   const rec=d.getRecording();
-  if(!rec?.graph?.analyser){if(active){active=null;hud.hidden=true;document.querySelectorAll('.recording-live-clip').forEach(n=>n.remove());}paint();return;}
+  if(!rec?.graph?.analyser){if(active){active=null;routedState='';hud.hidden=true;document.querySelectorAll('.recording-live-clip').forEach(n=>n.remove());}paint();return;}
   const analyser=rec.graph.analyser,engine=d.getEngine(),project=d.getProject();
   if(active!==rec){active=rec;history=[];lanePeaks=[];hold=-Infinity;silentSince=performance.now();hud.hidden=false;hud.restorePlace();time=new Float32Array(analyser.fftSize);freq=new Float32Array(analyser.frequencyBinCount);q('track').textContent=(rec.assignments||[{track:rec.track}]).map(x=>x.track.name).join(' + ');paint();}
+  const routeState=JSON.stringify([setup().monitor,setup().monitorLevelDb,setup().monitorLevel2Db]);if(routeState!==routedState){try{route();routedState=routeState;}catch(error){setup().monitor=false;d.toast('Retour casque : '+error.message);}}
   analyser.getFloatTimeDomainData(time);analyser.getFloatFrequencyData(freq);
   const level=inputLevel(time),now=performance.now();
   if(level.peakDb>hold||now>holdUntil){hold=level.peakDb;holdUntil=now+1200;}

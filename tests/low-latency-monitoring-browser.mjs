@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import {mkdir} from 'node:fs/promises';import {chromium} from 'playwright';
-// Low Latency Monitoring: with software monitoring on, FORGE TUNE (2048-frame latency) is bypassed on the
-// armed track during the take and is still enabled in the session afterwards.
+// The microphone return avoids the processed graph; FORGE TUNE remains enabled
+// for session playback. Actual impulse timing is checked by live-session-browser.
 const out='artifacts/low-latency';await mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--autoplay-policy=no-user-gesture-required']});
 try{
@@ -17,7 +17,7 @@ try{
  await page.evaluate(()=>{const el=document.getElementById('toast');new MutationObserver(()=>window.__toast(el.textContent)).observe(el,{childList:true,characterData:true,subtree:true});});
  await page.locator('#record').click();await page.waitForTimeout(2500);await page.locator('#record').click().catch(()=>{});
  await page.waitForFunction(()=>document.querySelectorAll('#trackRows .clip').length>0,null,{timeout:20000});
- const llm=toasts.find(t=>/sans latence/.test(t));assert.ok(llm&&/FORGE TUNE/.test(llm),'LLM toast: '+JSON.stringify(toasts));
+ const llm=toasts.find(t=>/Retour casque direct actif/.test(t));assert.ok(llm&&/navigateur/.test(llm),'Direct-return toast: '+JSON.stringify(toasts));
  await page.locator('[data-view="mixer"]').click();
  const still=await page.locator('#mixerView [data-mixer-track]').first().locator('[data-insert-open="forgetune"]').count();assert.equal(still,1,'FORGE TUNE still on the track');
  await page.screenshot({path:out+'/after.png'});

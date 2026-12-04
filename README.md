@@ -1,3 +1,7 @@
+## Jeu MIDI et retour casque direct
+
+Notes tenues au clavier et dans le Piano Roll, relâchement par touche et pédale sustain ; le retour casque rejoint directement la sortie d’écoute pour éviter les délais des inserts, bus et Master. Les libellés et accès aux presets du mixeur suivent les thèmes. [Fonctionnement, validation et limites](docs/live-session-playability.md).
+
 ## Sons pour Engine — banque audio de jeux
 
 **Bibliothèque → Sons pour Engine** propose 24 sons originaux : interface, gameplay, mouvements, impacts, science-fiction et ambiances. Écoute/arrêt, ajout comme vraie piste audio, WAV mono 24 bits / 48 kHz et pack ZIP filtré par dossiers. Les sons ajoutés sont sauvegardés avec le projet et compatibles Annuler/Rétablir. [Fonctionnement, transfert et limites](docs/game-sounds.md).

@@ -165,7 +165,8 @@ html[data-warlike-app="warlike-studio"] .reference-studio :is(.channel-inserts,.
  background-color:var(--wl-surface-alt)!important;color:var(--wl-text)!important;border-color:var(--wl-border)!important;
 }
 html[data-warlike-app="warlike-studio"] .reference-studio [data-pt-channel-kind]>.channel-name{border-left-color:var(--track-color,var(--wl-accent))!important}
-html[data-warlike-app="warlike-studio"] .reference-studio :is(.track-subtitle,.channel-input-slot small,.strip-label,.fader-scale,.pt-meter-scale,.fl-routing-panel label){color:var(--wl-text-muted)!important}
+html[data-warlike-app="warlike-studio"] .reference-studio :is(.track-subtitle,.channel-input-slot small,.strip-label,.fader-scale,.pt-meter-scale,.fl-routing-panel label,.channel-top,.channel-input-slot>span,.pan-control label,.channel-routing>span,.master-strip-caption){color:var(--wl-text-muted)!important}
+html[data-warlike-app="warlike-studio"] .reference-studio .mixer-channel :is(.channel-top button,.pan-control label button){color:var(--wl-text)!important}
 html[data-warlike-app="warlike-studio"] .reference-studio :is(.fl-workspace-tools,.pt-mix-visibility,.reference-window-options) button:not(:disabled){
  background:var(--wl-surface-alt)!important;color:var(--wl-text)!important;border-color:var(--wl-border)!important;
 }
