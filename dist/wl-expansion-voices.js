@@ -24,7 +24,7 @@ export function expansionPCM(ctx,type,hz,p){
 }
 export function expansionVoice(ctx,out,type,midi,time,length,values={},velocity=1,scope,remember,note={}){
  const p=expansionSettings(type,values);if(!p)return false;const vel=clamp(velocity,0,1);if(!vel)return true;
- const t=Math.max(ctx.currentTime,time),duration=clamp(expressionDuration(length,note),.025,30),end=t+duration+p.release+.025,hz=440*2**((clamp(midi,0,127)-69)/12),ny=ctx.sampleRate*.45,node=scope.node;
+ const t=Math.max(ctx.currentTime,time),duration=clamp(expressionDuration(length,note),.025,scope.held?3600:30),end=t+duration+p.release+.025,hz=440*2**((clamp(midi,0,127)-69)/12),ny=ctx.sampleRate*.45,node=scope.node;
  const env=node('createGain'),peak=db(p.output)*vel*.55,a=Math.min(duration*.8,p.attack);
  env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(peak,t+a);env.gain.setValueAtTime(peak,t+duration);env.gain.exponentialRampToValueAtTime(.00001,end);env.connect(out);
  const play=(src,stop=end)=>{scope.watch(src);remember?.(src);src.start(t);src.stop(stop);};

@@ -2,6 +2,8 @@ import {butterQ,DSP_REVISION} from './filter-q.js';
 import {masterRackLatency} from './master-rack-model.js';
 import {createCompressor} from './compressor-audio.js';
 import {dynamicsLatency,lowLatencyEffects} from './dynamics-timing.js';
+import {createLiveVoice,LIVE_NOTE_SECONDS,LIVE_VOICE} from './live-voice.js';
+import {createDirectMonitor} from './direct-monitor.js';
 import {SessionPreview} from './session-preview.js';
 import {expansionVoice} from './wl-expansion-voices.js';
 import {originsVoice} from './origins.js';
@@ -123,7 +125,7 @@ export class AudioEngine {
     for(const send of ch.sendNodes?.values()||[])for(const node of [send.gain,send.delay])try{node.disconnect();}catch{}
     for(const node of Object.values(ch))if(node&&typeof node.disconnect==='function')try{node.disconnect();}catch{}
   }
-  resetSession(){this.stop();this.stopPreview();this.patternMode=null;this.clipPreview=null;this.takePreview=null;this.exoPatternCache?.clear();if(this.graph){for(const ch of this.channels.values())this.disposeChannel(ch);this.channels.clear();const master=this.graph.mastering;if(master?.press){master.pressInput.disconnect(master.press);master.press.dispose();master.press=null;}if(master?.peakProcessor){master.drive.disconnect(master.peakProcessor.input);master.peakProcessor.dispose();master.peakProcessor=null;}this.graph.routeSignature=null;}}
+  resetSession(){this.clearDirectMonitoring();this.stop();this.stopPreview();this.patternMode=null;this.clipPreview=null;this.takePreview=null;this.exoPatternCache?.clear();if(this.graph){for(const ch of this.channels.values())this.disposeChannel(ch);this.channels.clear();const master=this.graph.mastering;if(master?.press){master.pressInput.disconnect(master.press);master.press.dispose();master.press=null;}if(master?.peakProcessor){master.drive.disconnect(master.peakProcessor.input);master.peakProcessor.dispose();master.peakProcessor=null;}this.graph.routeSignature=null;}}
   voiceScope(ctx){const nodes=[],sources=[];let remaining=0;return {node(kind){const node=ctx[kind]();nodes.push(node);return node;},watch(source){if(sources.includes(source))return;sources.push(source);remaining++;source.addEventListener('ended',()=>{if(--remaining===0)for(const node of nodes)try{node.disconnect();}catch{}});}};}
   buildGraph(ctx,{captureId=null,preFader=false}={}) {
     ctx.__dspRevision=this.getProject().dspRevision||1;
@@ -180,6 +182,11 @@ export class AudioEngine {
     if(!this.ctx||!this.graph)return;const now=this.ctx.currentTime;
     for(const tr of this.getProject().tracks){const ch=this.graph.channels.get(tr.id);if(ch)this.syncEffects(ch,tr,now);}
   }
+  directMonitorTarget(trackId){
+    this.directMonitor??=createDirectMonitor(this.ctx,this.graph.monitor,this.getProject);
+    return this.directMonitor.target(trackId);
+  }
+  clearDirectMonitoring(){this.directMonitor?.dispose();this.directMonitor=null;}
   syncEffects(ch,tr,now,initial=false) {
     ensurePlugins(tr);const e=this.lowLatencyMonitoring?.has(tr.id)?lowLatencyEffects(tr,ch.input.context.sampleRate):tr.effects,set=(param,value)=>initial?param.setValueAtTime(value,now):param.setTargetAtTime(value,now,.02);
     set(ch.filter.frequency,e.sculpt.enabled?e.sculpt.cutoff:20000);
@@ -309,6 +316,7 @@ export class AudioEngine {
     if(this.playing)this.scheduleAutomation(this.ctx,this.graph,this.getPosition()/16,this.getProject().bars,Math.max(now,this.playStartAt||now));
     this.master.gain.setTargetAtTime(dbGain(this.masterVolume),now,.01);
     syncMasterChain(this.graph.mastering,this.getProject().mastering,now);
+    this.directMonitor?.sync();
   }
   getPlaybackProject(){const p=this.getProject();if(this.takePreview?.project)return this.takePreview.project;if(this.takePreview)return {...p,tracks:p.tracks.map(t=>t.id===this.takePreview.trackId?{...t,clips:this.takePreview.clips}:t)};if(this.patternMode)return patternPlaybackProject(p,this.patternMode);if(this.clipPreview){const {trackId,clip}=this.clipPreview;return {...p,bars:(clip.patternSteps||32)/16,tracks:p.tracks.map(t=>({...t,clips:t.id===trackId?[{...clip,start:0,length:(clip.patternSteps||32)/16}]:[]}))};}return p;}
   // Tempo map (tempo-map.js): song playback follows it; pattern and clip previews keep the base tempo.
@@ -340,7 +348,7 @@ export class AudioEngine {
     if(!this.patternMode&&!this.clipPreview)this.schedulePartialAudio(this.position);this.scheduleAutomation(this.ctx,this.graph,this.position/16,this.takePreview?.range?.end??this.getProject().bars,when);
     try{this.scheduler();if(this.playing)this.timer=setInterval(()=>{try{this.scheduler();}catch(error){this.pause();this.onError?.(error);}},25);}catch(error){this.pause();throw error;}
   }
-  pause() {this.stopPreview();this.stopReference();this.playRequest=(this.playRequest||0)+1;if(this.playing)this.position=this.getPosition();this.playing=false;clearInterval(this.timer);this.killVoices();if(this.ctx&&this.graph)this.clearAutomation(this.graph,this.ctx.currentTime);}
+  pause() {this.stopLiveNotes();this.stopPreview();this.stopReference();this.playRequest=(this.playRequest||0)+1;if(this.playing)this.position=this.getPosition();this.playing=false;clearInterval(this.timer);this.killVoices();if(this.ctx&&this.graph)this.clearAutomation(this.graph,this.ctx.currentTime);}
   stop() {this.pause();this.position=0;}
   seek(step) {const was=this.playing;this.pause();this.position=clamp(step,0,this.getPlaybackProject().bars*16-1);if(was)this.play();}
   killVoices() {for(const src of this.voices){try{src.stop()}catch{}}this.voices.clear();this.audioLevels.clear();}
@@ -465,23 +473,24 @@ export class AudioEngine {
     }
   }
   synth(ctx,out,type,midi,t,duration,live=false,params={},velocity=1,sampler=null,note={},at=null) {
+    const remember=live?source=>{this.remember(source);note[LIVE_VOICE]?.watch(source);}:null;
     // Base synths: ES2-style "Analog" per-note variance of pitch and level.
     if(at&&['bass','keys','lead','pad','pluck'].includes(type)&&params.analog>0){const nv=noteVariance(params.analog,at.seed,at.position);midi+=nv.cents/100;velocity*=nv.gain;}
     // Piano roll note properties (FL event editor): fine pitch in cents and per-note pan. Absent = unchanged.
     if(Number.isFinite(note?.fine)&&note.fine)midi+=Math.max(-100,Math.min(100,note.fine))/100;
     if(Number.isFinite(note?.pan)&&note.pan&&type!=='instrument'){const pn=ctx.createStereoPanner();pn.pan.value=Math.max(-1,Math.min(1,note.pan));pn.connect(out);out=pn;}
     if(type==='instrument')return;
-    if(type==='sampler')return samplerVoice(ctx,out,this.getAssets().get(sampler?.assetId)?.buffer,midi,t,duration,sampler||{},params,velocity,live?o=>this.remember(o):null);
-    if(ACOUSTIC_INSTRUMENTS[type]){if(velocity<=0)return;return acousticVoice(ctx,out,type,midi,t,duration,params,velocity,this.instrumentBanks?.get(type),live?o=>this.remember(o):null);}
-    const scope=this.voiceScope(ctx),node=scope.node;
-    if(type==='wlvox')return playWLVocal(ctx,out,midi,t,duration,params,velocity,scope,live?o=>this.remember(o):null);
-    if(expansionVoice(ctx,out,type,midi,t,duration,params,velocity,scope,live?o=>this.remember(o):null,note))return;
-    if(warlikeInstrumentVoice(ctx,out,type,midi,t,duration,params,velocity,scope,live?o=>this.remember(o):null))return;
-    if(hardiInstrumentVoice(ctx,out,type,midi,t,duration,params,velocity,scope,live?o=>this.remember(o):null))return;
-    if(type==='origins')return originsVoice(ctx,out,midi,t,duration,params,velocity,live?o=>this.remember(o):null);
-    if(['bass','keys','lead','pad','pluck'].includes(type))return instrumentVoice(ctx,out,type,midi,t,duration,params,velocity,scope,live?o=>this.remember(o):null,note);
+    if(type==='sampler')return samplerVoice(ctx,out,this.getAssets().get(sampler?.assetId)?.buffer,midi,t,duration,sampler||{},params,velocity,remember);
+    if(ACOUSTIC_INSTRUMENTS[type]){if(velocity<=0)return;return acousticVoice(ctx,out,type,midi,t,duration,params,velocity,this.instrumentBanks?.get(type),remember);}
+    const scope=this.voiceScope(ctx),node=scope.node;scope.held=!!note[LIVE_VOICE];
+    if(type==='wlvox')return playWLVocal(ctx,out,midi,t,duration,params,velocity,scope,remember);
+    if(expansionVoice(ctx,out,type,midi,t,duration,params,velocity,scope,remember,note))return;
+    if(warlikeInstrumentVoice(ctx,out,type,midi,t,duration,params,velocity,scope,remember))return;
+    if(hardiInstrumentVoice(ctx,out,type,midi,t,duration,params,velocity,scope,remember))return;
+    if(type==='origins')return originsVoice(ctx,out,midi,t,duration,params,velocity,remember);
+    if(['bass','keys','lead','pad','pluck'].includes(type))return instrumentVoice(ctx,out,type,midi,t,duration,params,velocity,scope,remember,note);
     if(velocity!==1){const level=node('createGain');level.gain.value=Math.max(0,Math.min(1,velocity));level.connect(out);out=level;}
-    t=Math.max(t,ctx.currentTime);if(type==='exo')return exoVoice(ctx,out,midi,t,duration,params,o=>{scope.watch(o);if(live)this.remember(o);});
+    t=Math.max(t,ctx.currentTime);if(type==='exo')return exoVoice(ctx,out,midi,t,duration,params,o=>{scope.watch(o);remember?.(o);});
   }
   audioVoice(ctx,out,buffer,t,offset,duration,live=false,gainDb=0,clipId=null,envelope={}) {
     if(offset>=buffer.duration||duration<=0)return;
@@ -516,6 +525,27 @@ export class AudioEngine {
     return Promise.all(jobs);
   }
   click(t,accent) {const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.frequency.value=accent?1200:850;g.gain.setValueAtTime(.09,t);g.gain.exponentialRampToValueAtTime(.001,t+.035);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+.04);this.remember(o);}
+  async noteOn(token,type,note,trackId,velocity=1){
+    if(type==='instrument'||velocity<=0)return false;
+    this.liveNotes??=new Map();this.noteOff(token,true);
+    if(this.liveNotes.size>=32)this.noteOff(this.liveNotes.keys().next().value,true);
+    const entry={trackId,type};this.liveNotes.set(token,entry);
+    try{
+      await this.init();if(ACOUSTIC_INSTRUMENTS[type])await this.prepareBank(this.ctx,type);
+      const tr=this.getProject().tracks.find(t=>t.id===trackId);
+      if(this.liveNotes.get(token)!==entry)return false;
+      if(!tr||tr.type!==type){this.liveNotes.delete(token);return false;}
+      this.liveVoicePool??=new Set();if(this.liveVoicePool.size>=64){const oldest=this.liveVoicePool.values().next().value;oldest.stop(true);this.liveVoicePool.delete(oldest);}
+      const voice=createLiveVoice(this.ctx,this.channels.get(trackId).input,{release:tr.instrument?.release,onEnded:()=>{this.liveVoicePool.delete(voice);if(this.liveNotes.get(token)===entry)this.liveNotes.delete(token);}});
+      this.liveVoicePool.add(voice);
+      entry.voice=voice;
+      this.synth(this.ctx,voice.input,type,note,this.ctx.currentTime,LIVE_NOTE_SECONDS,true,tr.instrument,velocity,tr.sampler,{[LIVE_VOICE]:voice});
+      if(!voice.sources.size){voice.stop();this.liveNotes.delete(token);return false;}
+      return true;
+    }catch(error){this.noteOff(token,true);this.onSampleStatus?.({type,error:error.message});return false;}
+  }
+  noteOff(token,immediate=false){const entry=this.liveNotes?.get(token);if(!entry)return;this.liveNotes.delete(token);entry.voice?.stop(immediate);}
+  stopLiveNotes(){for(const token of this.liveNotes?.keys()||[])this.noteOff(token,true);for(const voice of this.liveVoicePool||[])voice.stop(true);this.liveVoicePool?.clear();}
   async preview(type,note=57,trackId=null,velocity=1) {if(this.sessionPreview?.state.status!=='idle')this.stopPreview();if(type==='instrument'){this.onSampleStatus?.({type,error:'Charge un instrument sur cette piste pour jouer les notes.'});return false;}try{await this.init();if(ACOUSTIC_INSTRUMENTS[type])await this.prepareBank(this.ctx,type);const tr=this.getProject().tracks.find(t=>trackId?t.id===trackId:t.type===type);const out=tr?this.channels.get(tr.id).input:this.master;if(Object.hasOwn(DRUM_VOICES,type))this.drum(this.ctx,this.master,type,this.ctx.currentTime,true);else this.synth(this.ctx,out,type,note,this.ctx.currentTime,.6,true,tr?.instrument,velocity,tr?.sampler);}catch(error){this.onSampleStatus?.({type,error:error.message});return false;}}
   stopPreview(invalidate=true){if(invalidate){this.previewRequest=(this.previewRequest||0)+1;this.sessionPreview?.stop();}for(const source of this.previewVoices||[]){try{source.stop();}catch{}}this.previewVoices=new Set();}
   capturePreview(callback){this.stopPreview(false);const before=new Set(this.voices);callback();this.previewVoices=new Set([...this.voices].filter(source=>!before.has(source)));}

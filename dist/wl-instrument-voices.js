@@ -39,7 +39,7 @@ export function warlikeInstrumentVoice(ctx,out,type,midi,t,duration,values={},ve
  const def=GUITAR_INSTRUMENTS[type]||SYNTH_INSTRUMENTS[type];if(!def)return false;
  const p=Object.fromEntries(def.controls.map(c=>[c.key,clamp(Number.isFinite(values[c.key])?values[c.key]:c.default,c.min,c.max)]));
  const vel=clamp(velocity,0,1);if(!vel)return true;
- t=Math.max(t,ctx.currentTime);duration=clamp(duration,.03,30);
+ t=Math.max(t,ctx.currentTime);duration=clamp(duration,.03,scope.held?3600:30);
  const hz=440*2**((clamp(midi,0,127)-69)/12),nyq=ctx.sampleRate*.45;
  const safe=f=>clamp(f,35,nyq);
  if(GUITAR_VOICES[type]){

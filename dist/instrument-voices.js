@@ -21,7 +21,7 @@ const stringCaches=new WeakMap();
 function stringBuffer(ctx,hz,p){let cache=stringCaches.get(ctx);if(!cache)stringCaches.set(ctx,cache=new Map());const key=[hz,p.decay,p.brightness].join(':');if(cache.has(key))return cache.get(key);const data=pluckedString(ctx.sampleRate,hz,p.decay,p.brightness),buffer=ctx.createBuffer(1,data.length,ctx.sampleRate);buffer.copyToChannel(data,0);if(cache.size>=32)cache.delete(cache.keys().next().value);cache.set(key,buffer);return buffer;}
 export function instrumentVoice(ctx,out,type,midi,t,duration,values,velocity,scope,remember,note={}){
  const p=voiceSettings(type,values),v=clamp(Number.isFinite(velocity)?velocity:1,0,1);if(!v)return;
- const node=scope.node,hz=440*2**((clamp(Number.isFinite(midi)?midi:60,0,127)-69)/12);t=Math.max(t,ctx.currentTime);duration=clamp(Number.isFinite(duration)?duration:.5,.01,120);
+ const node=scope.node,hz=440*2**((clamp(Number.isFinite(midi)?midi:60,0,127)-69)/12);t=Math.max(t,ctx.currentTime);duration=clamp(Number.isFinite(duration)?duration:.5,.01,scope.held?3600:120);
  const release=p.release??.045,end=t+duration+release+.025;
  function source(s,stop=end){scope.watch(s);remember?.(s);s.start(t);s.stop(stop);return s;}
  function osc(wave,ratio=1,detune=0){const o=node('createOscillator');o.type=wave;o.frequency.setValueAtTime(hz*ratio,t);o.detune.value=detune;return o;}

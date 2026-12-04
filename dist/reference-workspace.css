@@ -436,7 +436,9 @@ body.reference-studio[data-layout-profile=fl]{--track-label:160px}
 /* Independent rack row: never let the insert bank overlay its launcher. */
 .reference-studio #mixerView .mixer-channel>.channel-inserts.has-vox-rack,
 .reference-studio[data-layout-profile=pt][data-studio-view=mixer] #mixerView>.mixer-channel>.channel-inserts.has-vox-rack{display:flex;flex-direction:column;gap:3px;min-width:0;min-height:0;overflow:hidden}
-.reference-studio #mixerView .has-vox-rack>.vox-rack-row{display:flex;flex:0 0 auto;min-width:0;position:static}
+.reference-studio #mixerView .has-vox-rack>.vox-rack-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;flex:0 0 auto;min-width:0;position:static}
+.reference-studio #mixerView .has-vox-rack>.vox-rack-row>[data-vox-rack-open]{grid-column:1 / -1}
+.reference-studio #mixerView .has-vox-rack>.vox-rack-row>.vox-rack-mini{font:9px/1.2 "Segoe UI",Arial,sans-serif;padding:2px;min-height:20px}
 .reference-studio #mixerView .has-vox-rack>.vox-rack-row>.vox-rack-mini{position:static;display:block;width:100%;min-width:0;height:auto;min-height:18px;line-height:1.2;margin:0;transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .reference-studio #mixerView .has-vox-rack>.strip-label{flex:0 0 auto;height:auto;min-height:18px;position:static;line-height:1.2}
 .reference-studio #mixerView .has-vox-rack>.insert-slots{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;position:static}

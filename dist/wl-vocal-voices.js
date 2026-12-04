@@ -23,7 +23,7 @@ export function playWLVocal(ctx,out,midi,t,duration,p={},velocity=1,scope,rememb
  const node=(name)=>scope.node(name);
  const v=clamp(velocity,0,1);
  if(v<=0)return false;
- t=Math.max(ctx.currentTime,t);duration=clamp(duration,.055,20);
+ t=Math.max(ctx.currentTime,t);duration=clamp(duration,.055,scope.held?3600:20);
  const freq=440*2**((clamp(midi,32,92)-69)/12);
  const vowel=['hum','ah','oh','eh','oo'][Math.round(clamp(p.vowel??1,0,4))];
  const forms=presets[vowel][midi<60?0:1], attack=clamp(p.attack??.085,.01,.7);

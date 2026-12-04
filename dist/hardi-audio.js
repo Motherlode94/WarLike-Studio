@@ -12,7 +12,7 @@ const category={
 export function hardiInstrumentVoice(ctx,out,type,midi,t,duration,values={},velocity=1,scope,remember){
  const def=HARDI_INSTRUMENTS[type];if(!def)return false;
  const p=settings(def,values),vel=clamp(velocity,0,1);if(vel<=0)return true;
- t=Math.max(ctx.currentTime,t);duration=clamp(duration,.03,30);
+ t=Math.max(ctx.currentTime,t);duration=clamp(duration,.03,scope.held?3600:30);
  const hz=440*2**((clamp(midi,0,127)-69)/12),end=t+duration;
  const family=category[type],node=(kind,...args)=>scope.node(kind,...args);
  const amp=node('createGain'),filter=node('createBiquadFilter');
