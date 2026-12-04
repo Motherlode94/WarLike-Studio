@@ -68,6 +68,8 @@ try{
   await layout(profile);await page.locator('[data-view=mixer]').click();
   for(const theme of ['forest','graphite','slate','light']){
    await page.locator('.top-actions [data-studio-theme]').selectOption(theme);
+   // Colours fade between themes (CSS transitions): measure the settled colours, not a frame of the fade.
+   await page.waitForFunction(()=>document.getAnimations().filter(a=>a instanceof CSSTransition&&a.playState==='running').length===0,null,{timeout:10000});
    const metrics=await page.locator('#mixerView').evaluate(mixer=>{
     const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number),luma=c=>c.map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
     const checks=[];for(const selector of ['.channel-top span','.channel-input-slot>span','.pan-control label span','.master-strip-caption','.channel-routing>.pt-io-summary'])for(const el of mixer.querySelectorAll(selector)){if(!el.getBoundingClientRect().width)continue;let bg=el;while(bg&&getComputedStyle(bg).backgroundColor==='rgba(0, 0, 0, 0)')bg=bg.parentElement;const a=luma(rgb(getComputedStyle(el).color)),b=luma(rgb(getComputedStyle(bg).backgroundColor));checks.push({selector,contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)});}
