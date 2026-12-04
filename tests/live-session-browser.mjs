@@ -59,7 +59,7 @@ try{
  await midi([0x90,62,90]);await page.waitForFunction(()=>window.__liveEngine.liveNotes.size===1);
  await page.evaluate(()=>{window.__testMidi.input.state='disconnected';window.__testMidi.onstatechange({port:window.__testMidi.input});});
  assert.equal(await page.evaluate(()=>window.__liveEngine.liveNotes.size),0,'disconnect releases actual voice');
- await page.locator('[data-pr-key=60]').focus();await page.keyboard.down('Space');await page.waitForFunction(()=>window.__liveEngine.liveNotes.size===1);assert.equal(await page.evaluate(()=>window.__liveEngine.playing),false);await page.keyboard.up('Space');await page.waitForFunction(()=>window.__liveEngine.liveNotes.size===0);
+ await page.locator('[data-pr-key="60"]').focus();await page.keyboard.down('Space');await page.waitForFunction(()=>window.__liveEngine.liveNotes.size===1);assert.equal(await page.evaluate(()=>window.__liveEngine.playing),false);await page.keyboard.up('Space');await page.waitForFunction(()=>window.__liveEngine.liveNotes.size===0);
  report.ui.push('Web MIDI onset / sustain / release / disconnect on the real Piano Roll');
  await page.screenshot({path:folder+'/piano.png'});await page.keyboard.press('F5');
  // The narrowed strip must preserve every launcher and readable light/dark text.

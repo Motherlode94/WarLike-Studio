@@ -2,7 +2,7 @@ import {butterQ,DSP_REVISION} from './filter-q.js';
 import {masterRackLatency} from './master-rack-model.js';
 import {createCompressor} from './compressor-audio.js';
 import {dynamicsLatency,lowLatencyEffects} from './dynamics-timing.js';
-import {createLiveVoice,LIVE_NOTE_SECONDS} from './live-voice.js';
+import {createLiveVoice,LIVE_NOTE_SECONDS,LIVE_VOICE} from './live-voice.js';
 import {createDirectMonitor} from './direct-monitor.js';
 import {SessionPreview} from './session-preview.js';
 import {expansionVoice} from './wl-expansion-voices.js';
@@ -473,7 +473,7 @@ export class AudioEngine {
     }
   }
   synth(ctx,out,type,midi,t,duration,live=false,params={},velocity=1,sampler=null,note={},at=null) {
-    const remember=live?source=>{this.remember(source);note.liveVoice?.watch(source);}:null;
+    const remember=live?source=>{this.remember(source);note[LIVE_VOICE]?.watch(source);}:null;
     // Base synths: ES2-style "Analog" per-note variance of pitch and level.
     if(at&&['bass','keys','lead','pad','pluck'].includes(type)&&params.analog>0){const nv=noteVariance(params.analog,at.seed,at.position);midi+=nv.cents/100;velocity*=nv.gain;}
     // Piano roll note properties (FL event editor): fine pitch in cents and per-note pan. Absent = unchanged.
@@ -482,7 +482,7 @@ export class AudioEngine {
     if(type==='instrument')return;
     if(type==='sampler')return samplerVoice(ctx,out,this.getAssets().get(sampler?.assetId)?.buffer,midi,t,duration,sampler||{},params,velocity,remember);
     if(ACOUSTIC_INSTRUMENTS[type]){if(velocity<=0)return;return acousticVoice(ctx,out,type,midi,t,duration,params,velocity,this.instrumentBanks?.get(type),remember);}
-    const scope=this.voiceScope(ctx),node=scope.node;scope.held=!!note.liveVoice;
+    const scope=this.voiceScope(ctx),node=scope.node;scope.held=!!note[LIVE_VOICE];
     if(type==='wlvox')return playWLVocal(ctx,out,midi,t,duration,params,velocity,scope,remember);
     if(expansionVoice(ctx,out,type,midi,t,duration,params,velocity,scope,remember,note))return;
     if(warlikeInstrumentVoice(ctx,out,type,midi,t,duration,params,velocity,scope,remember))return;
@@ -539,7 +539,7 @@ export class AudioEngine {
       const voice=createLiveVoice(this.ctx,this.channels.get(trackId).input,{release:tr.instrument?.release,onEnded:()=>{this.liveVoicePool.delete(voice);if(this.liveNotes.get(token)===entry)this.liveNotes.delete(token);}});
       this.liveVoicePool.add(voice);
       entry.voice=voice;
-      this.synth(this.ctx,voice.input,type,note,this.ctx.currentTime,LIVE_NOTE_SECONDS,true,tr.instrument,velocity,tr.sampler,{liveVoice:voice});
+      this.synth(this.ctx,voice.input,type,note,this.ctx.currentTime,LIVE_NOTE_SECONDS,true,tr.instrument,velocity,tr.sampler,{[LIVE_VOICE]:voice});
       if(!voice.sources.size){voice.stop();this.liveNotes.delete(token);return false;}
       return true;
     }catch(error){this.noteOff(token,true);this.onSampleStatus?.({type,error:error.message});return false;}

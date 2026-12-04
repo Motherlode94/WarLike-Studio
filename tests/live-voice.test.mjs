@@ -28,6 +28,10 @@ test('note off while the audio context initializes cancels the pending note',asy
  const {e,ctx,track}=engine();let resume;e.init=()=>new Promise(resolve=>resume=resolve);
  const pending=e.noteOn('pending','pad',60,track.id);e.noteOff('pending');resume();assert.equal(await pending,false);assert.equal(ctx.sources.length,0);
 });
+test('imported note metadata cannot turn a scheduled note into a held runtime voice',()=>{
+ const {e,ctx,track}=engine('lead');e.synth(ctx,ctx.createGain(),'lead',60,0,.4,true,track.instrument,1,null,{liveVoice:{}});
+ assert.ok(ctx.sources.length>0);assert.ok(ctx.sources.every(s=>s.stopAt<3));
+});
 test('retrigger and polyphony limit release abandoned sources',async()=>{
  const {e,ctx,track}=engine('lead');await e.noteOn('same','lead',60,track.id);ctx.currentTime=1;
  const old=ctx.sources.slice();await e.noteOn('same','lead',60,track.id);assert.ok(old.every(s=>s.stopAt<1.1));
