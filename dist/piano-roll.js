@@ -141,8 +141,8 @@ export function installPianoRoll(d){const project=d.getProject,engine=d.getEngin
       const token='piano-key:'+b.dataset.prKey;
       b.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);engine().noteOn(token,t.type,Number(b.dataset.prKey),t.id);};
       b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>engine().noteOff(token);
-      b.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();engine().noteOn(token,t.type,Number(b.dataset.prKey),t.id);}};
-      b.onkeyup=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();engine().noteOff(token);}};
+      b.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();e.stopPropagation();engine().noteOn(token,t.type,Number(b.dataset.prKey),t.id);}};
+      b.onkeyup=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();e.stopPropagation();engine().noteOff(token);}};
       b.onblur=()=>engine().noteOff(token);
     }
     for(const b of editor.querySelectorAll('[data-pr-seek]'))b.onclick=()=>{engine().seek(Number(b.dataset.prSeek)*16);d.updateTransport();};

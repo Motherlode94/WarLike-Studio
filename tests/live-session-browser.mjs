@@ -45,7 +45,7 @@ try{
   return results;
  });
  // Import an editable session and exercise actual Piano Roll / Web MIDI wiring.
- const fixture=await page.evaluate(async()=>{const {emptyProject}=await import('/audio.js'),{createContentTrack,createContentClip}=await import('/content.js');const project=emptyProject(),track=createContentTrack('pad');track.clips=[createContentClip('pad','Played notes')];project.tracks=[track];return {format:'chayah-studio',project,masterVolume:0,assets:[]};});
+ const fixture=await page.evaluate(async()=>{const {emptyProject}=await import('/audio.js'),{createContentTrack,createContentClip}=await import('/content.js');const project=emptyProject(),track=createContentTrack('pad');track.clips=[createContentClip('pad','Played notes')];project.tracks=[track,...project.tracks];return {format:'chayah-studio',project,masterVolume:0,assets:[]};});
  await page.locator('#projectInput').setInputFiles({name:'live.chayah',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
  await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Projet importé et sauvegardé.');
  await page.locator('.reference-window-menu>summary').click();await page.locator('#studioLayoutProfile').selectOption('fl');await page.locator('.reference-window-menu>summary').click();
@@ -59,6 +59,7 @@ try{
  await midi([0x90,62,90]);await page.waitForFunction(()=>window.__liveEngine.liveNotes.size===1);
  await page.evaluate(()=>{window.__testMidi.input.state='disconnected';window.__testMidi.onstatechange({port:window.__testMidi.input});});
  assert.equal(await page.evaluate(()=>window.__liveEngine.liveNotes.size),0,'disconnect releases actual voice');
+ await page.locator('[data-pr-key=60]').focus();await page.keyboard.down('Space');await page.waitForFunction(()=>window.__liveEngine.liveNotes.size===1);assert.equal(await page.evaluate(()=>window.__liveEngine.playing),false);await page.keyboard.up('Space');await page.waitForFunction(()=>window.__liveEngine.liveNotes.size===0);
  report.ui.push('Web MIDI onset / sustain / release / disconnect on the real Piano Roll');
  await page.screenshot({path:folder+'/piano.png'});await page.keyboard.press('F5');
  // The narrowed strip must preserve every launcher and readable light/dark text.
@@ -67,16 +68,16 @@ try{
   await layout(profile);await page.locator('[data-view=mixer]').click();
   for(const theme of ['forest','graphite','slate','light']){
    await page.locator('.top-actions [data-studio-theme]').selectOption(theme);
-   const metrics=await page.locator('#mixerView [data-mixer-track]').first().evaluate(strip=>{
+   const metrics=await page.locator('#mixerView').evaluate(mixer=>{
     const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number),luma=c=>c.map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
-    const checks=[];for(const selector of ['.channel-top','.channel-input-slot>span','.pan-control label']){const el=strip.querySelector(selector);if(!el)continue;let bg=el;while(bg&&getComputedStyle(bg).backgroundColor==='rgba(0, 0, 0, 0)')bg=bg.parentElement;const a=luma(rgb(getComputedStyle(el).color)),b=luma(rgb(getComputedStyle(bg).backgroundColor));checks.push({selector,contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)});}
-    const buttons=[...strip.querySelectorAll('.vox-rack-row button')].map(b=>({label:b.textContent,width:b.clientWidth,scroll:b.scrollWidth}));return {checks,buttons};
+    const checks=[];for(const selector of ['.channel-top span','.channel-input-slot>span','.pan-control label span','.master-strip-caption','.channel-routing>.pt-io-summary'])for(const el of mixer.querySelectorAll(selector)){if(!el.getBoundingClientRect().width)continue;let bg=el;while(bg&&getComputedStyle(bg).backgroundColor==='rgba(0, 0, 0, 0)')bg=bg.parentElement;const a=luma(rgb(getComputedStyle(el).color)),b=luma(rgb(getComputedStyle(bg).backgroundColor));checks.push({selector,contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)});}
+    const buttons=[...mixer.querySelectorAll('.vox-rack-row button')].map(b=>({label:b.textContent,width:b.clientWidth,scroll:b.scrollWidth}));return {checks,buttons};
    });
-   assert.ok(metrics.checks.every(c=>c.contrast>=4.5),profile+'/'+theme+' '+JSON.stringify(metrics.checks));assert.ok(metrics.buttons.every(b=>b.scroll<=b.width+1),profile+'/'+theme+' '+JSON.stringify(metrics.buttons));
+   assert.ok(metrics.checks.length>=3,profile+' visible strip labels');assert.equal(metrics.buttons.length,profile==='pt'?6:3);assert.ok(metrics.checks.every(c=>c.contrast>=4.5),profile+'/'+theme+' '+JSON.stringify(metrics.checks));assert.ok(metrics.buttons.every(b=>b.scroll<=b.width+1),profile+'/'+theme+' '+JSON.stringify(metrics.buttons));
    report.ui.push({profile,theme,...metrics});
    if(theme==='light')await page.screenshot({path:folder+'/'+profile+'-ivory.png'});
   }
  }
  assert.deepEqual(errors,[]);await writeFile(folder+'/report.json',JSON.stringify(report,null,2));console.log('PASS live session:',report.pcm.length,'PCM cases,',report.ui.length,'UI cases');
-}catch(error){if(page)await page.screenshot({path:folder+'/failure.png'}).catch(()=>{});throw error;}
+}catch(error){await writeFile(folder+'/report.json',JSON.stringify({...report,error:String(error.stack)},null,2));if(page)await page.screenshot({path:folder+'/failure.png'}).catch(()=>{});throw error;}
 finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
