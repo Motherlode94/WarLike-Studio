@@ -46,7 +46,7 @@ Object.assign(AUTOMATION_CONTROLS,{
  vectorlimit:'drive ceiling release'.split(' '),
  voxtune:'key scale speed amount mix humanize flex range notes reference'.split(' '),
  voxlevel:'peakThreshold levelThreshold ratio release mix output peakAttack character'.split(' '),
- voxclean:'highpass frequency threshold air output gate gateRange listen'.split(' '),
+ voxclean:'highpass frequency threshold air output gate listen'.split(' '),
  exostrip:'highpass body presence air threshold ratio attack release mix output'.split(' '),
  exofocus:'frequency q threshold output'.split(' '),
  exoair:'frequency mix output'.split(' '),

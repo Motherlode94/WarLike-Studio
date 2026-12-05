@@ -30,4 +30,4 @@ Suite de VOX TUNE (AE.11) : les trois autres plugins voix principaux gagnent les
 
 - **VOX LEVEL et VOX CLEAN :** les nouveaux réglages ont des valeurs par défaut qui reproduisent l'ancien traitement (Clean, 2 ms, expandeur Off, écoute Off). Les gains ajoutés valent 1.
 - **Faces :** elles acceptent les hôtes sans les nouveaux réglages.
-- **Automation :** les nouveaux réglages sont automatisables. Les choix (caractère, écoute, nombre de voix) s'automatisent par paliers.
+- **Automation :** les nouveaux réglages sont automatisables (une courbe sonne comme la même valeur réglée à la main, test `vox-plugins-pro-browser`). Les choix (caractère, écoute, nombre de voix) s’automatisent par paliers ; le nombre de voix déplace aussi le panoramique des voix. Seule l’atténuation du bruit (`gateRange`) reste un réglage fixe : elle façonne la courbe de l’expandeur.
