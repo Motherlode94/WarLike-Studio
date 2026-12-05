@@ -2,14 +2,17 @@ import {exoBindings} from './exo-audio.js?v=0.14.0';
 export const pointValue=(points,bar,fallback)=>{if(!points?.length)return fallback;if(bar<=points[0].bar)return points[0].value;for(let i=1;i<points.length;i++)if(bar<=points[i].bar){const a=points[i-1],b=points[i];return a.value+(b.value-a.value)*(bar-a.bar)/(b.bar-a.bar);}return points.at(-1).value;};
 export function normaliseCurve(points,min,max,bars){const unique=new Map();for(const p of Array.isArray(points)?points.slice(0,2048):[])if(Number.isFinite(p?.bar)&&Number.isFinite(p?.value))unique.set(Math.max(0,Math.min(bars,p.bar)),Math.max(min,Math.min(max,p.value)));return [...unique].map(([bar,value])=>({bar,value})).sort((a,b)=>a.bar-b.bar);}
 export function putPoint(track,key,bar,value,base){track.automation??={mode:'off',curves:{}};track.automation.curves??={};const points=track.automation.curves[key]??[{bar:0,value:base}];const rounded=Math.round(bar*960)/960,index=points.findIndex(p=>Math.abs(p.bar-rounded)<1/960);if(index>=0)points[index]={bar:rounded,value};else points.push({bar:rounded,value});track.automation.curves[key]=points.sort((a,b)=>a.bar-b.bar);}
-export function automateParam(param,points,{startBar,endBar,when,secondsPerBar,map=x=>x,exponential=false}){
-  param.cancelScheduledValues(when);const initial=map(pointValue(points,startBar,0));param.setValueAtTime(initial,when);
+// Controls whose values are choices, not amounts (a key, a scale, a note set, a circuit): automation holds
+// each value until the next point instead of ramping through every value in between.
+export const STEPPED_UNITS=new Set(['key','scale','notemask','vrange','compmodel','eqcircuit']);
+export function automateParam(param,points,{startBar,endBar,when,secondsPerBar,map=x=>x,exponential=false,stepped=false}){
+  param.cancelScheduledValues(when);const held=[...points].reverse().find(p=>p.bar<=startBar)??points[0],initial=map(stepped?held?.value??0:pointValue(points,startBar,0));param.setValueAtTime(initial,when);
   const relevant=points.filter(p=>p.bar>startBar&&p.bar<=endBar);if(points.some(p=>p.bar>endBar))relevant.push({bar:endBar,value:pointValue(points,endBar,0)});
-  let previous=initial;for(const p of relevant){const time=when+(p.bar-startBar)*secondsPerBar,value=map(p.value);if(exponential&&value>0&&previous>0)param.exponentialRampToValueAtTime(value,time);else param.linearRampToValueAtTime(value,time);previous=value;}
+  let previous=initial;for(const p of relevant){const time=when+(p.bar-startBar)*secondsPerBar,value=map(p.value);if(stepped)param.setValueAtTime(value,time);else if(exponential&&value>0&&previous>0)param.exponentialRampToValueAtTime(value,time);else param.linearRampToValueAtTime(value,time);previous=value;}
 }
 const db=x=>10**(x/20);
 export function bindings(ch,track,definitions){
-  const map=new Map(),add=(key,label,min,max,value,targets)=>map.set(key,{key,label,min,max,value,targets:targets.map(t=>Array.isArray(t)?{param:t[0],map:t[1],exponential:!!t[2]}:{param:t,map:x=>x}).filter(t=>typeof t.param?.setValueAtTime==='function')});
+  const map=new Map(),add=(key,label,min,max,value,targets,stepped=false)=>map.set(key,{key,label,min,max,value,stepped,targets:targets.map(t=>Array.isArray(t)?{param:t[0],map:t[1],exponential:!!t[2],stepped}:{param:t,map:x=>x,stepped}).filter(t=>typeof t.param?.setValueAtTime==='function')});
   add('volume','Volume',-48,12,track.volume,[[ch.gain.gain,db,true]]);add('pan','Panoramique',-1,1,track.pan,[ch.pan.pan]);
   for(const send of track.sends||[]){const n=ch.sendNodes?.get(send.id);if(n)add('send:'+send.id,'Envoi '+send.target,-60,12,send.level,[[n.gain.gain,x=>send.enabled?db(x):0,true]]);}
   for(const id of track.inserts||[]){if(!id||!track.effects[id]?.enabled)continue;const type=id.split('__')[0],n=ch.instanceChannels?.get(id)||ch,e=track.effects[id],m=n.pack?.modules?.[type];const targets={
@@ -19,7 +22,7 @@ export function bindings(ch,track,definitions){
     echo:{mix:[n.send.gain],feedback:[n.feedback.gain]},aura:{mix:[n.space.gain]},
     ...(m?{[type]:m.bindings?m.bindings:type.startsWith('exo')?exoBindings(type,m,e):type==='hush'?{threshold:[[m.envelope.scale.gain,x=>.5/db(x),true]]}:type==='sibil'?{frequency:[m.band.frequency],threshold:[[m.envelope.scale.gain,x=>1/32/db(x),true]]}:type==='ember'?{tone:[m.tone.frequency],output:[[m.blend.wet.gain,x=>e.mix*db(x),true]],mix:[[m.blend.dry.gain,x=>1-x],[m.blend.wet.gain,x=>x*db(e.output)]]}:type==='orbit'?{rate:[m.lfo.frequency],depth:[[m.depthL.gain,x=>x*.007],[m.depthR.gain,x=>-x*.007]],width:[[m.panL.pan,x=>-x],m.panR.pan],mix:[[m.blend.dry.gain,x=>1-x],m.blend.wet.gain]}:type==='sway'?{rate:[m.lfo.frequency],depth:[[m.amp.gain,x=>1-x/2],[m.depth.gain,x=>x/2]],pan:[m.panDepth.gain],mix:[[m.blend.dry.gain,x=>1-x],m.blend.wet.gain]}:type==='relay'?{feedback:[m.feedbackL.gain,m.feedbackR.gain],tone:[m.toneL.frequency,m.toneR.frequency],mix:[[m.blend.dry.gain,x=>1-x],m.blend.wet.gain]}:{}}:{} )
   }[type]||{};
-    for(const [key,t] of Object.entries(targets)){const c=definitions[type]?.controls?.find(c=>c.key===key);if(c&&isAutomatableControl(type,key))add(id+':'+key,definitions[type].name+' · '+c.name,c.min,c.max,e[key],t);}
+    for(const [key,t] of Object.entries(targets)){const c=definitions[type]?.controls?.find(c=>c.key===key);if(c&&isAutomatableControl(type,key))add(id+':'+key,definitions[type].name+' · '+c.name,c.min,c.max,e[key],t,STEPPED_UNITS.has(c.unit));}
   }return map;
 }
 
