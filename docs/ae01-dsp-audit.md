@@ -48,6 +48,14 @@ C'est le défaut le plus grave pour un studio : une égalisation neutre ne doit 
 
 ### 2. Latence non déclarée, donc non compensée — AE.03, AE.05
 
+> **Corrigé (révision DSP 4).** Le délai du suréchantillonnage (Chromium : 128 échantillons en 2x, 192 en 4x, quelle que soit la fréquence) est mesuré une fois par navigateur (`dist/oversampling-latency.js`). Il est déclaré à la compensation de latence pour COLOR, EMBER, CIRCUIT COLOR, HARDI TAPE, VOX WARM, FORGE CLIP, FORGE HEAT et FORGE INFLATE.
+>
+> Le même délai est appliqué au chemin dry de tous ces processeurs, puisque chacun mélange dry et signal saturé. L'audit vérifie avec le Mix au minimum (`dryPathNotDelayed`) que le chemin dry de chaque processeur à latence déclarée arrive en même temps que son chemin traité. La compensation du rack de mastering reçoit aussi la révision de la session. L'audit a en effet trouvé une seconde arrivée à 128 ou 192 échantillons, c'est-à-dire un filtrage en peigne, dans EMBER, CIRCUIT COLOR, HARDI TAPE et VOX WARM. Les « baisses de niveau » de CIRCUIT COLOR (−5,2 dB) et de HARDI TAPE (−3,8 dB) venaient de ce peigne. Alignés, ces deux effets sont à +0,5 et +1,6 dB.
+>
+> EMBER, aligné, ajoute +4,6 dB, au lieu de +0,8 dB annulés en partie par le peigne. Il entre donc dans le constat 4.
+>
+> Les sessions antérieures gardent leur son et leur compensation. Le test le vérifie sur CIRCUIT COLOR en révision 3. Reste VOX SHIFT (5010 mesurés contre 5400 déclarés), à vérifier.
+
 | Effet | Mesurée | Déclarée |
 |---|---|---|
 | COLOR | 128 échantillons | 0 |
@@ -63,6 +71,10 @@ EMBER est oversamplé en 2x et mélange un dry direct avec un wet retardé, d'o�
 Pour VOX SHIFT, l'écart de 390 échantillons est à vérifier. La mesure à 10 % peut détecter la montée de la fenêtre avant l'arrivée du signal.
 
 ### 3. Dépassement de 0 dBFS créé par l'insert — AE.04
+
+> **Précision après analyse.** Pour ECHO, FORGE FLANGE, VOX FORMANT COLOR et AURA, le dépassement vient de la somme cohérente d'un sinus continu avec ses propres échos, son peigne ou sa résonance : c'est ce que ferait l'appareil réel, pas un défaut.
+>
+> **SWAY** a une vraie cause, la même que le constat 9 : son panoramique automatique utilise `StereoPannerNode`, qui additionne un canal dans l'autre sur un signal stéréo.
 
 Entrée à −1 dBFS :
 
@@ -93,6 +105,10 @@ Un comparatif A/B trompe l'oreille : le plus fort semble meilleur. Un vrai équi
 
 ### 6. Export non reproductible — AURA
 
+> **Corrigé pour AURA et le bruit partagé.** La réponse impulsionnelle d'AURA et le buffer de bruit partagé du moteur étaient tirés avec `Math.random()`. Chaque lecture et chaque export sonnaient donc un peu différemment, et ce qu'on entendait n'était jamais exactement ce qui était exporté. Ils viennent maintenant d'un bruit à graine fixe (`dist/seeded-noise.js`) : mêmes statistiques, même son à chaque fois.
+>
+> Aucune révision n'est nécessaire, puisque les anciennes sessions n'étaient de toute façon jamais rendues deux fois à l'identique. AURA et les batteries sont reproductibles (écart ≤ −138 dB). RELAY reste intermittent.
+
 AURA ne rend jamais deux fois le même signal : l'écart entre deux rendus du même burst atteint −20,6 dB. Sa réponse impulsionnelle est donc tirée au hasard à chaque création. Deux exports d'un même projet diffèrent, ce qui gêne les comparaisons, les stems et la certification (AE.20).
 
 RELAY a aussi différé, de façon intermittente (−28,6 dB), dans certaines exécutions complètes de l'audit. Il est reproductible quand on le mesure seul. L'origine est à chercher dans un état partagé entre instances. Ces deux points sont mesurés mais pas bloquants dans le test.
@@ -115,6 +131,14 @@ Les plus lents, en secondes d'audio par seconde de calcul hors ligne :
 - **Instruments :** EXO ×14, WL CRUNCH ×18, HARDI AMBIENT ×18, WL NEBULA ×19, HARDI STRINGS ×19.
 
 Ce sont les premiers candidats pour l'architecture commune AudioWorklet/WASM.
+
+### 9. Panoramique d'une piste stéréo : +6 dB du côté visé — AE.04, AE.18
+
+`StereoPannerNode`, qui sert de pan de piste, ajoute le canal gauche dans le canal droit quand on panoramique à droite. C'est l'algorithme de la spécification Web Audio pour une entrée stéréo.
+
+Un signal stéréo corrélé panoramiqué à fond à droite gagne donc **+6 dB** de ce côté, mesuré par l'audit sur une piste stéréo (+4,6 dB à mi-course). Une console réelle, ou le mode « Balance » d'un DAW, atténue le côté opposé sans additionner.
+
+La correction touche la loi de panoramique de la console. Il faudra une révision DSP, et garder le paramètre `pan` automatisable. Elle relève d'AE.18 (WAR Analog Console) et d'AE.04.
 
 ## Architecture actuelle (pour AE.02)
 
@@ -139,7 +163,8 @@ Le test compare les constats mesurés à une liste connue (`KNOWN`) :
 ## Ordre de correction proposé
 
 1. ~~Repli mono et niveau des plugins des packs studio (constat 1)~~ : corrigé en révision DSP 3.
-2. **Latences manquantes dans `effectLatency` (constat 2)** et alignement dry/wet d'EMBER.
+2. ~~Latences manquantes et alignement dry/wet (constat 2)~~ : corrigé en révision DSP 4.
 3. **Plafonds de SWAY, FORGE FLANGE et ECHO (constat 3)**, puis calibration à niveau égal (constat 4) dans le cadre d'AE.04.
 4. **Réserve de polyphonie des instruments (constat 5).**
-5. **Réponse impulsionnelle d'AURA à graine fixe, et origine de l'écart de RELAY (constat 6).**
+5. ~~Réponse impulsionnelle d'AURA à graine fixe (constat 6)~~ : corrigé. Reste l'origine de l'écart intermittent de RELAY.
+6. **Loi de panoramique des pistes stéréo (constat 9)**, avec AE.18.

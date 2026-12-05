@@ -13,10 +13,13 @@ const browser=await chromium.launch({headless:true,...(process.env.STUDIO_TEST_C
 const only=(process.env.AE01_ONLY||'').split(',').filter(Boolean);
 // Known findings measured on 5 December 2026 (see docs/ae01-dsp-audit.md).
 const KNOWN={
- undeclaredLatency:['color','forgeclip','forgeheat','forgeinflate','voxshift'],
+ undeclaredLatency:['voxshift'],
+ dryWetMisaligned:[],
+ dryPathNotDelayed:[],
  stereoFold:[],
- hotOverFullScale:['echo','forgeflange','sway','voxformant'],
- insertLevelJump:['circuitcolor','color','forgeclean','forgecrush','forgeflange','harditape'],
+ hotOverFullScale:['aura','echo','forgeflange','sway','voxformant'],
+ stereoPanSumsChannels:['track pan'],
+ insertLevelJump:['color','ember','forgeclean','forgecrush','forgeflange'],
  chordOverFullScale:['bass','keys','pluck','wlabyss'],
  instrumentFoldedByStudioInsert:[],
  instrumentLevelChangedByStudioInsert:[]
@@ -61,9 +64,9 @@ try{
   // "Engaged" settings: the defaults, except that an amount control left at its minimum (mix 0, drive 0…)
   // is set half way, so the audit measures the processor and not a pass-through.
   function engaged(id){const values={};for(const c of EFFECTS[id].controls||[])if(c.default===c.min&&/mix|wet|amount|depth|drive|sat|blend|intens|width|send|level|heat|crush/i.test(c.key+' '+c.name)&&c.max>c.min)values[c.key]=round(c.min+(c.max-c.min)/2,3);return values;}
-  async function renderEffect(id,{signal,seconds,enabled=true,values={}}){
+  async function renderEffect(id,{signal,seconds,enabled=true,values={},dspRevision=null}){
    const length=Math.round(seconds*RATE),ctx=new OfflineAudioContext(2,length,RATE);await prepareStudioContext(ctx);
-   const p=emptyProject();p.masterVolume=0;p.mastering={inserts:[]};const tr=p.tracks[0];tr.volume=0;tr.pan=0;tr.exoInputChannels=2;// a stereo track (stereo test signal)
+   const p=emptyProject();if(dspRevision)p.dspRevision=dspRevision;p.masterVolume=0;p.mastering={inserts:[]};const tr=p.tracks[0];tr.volume=0;tr.pan=0;tr.exoInputChannels=2;// a stereo track (stereo test signal)
    tr.inserts=[id];tr.effects??={};tr.effects[id]={...(tr.effects[id]||pluginDefaults(tr.type).effects?.[id]||{}),...values,enabled};
    const engine=new AudioEngine(()=>p,()=>new Map()),graph=engine.buildGraph(ctx,{captureId:tr.id});
    const buf=ctx.createBuffer(2,length,RATE);for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<length;i++)d[i]=signal(i);}
@@ -95,7 +98,13 @@ try{
     const tail=await fx({signal:signals.burst(),seconds:6});row.tailEndDb=stats(tail.out,Math.round(5.5*RATE)).rmsDb;
     // Latency: first output sample reaching 10 % of the response peak after an impulse at 100 ms.
     const imp=await fx({signal:signals.impulse(),seconds:1}),m=mono(imp.out);let mx=0;for(const x of m)mx=Math.max(mx,Math.abs(x));let onset=-1;for(let i=0;i<m.length;i++)if(Math.abs(m[i])>=.1*mx){onset=i;break;}
-    row.latencySamples=onset<0?null:onset-Math.round(.1*RATE);row.declaredLatencySamples=Math.round(effectLatency(id,RATE)*RATE);
+    row.latencySamples=onset<0?null:onset-Math.round(.1*RATE);
+    // A dry path summed with an oversampled (late) wet path: two arrivals 128 or 192 samples apart (comb filter).
+    {const at=Math.round(.1*RATE)+Math.max(0,row.latencySamples??0),near=k=>{let v=0;for(let i=k-2;i<=k+2;i++)v=Math.max(v,Math.abs(m[i]||0));return v;};const first=near(at);
+     row.secondArrival=[128,192].map(lag=>({lag,ratio:first>0?round(near(at+lag)/first,3):0})).filter(x=>x.ratio>=.1).map(x=>x.lag)[0]??null;}row.declaredLatencySamples=Math.round(effectLatency(id,RATE,emptyProject().dspRevision)*RATE);
+    // A processor that declares a latency must delay its dry path as much: measured with its Mix at minimum.
+    {const mixControl=(EFFECTS[id].controls||[]).find(c=>c.key==='mix');
+     if(row.declaredLatencySamples>0&&mixControl){const dryImp=await renderEffect(id,{signal:signals.impulse(),seconds:1,values:{...values,mix:mixControl.min}}),dm=mono(dryImp.out);let dmx=0;for(const x of dm)dmx=Math.max(dmx,Math.abs(x));let don=-1;for(let i=0;i<dm.length;i++)if(Math.abs(dm[i])>=.1*dmx){don=i;break;}row.dryLatencySamples=don<0?null:don-Math.round(.1*RATE);}}
     // Offline speed: seconds of audio rendered per second of compute (6 s burst render).
     row.realtimeFactor=round(6/(tail.ms/1000),0);
     row.nonFinite=[nominal,hot,hf,quiet,tail,imp].reduce((n,r)=>n+stats(r.out).nonFinite,0);
@@ -117,7 +126,7 @@ try{
    const row={type,name:INSTRUMENTS[type]?.name||type};
    try{
     if(type==='drums'){const steps=32,pattern={};for(const v of ['kick','snare','clap','hat'])pattern[v]=Array.from({length:steps},(_,i)=>v==='kick'?(i%8===0?1:0):v==='hat'?(i%2===0?.8:0):(i%8===4?1:0));
-     const r=await renderInstrument(type,null,{pattern});const s=stats(r.out);Object.assign(row,{peakDb:s.peakDb,rmsDb:s.rmsDb,dcDb:s.dcDb,overZero:s.overZero,nonFinite:s.nonFinite,realtimeFactor:round(r.out.duration/(r.ms/1000),0)});return row;}
+     const r=await renderInstrument(type,null,{pattern}),again=await renderInstrument(type,null,{pattern});const s=stats(r.out);{let diff=0;for(let c=0;c<2;c++){const x=again.out.getChannelData(c),y=r.out.getChannelData(c);for(let i=0;i<x.length;i++)diff=Math.max(diff,Math.abs(x[i]-y[i]));}row.renderDiffDb=round(db(diff));}Object.assign(row,{peakDb:s.peakDb,rmsDb:s.rmsDb,dcDb:s.dcDb,overZero:s.overZero,nonFinite:s.nonFinite,realtimeFactor:round(r.out.duration/(r.ms/1000),0)});return row;}
     // One sustained A3 (220 Hz): level, DC, harmonic purity of the steady part.
     const single=await renderInstrument(type,[note(57,0,16)]),s=stats(single.out),body=Math.round(.25*RATE);
     Object.assign(row,{peakDb:s.peakDb,rmsDb:s.rmsDb,dcDb:s.dcDb,nonFinite:s.nonFinite});
@@ -141,7 +150,14 @@ try{
   const effects=[],instruments=[];
   for(const id of Object.keys(EFFECTS))if(!only.length||only.includes(id))effects.push(await auditEffect(id));
   for(const type of Object.keys(INSTRUMENTS))if(type!=='sampler'&&(!only.length||only.includes(type)))instruments.push(await auditInstrument(type));
-  return {sampleRate:RATE,effects,instruments,skipped:['sampler (needs a user sample)']};
+  // Compatibility: a revision-3 session keeps CIRCUIT COLOR's former dry/wet offset (its sound must not move).
+  let legacyCircuitColorSecondArrival=null;if(!only.length){const imp=await renderEffect('circuitcolor',{signal:signals.impulse(),seconds:.5,dspRevision:3}),m=mono(imp.out),at=Math.round(.1*RATE);legacyCircuitColorSecondArrival=Math.abs(m[at+128])>.1*Math.abs(m[at]);}
+  // Track pan law on a stereo track: StereoPannerNode adds the left channel into the right one when panned
+  // right, so a correlated stereo signal panned hard right gains +6 dB on that side.
+  let stereoPanHardRightGainDb=null;{const len=RATE/2,ctx=new OfflineAudioContext(2,len,RATE);await prepareStudioContext(ctx);const p=emptyProject();p.masterVolume=0;const tr=p.tracks[0];tr.volume=0;tr.pan=1;tr.exoInputChannels=2;
+   const engine=new AudioEngine(()=>p,()=>new Map()),graph=engine.buildGraph(ctx,{captureId:tr.id}),buf=ctx.createBuffer(2,len,RATE);for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=.5*Math.sin(2*Math.PI*440*i/RATE);}
+   const src=ctx.createBufferSource();src.buffer=buf;src.connect(graph.channels.get(tr.id).input);src.start();const out=await ctx.startRendering();let peak=0;for(const x of out.getChannelData(1))peak=Math.max(peak,Math.abs(x));stereoPanHardRightGainDb=round(db(peak/.5));}
+  return {sampleRate:RATE,stereoPanHardRightGainDb,legacyCircuitColorSecondArrival,effects,instruments,skipped:['sampler (needs a user sample)']};
  },only);
  report.pageErrors=pageErrors;report.date=new Date().toISOString();
  await writeFile(path.join(folder,'report.json'),JSON.stringify(report,null,1));
@@ -155,19 +171,23 @@ try{
  const E=report.effects,I=report.instruments,ids=list=>list.map(r=>r.id||r.type).sort();
  const findings={
   undeclaredLatency:ids(E.filter(e=>e.latencySamples!=null&&Math.abs(e.latencySamples-e.declaredLatencySamples)>16)),
+  dryWetMisaligned:ids(E.filter(e=>e.secondArrival)),
+  dryPathNotDelayed:ids(E.filter(e=>e.dryLatencySamples!=null&&Math.abs(e.dryLatencySamples-e.declaredLatencySamples)>16)),
   stereoFold:ids(E.filter(e=>e.padSideToMidDb<-60)),
   nonReproducible:ids(E.filter(e=>e.renderDiffDb>-120)),
   hotOverFullScale:ids(E.filter(e=>e.hotPeakDb>0&&e.renderDiffDb<=-120)),
   insertLevelJump:ids(E.filter(e=>Math.abs(e.insertDeltaDb)>3.5)),
   chordOverFullScale:ids(I.filter(i=>i.chordPeakDb>0)),
   instrumentNonReproducible:ids(I.filter(i=>i.renderDiffDb>-120)),
+  stereoPanSumsChannels:report.stereoPanHardRightGainDb>1?['track pan']:[],
   instrumentFoldedByStudioInsert:ids(I.filter(i=>i.sideToMidDb>-60&&i.sideToMidWithVectorEqDb<-60)),
   instrumentLevelChangedByStudioInsert:ids(I.filter(i=>Math.abs(i.vectorEqLevelDeltaDb)>.5))
  };
  await writeFile(path.join(folder,'findings.json'),JSON.stringify(findings,null,1));
- // Reproducibility is reported, not gated: AURA differs on every render, RELAY only sometimes (see the audit).
+ // Reproducibility is reported, not gated: RELAY differs only sometimes, in full runs (see the audit).
  const gated=Object.fromEntries(Object.entries(findings).filter(([key])=>!/NonReproducible|nonReproducible/.test(key)));
  // Compatibility: a session saved before DSP revision 3 keeps its former (folded) sound.
+ if(!only.length)assert.equal(report.legacyCircuitColorSecondArrival,true,'revision 3 sessions keep their former CIRCUIT COLOR');
  if(!only.length)assert.equal(I.find(i=>i.type==='pad').legacyRevision2SideToMidWithVectorEqDb,-200,'revision 2 sessions must not move');
  if(!only.length)assert.deepEqual(gated,KNOWN,'AE.01 ledger changed — update docs/ae01-dsp-audit.md and KNOWN');
 }finally{await browser.close();server.close();}
