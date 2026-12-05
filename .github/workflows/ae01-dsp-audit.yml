@@ -1,0 +1,31 @@
+name: Studio AE.01 DSP audit
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build
+      - run: npm install --no-save playwright@1.56.1
+      - run: npx playwright install chromium
+      - name: 68 effects and 53 instruments measured through the engine; ledger of known findings
+        run: node tests/ae01-dsp-audit-browser.mjs
+      - name: Audit measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-ae01-dsp-audit
+          path: artifacts/ae01-dsp-audit/
+          if-no-files-found: warn
