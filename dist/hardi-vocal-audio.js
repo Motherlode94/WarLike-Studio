@@ -50,7 +50,7 @@ export function syncHardiVocalEffect(id,m,s,now=0,initial=false){
  if(id==='hardivocalcomp'){
   set(m.comp.threshold,s.threshold);set(m.comp.ratio,s.ratio);
   set(m.comp.attack,s.attack/1000);set(m.comp.release,s.release/1000);
-  set(m.comp.knee,6);set(m.outputGain.gain,db(s.output));
+  set(m.comp.knee,6);set(m.outputGain.gain,db(s.output));set(m.comp.model,Math.round(s.character??0));
  }
  if(id==='hardideess'){
   const nyq=m.input.context.sampleRate*.45,f=Math.min(s.frequency,nyq);

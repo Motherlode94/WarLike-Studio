@@ -1,10 +1,10 @@
 // VECTOR COMP front panel. All knobs are the existing host controls.
 // The curve depicts the static compressor law, before makeup and parallel mix.
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
-import {compressorCurve} from './compressor-dsp.js';
+import {compressorCurve,characterKnee} from './compressor-dsp.js';
 export {compressorCurve};
 export function reductionAngle(db){return -55+110*clamp(-(Number.isFinite(db)?db:0)/24,0,1);}
-const groups=[['DETECTOR',['threshold','ratio','knee']],['ENVELOPE',['attack','release']],['OUTPUT',['mix','output']]];
+const groups=[['DETECTOR',['threshold','ratio','knee','character']],['ENVELOPE',['attack','release']],['OUTPUT',['mix','output']]];
 const live=new WeakMap(),ns='http://www.w3.org/2000/svg';
 const point=(angle,r)=>{const a=angle*Math.PI/180;return [130+r*Math.sin(a),116-r*Math.cos(a)];};
 function meterSVG(){
@@ -15,11 +15,12 @@ function graphSVG(){return '<svg viewBox="0 0 260 142" role="img" aria-label="Co
 export function mountVectorComp(root,{state,getReduction,master=false}){
  const params=root.querySelector(master?'.master-module-params':'.plugin-window-params');if(!params||root.querySelector('.vector-comp-hardware'))return;
  const controls=[...params.querySelectorAll('.param')];const byKey=new Map(controls.map(node=>{const input=node.querySelector('input');return [(input?.dataset.param||input?.dataset.masterParam||'').split('.').at(-1),node];}));
- if(groups.flatMap(([,keys])=>keys).some(key=>!byKey.has(key)))return;
+ // Character (AE.07) is optional: hosts and saved layouts from before it still get the face.
+ if(groups.flatMap(([,keys])=>keys).some(key=>key!=='character'&&!byKey.has(key)))return;
  const face=document.createElement('section');face.className='vector-comp-hardware';face.setAttribute('aria-label','VECTOR COMP Analog Hardware');
  face.innerHTML='<header class="vector-comp-brand"><span>WARLIKE / VECTOR SERIES</span><strong>COMP<span> 01</span></strong><small>PARALLEL DYNAMICS · STEREO</small></header><div class="vector-comp-displays"><div class="vector-display"><span>REDUCTION · dB</span>'+meterSVG()+'<output data-vector-gr>0.0 dB</output><small>Réduction du compresseur · avant mix</small></div><div class="vector-display"><span>TRANSFER · STATIC</span>'+graphSVG()+'<small>Avant gain de sortie et mix parallèle</small></div></div>';
  params.before(face);face.append(params);params.classList.add('vector-comp-controls');
- for(const [name,keys] of groups){const section=document.createElement('section');section.className='vector-comp-bank';const title=document.createElement('h4');title.textContent=name;section.append(title,...keys.map(key=>byKey.get(key)));params.append(section);}
+ for(const [name,keys] of groups){const section=document.createElement('section');section.className='vector-comp-bank';const title=document.createElement('h4');title.textContent=name;section.append(title,...keys.map(key=>byKey.get(key)).filter(Boolean));params.append(section);}
  face.insertAdjacentHTML('beforeend','<footer class="vector-comp-footer"><span>VCA-INSPIRED FRONT PANEL</span><span>FEEDFORWARD DSP / STEREO LINK</span></footer>');
  live.set(face,{state,getReduction,last:''});updateVectorFace(face);
 }
@@ -29,8 +30,8 @@ function updateVectorFace(face){
  face.querySelector('[data-vector-needle]').setAttribute('transform','rotate('+reductionAngle(reduction)+' 130 116)');
  face.querySelector('[data-vector-gr]').textContent=Math.min(0,reduction).toFixed(1)+' dB';
  if(!s)return;
- const signature=[s.threshold,s.ratio,s.knee].join(':');if(signature===data.last)return;data.last=signature;
- const points=Array.from({length:121},(_,i)=>{const v=-60+i*.5,o=compressorCurve(v,s.threshold,s.ratio,s.knee);return (i?'L':'M')+(26+i/120*216).toFixed(2)+' '+(116-(clamp(o,-60,0)+60)/60*104).toFixed(2);}).join('');
+ const knee=characterKnee(s.knee,s.character??0),signature=[s.threshold,s.ratio,s.knee,s.character??0].join(':');if(signature===data.last)return;data.last=signature;
+ const points=Array.from({length:121},(_,i)=>{const v=-60+i*.5,o=compressorCurve(v,s.threshold,s.ratio,knee);return (i?'L':'M')+(26+i/120*216).toFixed(2)+' '+(116-(clamp(o,-60,0)+60)/60*104).toFixed(2);}).join('');
  face.querySelector('[data-vector-curve]').setAttribute('d',points);
 }
 export function updateVectorCompFaces(root=document){root.querySelectorAll('.vector-comp-hardware').forEach(updateVectorFace);}
