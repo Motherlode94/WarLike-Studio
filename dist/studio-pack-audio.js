@@ -86,7 +86,7 @@ export function syncStudioEffect(ctx,id,m,s,bpm,now,initial,inputChannels=1){con
  if(id==='alterecho'){set(m.delay.delayTime,alterEchoSeconds(s.beats,bpm));set(m.feedback.gain,s.feedback);set(m.tone.frequency,s.tone);set(m.wet.gain,s.mix);m.control.curve=alterEchoCurve(s.duck);}
  if(id==='alterfilter'){set(m.filter.frequency,s.cutoff);set(m.filter.Q,s.q);set(m.lfo.frequency,alterFilterRate(bpm,s.beats));set(m.depth.gain,s.depth);set(m.dry.gain,1-s.mix);set(m.wet.gain,s.mix);}
  if(id==='vectorlimit')syncVectorLimiter(m.limiter,s,now,initial);
- if(id==='voxtune')for(const key of ['key','scale','speed','amount','mix'])set(m.pitch.parameters.get(key),s[key]);
+ if(id==='voxtune')for(const [key,fallback] of [['key',9],['scale',0],['speed',35],['amount',1],['mix',1],['humanize',0],['flex',0],['range',0],['notes',0],['reference',440]])set(m.pitch.parameters.get(key),Number.isFinite(s[key])?s[key]:fallback);
  if(id==='voxshift'){for(const key of ['semitones','mix'])set(m.pitch.parameters.get(key),s[key]);set(m.tone.frequency,(s.tone??20000)>=19950?ctx.sampleRate/2:s.tone);set(m.level.gain,db(s.output??0));}
  if(id==='voxformant'){
    const ratio=2**(s.shift/12);

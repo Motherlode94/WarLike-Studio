@@ -4,19 +4,24 @@
 // Designed for isolated monophonic voices, not polyphonic mixes.
 export const SCALES={minor:[0,2,3,5,7,8,10],major:[0,2,4,5,7,9,11],chromatic:[0,1,2,3,4,5,6,7,8,9,10,11]};
 export function targetNote(midi,key=9,scale='minor'){
-  const allowed=SCALES[scale]||SCALES.minor;let result=Math.round(midi),distance=Infinity;
-  for(let n=Math.floor(midi)-3;n<=Math.ceil(midi)+3;n++){if(!allowed.includes(((n-key)%12+12)%12))continue;const d=Math.abs(n-midi);if(d<distance){distance=d;result=n;}}
+  const allowed=SCALES[scale]||SCALES.minor;return nearestInClasses(midi,allowed.map(n=>((n+key)%12+12)%12));
+}
+// Nearest note whose pitch class (C = 0) is in `classes`; the note itself when the set is empty.
+export function nearestInClasses(midi,classes){
+  let result=Math.round(midi),distance=Infinity;
+  for(let n=Math.floor(midi)-6;n<=Math.ceil(midi)+6;n++){if(!classes.includes((n%12+12)%12))continue;const d=Math.abs(n-midi);if(d<distance){distance=d;result=n;}}
   return result;
 }
-export function detectPitch(frame,sampleRate){
-  const count=frame.length,half=Math.floor(count/2),maxLag=Math.min(half-1,Math.ceil(sampleRate/65)),minLag=Math.max(2,Math.floor(sampleRate/1000));
+// `low`/`high` (Hz) narrow the search to a vocal range; the defaults are the historical 65 Hz - 1 kHz.
+export function detectPitch(frame,sampleRate,low=65,high=1000){
+  const count=frame.length,half=Math.floor(count/2),maxLag=Math.min(half-1,Math.ceil(sampleRate/low)),minLag=Math.max(2,Math.floor(sampleRate/high));
   let energy=0;for(let i=0;i<count;i++)energy+=frame[i]*frame[i];if(Math.sqrt(energy/count)<.006)return null;
   const d=new Float64Array(maxLag+1);d[0]=1;let running=0;
   for(let tau=1;tau<=maxLag;tau++){let sum=0;for(let j=0;j<half;j++){const diff=frame[j]-frame[j+tau];sum+=diff*diff;}running+=sum;d[tau]=running?sum*tau/running:1;}
   let lag=0;for(let tau=minLag;tau<maxLag;tau++){if(d[tau]<.14){while(tau+1<maxLag&&d[tau+1]<d[tau])tau++;lag=tau;break;}}
   if(!lag)return null;
   const left=d[lag-1],center=d[lag],right=d[lag+1]??center,den=left-2*center+right,refined=lag+(Math.abs(den)>.00001?.5*(left-right)/den:0),frequency=sampleRate/refined;
-  return frequency>=65&&frequency<=1000?{frequency,confidence:1-center}:null;
+  return frequency>=low&&frequency<=high?{frequency,confidence:1-center}:null;
 }
 
 export function tuneAudio(channels,sampleRate,options={},progress=()=>{}){
