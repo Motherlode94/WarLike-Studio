@@ -13,7 +13,7 @@ try{
   await chooseFolderPreset(page.locator('[data-picker-preset="'+id+'"]').first());await page.locator('#modal').waitFor({state:'hidden'});
  }
  const master=page.locator('#masteringView');
- for(const [id,count] of [['vectoreq',19],['vectorcomp',7],['vectorlimit',3]]){
+ for(const [id,count] of [['vectoreq',19],['vectorcomp',8],['vectorlimit',3]]){
   await selectMasterModule(page,id);
   const module=master.locator('.master-module').filter({has:page.locator('[data-master-power="'+id+'"]')});
   assert.equal(await module.locator('[data-master-param]').count(),count);assert.ok(await module.locator('.vector-master-presets').isVisible());

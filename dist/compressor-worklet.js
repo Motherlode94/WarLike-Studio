@@ -8,7 +8,9 @@ class CompressorProcessor extends AudioWorkletProcessor {
   {name:'attack',defaultValue:.02,minValue:.0001,maxValue:1,automationRate:'a-rate'},
   {name:'release',defaultValue:.18,minValue:.005,maxValue:5,automationRate:'a-rate'},
   // 1 = the average gain reduction is given back, so the processor evens the level out without turning it down.
-  {name:'autoGain',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'}
+  {name:'autoGain',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'},
+  // AE.07 character: 0 Clean (unchanged), 1 FET, 2 Optical (compressor-dsp.js).
+  {name:'model',defaultValue:0,minValue:0,maxValue:2,automationRate:'k-rate'}
  ];}
  constructor(options){
   super();this.compressor=new StereoCompressor(sampleRate);this.alive=true;
@@ -21,10 +23,10 @@ class CompressorProcessor extends AudioWorkletProcessor {
   // Second input = Key Input (Pro Tools style external side-chain). Empty when nothing is connected.
   const key=inputs[1],keyL=key?.[0],keyR=key?.[1]||keyL,external=!!keyL?.length;
   const auto=parameters.autoGain?.[0]||0,slow=sampleRate*6,quick=sampleRate*.05;
-  const t=parameters.threshold,r=parameters.ratio,k=parameters.knee,a=parameters.attack,s=parameters.release,f=parameters.frequency;
+  const t=parameters.threshold,r=parameters.ratio,k=parameters.knee,a=parameters.attack,s=parameters.release,f=parameters.frequency,model=parameters.model?.[0]||0;
   for(let i=0;i<output[0].length;i++){
    if(external)c.key=Math.max(Math.abs(keyL[i]||0),Math.abs(keyR?.[i]||0));
-   c.process(left?.[i]||0,right?.[i]||0,t.length===1?t[0]:t[i],r.length===1?r[0]:r[i],k.length===1?k[0]:k[i],a.length===1?a[0]:a[i],s.length===1?s[0]:s[i],f?(f.length===1?f[0]:f[i]):6500);
+   c.process(left?.[i]||0,right?.[i]||0,t.length===1?t[0]:t[i],r.length===1?r[0]:r[i],k.length===1?k[0]:k[i],a.length===1?a[0]:a[i],s.length===1?s[0]:s[i],f?(f.length===1?f[0]:f[i]):6500,model);
    if(auto>0){
     // Average reduction while there is signal: quick to settle at the start, then a slow six-second follower.
     if(Math.max(Math.abs(left?.[i]||0),Math.abs(right?.[i]||0))>.003){this.active++;this.average+=(c.reduction-this.average)/Math.min(this.active+quick,slow);}
