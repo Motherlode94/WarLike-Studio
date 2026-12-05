@@ -50,7 +50,7 @@ C'est le défaut le plus grave pour un studio : une égalisation neutre ne doit 
 
 > **Corrigé (révision DSP 4).** Le délai du suréchantillonnage (Chromium : 128 échantillons en 2x, 192 en 4x, quelle que soit la fréquence) est mesuré une fois par navigateur (`dist/oversampling-latency.js`). Il est déclaré à la compensation de latence pour COLOR, EMBER, CIRCUIT COLOR, HARDI TAPE, VOX WARM, FORGE CLIP, FORGE HEAT et FORGE INFLATE.
 >
-> Le même délai est appliqué au chemin dry des cinq processeurs qui mélangent dry et signal saturé : EMBER, CIRCUIT COLOR, HARDI TAPE, VOX WARM et FORGE HEAT. L'audit a en effet trouvé une seconde arrivée à 128 ou 192 échantillons, c'est-à-dire un filtrage en peigne, dans EMBER, CIRCUIT COLOR, HARDI TAPE et VOX WARM. Les « baisses de niveau » de CIRCUIT COLOR (−5,2 dB) et de HARDI TAPE (−3,8 dB) venaient de ce peigne. Alignés, ces deux effets sont à +0,5 et +1,6 dB.
+> Le même délai est appliqué au chemin dry de tous ces processeurs, puisque chacun mélange dry et signal saturé. L'audit vérifie avec le Mix au minimum (`dryPathNotDelayed`) que le chemin dry de chaque processeur à latence déclarée arrive en même temps que son chemin traité. La compensation du rack de mastering reçoit aussi la révision de la session. L'audit a en effet trouvé une seconde arrivée à 128 ou 192 échantillons, c'est-à-dire un filtrage en peigne, dans EMBER, CIRCUIT COLOR, HARDI TAPE et VOX WARM. Les « baisses de niveau » de CIRCUIT COLOR (−5,2 dB) et de HARDI TAPE (−3,8 dB) venaient de ce peigne. Alignés, ces deux effets sont à +0,5 et +1,6 dB.
 >
 > EMBER, aligné, ajoute +4,6 dB, au lieu de +0,8 dB annulés en partie par le peigne. Il entre donc dans le constat 4.
 >

@@ -42,6 +42,8 @@ function lr4(scope,type,input){const a=scope.node('createBiquadFilter'),b=scope.
 
 export function createForgeEffects(ctx,scope,types=null){
   const modules={},node=(k,...a)=>scope.node(k,...a);
+  // Dry path beside an oversampled shaper: delayed like the shaped path since DSP revision 4 (no comb filter).
+  const alignForgeDry=(m,mode)=>{const align=dryAlignment(ctx,mode);if(!align){m.input.connect(m.dry);return;}m.dryDelay=node('createDelay',.05);m.dryDelay.delayTime.value=align;m.input.connect(m.dryDelay);m.dryDelay.connect(m.dry);};
   for(const id of Object.keys(FORGE_EFFECTS)){
     if(types&&!types.includes(id))continue;
     const m=modules[id]={input:node('createGain'),output:node('createGain'),dry:node('createGain'),wet:node('createGain'),trim:node('createGain')};
@@ -49,8 +51,8 @@ export function createForgeEffects(ctx,scope,types=null){
     if(id==='forgepunch'){m.proc=worklet(ctx,scope,'forge-punch');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);}
     if(id==='forgecrush'){m.proc=worklet(ctx,scope,'forge-crush');m.dark=node('createBiquadFilter');m.dark.type='lowpass';m.dark.Q.value=.6;m.input.connect(m.proc);m.proc.connect(m.dark);m.dark.connect(m.wet);m.input.connect(m.dry);}
     if(id==='forgetremor'){m.proc=worklet(ctx,scope,'forge-tremor');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);m.setOrigin=(origin,now)=>m.proc.parameters.get('origin').setValueAtTime(origin,now);if(Number.isFinite(ctx.__songOrigin))m.proc.parameters.get('origin').value=ctx.__songOrigin;}
-    if(id==='forgeclip'){m.pre=node('createGain');m.shaper=node('createWaveShaper');m.shaper.oversample='4x';m.post=node('createGain');m.input.connect(m.pre);m.pre.connect(m.shaper);m.shaper.connect(m.post);m.post.connect(m.wet);m.input.connect(m.dry);m.shape=-1;}
-    if(id==='forgeinflate'){m.pre=node('createGain');m.shaper=node('createWaveShaper');m.shaper.oversample='4x';m.post=node('createGain');m.post.gain.value=INFLATE_SPAN;m.input.connect(m.pre);m.pre.connect(m.shaper);m.shaper.connect(m.post);m.post.connect(m.wet);m.input.connect(m.dry);m.key='';}
+    if(id==='forgeclip'){m.pre=node('createGain');m.shaper=node('createWaveShaper');m.shaper.oversample='4x';m.post=node('createGain');m.input.connect(m.pre);m.pre.connect(m.shaper);m.shaper.connect(m.post);m.post.connect(m.wet);alignForgeDry(m,'4x');m.shape=-1;}
+    if(id==='forgeinflate'){m.pre=node('createGain');m.shaper=node('createWaveShaper');m.shaper.oversample='4x';m.post=node('createGain');m.post.gain.value=INFLATE_SPAN;m.input.connect(m.pre);m.pre.connect(m.shaper);m.shaper.connect(m.post);m.post.connect(m.wet);alignForgeDry(m,'4x');m.key='';}
     if(id==='forgeclean'){m.proc=worklet(ctx,scope,'forge-clean');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);}
     if(id==='forgelofi'){m.proc=worklet(ctx,scope,'forge-lofi');m.tone=node('createBiquadFilter');m.tone.type='lowpass';m.tone.Q.value=BUTTERWORTH_Q_DB;m.input.connect(m.proc);m.proc.connect(m.tone);m.tone.connect(m.wet);
       // The wobble line sits 6 ms behind the input: delay the dry path too so Mix never combs.
@@ -84,7 +86,7 @@ export function createForgeEffects(ctx,scope,types=null){
       m.lp=lr4(scope,'lowpass',m.input);m.hp=lr4(scope,'highpass',m.input);m.sum=node('createGain');m.dc=node('createBiquadFilter');m.dc.type='highpass';m.dc.frequency.value=12;m.dc.Q.value=BUTTERWORTH_Q_DB;
       m.presence=node('createBiquadFilter');m.presence.type='highshelf';m.presence.frequency.value=4500;
       m.bands={};for(const [band,src] of [['low',m.lp.out],['high',m.hp.out]]){const pre=node('createGain'),shaper=node('createWaveShaper'),post=node('createGain'),level=node('createGain');shaper.oversample='4x';src.connect(pre);pre.connect(shaper);shaper.connect(post);post.connect(level);level.connect(m.sum);m.bands[band]={pre,shaper,post,level,style:-1};}
-      m.sum.connect(m.dc);m.dc.connect(m.presence);m.presence.connect(m.wet);{const align=dryAlignment(ctx,'4x');if(align){m.dryDelay=node('createDelay',.05);m.dryDelay.delayTime.value=align;m.input.connect(m.dryDelay);m.dryDelay.connect(m.dry);}else m.input.connect(m.dry);}
+      m.sum.connect(m.dc);m.dc.connect(m.presence);m.presence.connect(m.wet);alignForgeDry(m,'4x');
     }
     if(id==='forgebands'){
       // Tree: low = LP(lowX); rest = HP(lowX) → mid = LP(highX), high = HP(highX).

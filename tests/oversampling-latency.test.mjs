@@ -24,3 +24,8 @@ test('delay compensation aligns a track behind FORGE CLIP, only in revision 4 se
  assert.equal(compensationDelays(tracks,48000,DSP_REVISION).get('b'),192/48000);assert.equal(routingLatency(tracks,48000,DSP_REVISION),192/48000);
  assert.equal(compensationDelays(tracks,48000,3).get('b'),0);assert.equal(compensationDelays(tracks,48000).get('b'),0);
 });
+test('the master rack declares the oversampling delay of its modules in revision 4 sessions',async()=>{
+ const {masterRackLatency}=await import('../dist/master-rack-model.js');
+ const rack={inserts:['color'],color:{enabled:true},splits:{}};
+ assert.equal(masterRackLatency(rack,48000,DSP_REVISION),128/48000);assert.equal(masterRackLatency(rack,48000,3),0);assert.equal(masterRackLatency(rack,48000),0);
+});

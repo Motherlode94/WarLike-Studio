@@ -15,6 +15,7 @@ const only=(process.env.AE01_ONLY||'').split(',').filter(Boolean);
 const KNOWN={
  undeclaredLatency:['voxshift'],
  dryWetMisaligned:[],
+ dryPathNotDelayed:[],
  stereoFold:[],
  hotOverFullScale:['echo','forgeflange','sway','voxformant'],
  insertLevelJump:['color','ember','forgeclean','forgecrush','forgeflange'],
@@ -100,6 +101,9 @@ try{
     // A dry path summed with an oversampled (late) wet path: two arrivals 128 or 192 samples apart (comb filter).
     {const at=Math.round(.1*RATE)+Math.max(0,row.latencySamples??0),near=k=>{let v=0;for(let i=k-2;i<=k+2;i++)v=Math.max(v,Math.abs(m[i]||0));return v;};const first=near(at);
      row.secondArrival=[128,192].map(lag=>({lag,ratio:first>0?round(near(at+lag)/first,3):0})).filter(x=>x.ratio>=.1).map(x=>x.lag)[0]??null;}row.declaredLatencySamples=Math.round(effectLatency(id,RATE,emptyProject().dspRevision)*RATE);
+    // A processor that declares a latency must delay its dry path as much: measured with its Mix at minimum.
+    {const mixControl=(EFFECTS[id].controls||[]).find(c=>c.key==='mix');
+     if(row.declaredLatencySamples>0&&mixControl){const dryImp=await renderEffect(id,{signal:signals.impulse(),seconds:1,values:{...values,mix:mixControl.min}}),dm=mono(dryImp.out);let dmx=0;for(const x of dm)dmx=Math.max(dmx,Math.abs(x));let don=-1;for(let i=0;i<dm.length;i++)if(Math.abs(dm[i])>=.1*dmx){don=i;break;}row.dryLatencySamples=don<0?null:don-Math.round(.1*RATE);}}
     // Offline speed: seconds of audio rendered per second of compute (6 s burst render).
     row.realtimeFactor=round(6/(tail.ms/1000),0);
     row.nonFinite=[nominal,hot,hf,quiet,tail,imp].reduce((n,r)=>n+stats(r.out).nonFinite,0);
@@ -162,6 +166,7 @@ try{
  const findings={
   undeclaredLatency:ids(E.filter(e=>e.latencySamples!=null&&Math.abs(e.latencySamples-e.declaredLatencySamples)>16)),
   dryWetMisaligned:ids(E.filter(e=>e.secondArrival)),
+  dryPathNotDelayed:ids(E.filter(e=>e.dryLatencySamples!=null&&Math.abs(e.dryLatencySamples-e.declaredLatencySamples)>16)),
   stereoFold:ids(E.filter(e=>e.padSideToMidDb<-60)),
   nonReproducible:ids(E.filter(e=>e.renderDiffDb>-120)),
   hotOverFullScale:ids(E.filter(e=>e.hotPeakDb>0&&e.renderDiffDb<=-120)),
