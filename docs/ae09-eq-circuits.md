@@ -7,7 +7,7 @@ CIRCUIT EQ gagne un réglage **Circuit**. La recette des filtres est unique (`di
 | Proportionnel (défaut) | API 550 | La loi existante : le Q des cloches se resserre quand le gain augmente. Inchangée. |
 | Console | SSL série E | Q constant de 0,9 sur les cloches, quel que soit le gain. |
 | Inductance | Neve 1073 | Cloches plus étroites (Q 1,6). Le shelf grave relevé est suivi d'un creux, et le shelf aigu est précédé d'une montée large. |
-| Passif | Pultec EQP-1A | Cloches larges (Q 0,45). Une basse relevée s'accompagne du creux que montre un égaliseur passif juste au-dessus (l'astuce Pultec). La bande aiguë ajoute une montée large. |
+| Passif | Pultec EQP-1A | Cloches larges (Q 0,45). Une basse relevée s'accompagne du creux que montre un égaliseur passif juste au-dessus (l'astuce Pultec) ; une basse coupée, de la bosse symétrique. La loi est linéaire en gain, si bien qu'une automation qui passe par 0 dB reste exacte. La bande aiguë ajoute une montée large. |
 
 Ce sont des modèles de comportement tirés des courbes publiées de ces appareils, pas des simulations de leurs composants. Aucun nom de fabricant n'apparaît dans l'interface : seulement les familles de circuits.
 

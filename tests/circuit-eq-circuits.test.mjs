@@ -31,6 +31,8 @@ test('each circuit has its own curve',()=>{
  assert.ok(response({...base,body:12,circuit:1},600*1.6)>response({...base,body:12,circuit:0},600*1.6)+1);
  // Passive low boost: the dip just above it.
  const pultec={...base,low:8,circuit:3};assert.ok(response(pultec,220)<response({...base,low:8,circuit:0},220)-1.5,'passive dip at 220 Hz');assert.ok(response(pultec,40)>6,'still a low boost');
+ // Linear in the band gain (exact automation through 0 dB): the shape of −g mirrors the shape of +g.
+ {const f=g=>circuitEqFilters({...base,low:g,circuit:3})[4].gain;assert.equal(f(-4),-f(4));assert.ok(f(0)===0);assert.ok(Math.abs((f(-2)+f(6))/2-f(2))<1e-12);}
  // Inductor shelves: dip above a low boost, broad lift under the high shelf.
  assert.ok(response({...base,low:8,circuit:2},180)<response({...base,low:8,circuit:0},180)-.8);assert.ok(response({...base,air:8,circuit:2},5500)>response({...base,air:8,circuit:0},5500)+.8);
 });

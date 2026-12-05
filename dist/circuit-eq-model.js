@@ -6,7 +6,8 @@
 //  2 Inductance    — narrower inductor bells (Q 1.6) and shelves with their characteristic shape: a dip
 //                    above a low boost, a broad lift under the high shelf (Neve 1073-type).
 //  3 Passif        — broad passive bells (Q 0.45); a low boost brings the "dip" a passive program EQ shows
-//                    just above it, and the high band adds a wide lift (Pultec EQP-1A-type behaviour).
+//                    just above it (a low cut, the mirror bump), and the high band adds a wide lift
+//                    (Pultec EQP-1A-type behaviour).
 export const CIRCUIT_EQ_CIRCUITS=Object.freeze(['Proportionnel','Console','Inductance','Passif']);
 export const proportionalQ=gain=>.5+Math.abs(gain)/5;
 const BANDS=[['lowFreq','low','lowshelf'],['bodyFreq','body','peaking'],['presenceFreq','presence','peaking'],['airFreq','air','highshelf']];
@@ -18,6 +19,7 @@ export function circuitEqFilters(s,nyquist=24000){
  const filters=BANDS.map(([f,g,type])=>({type,frequency:cap(num(f,1000)),gain:num(g,0),Q:type==='peaking'?bellQ(num(g,0)):proportionalQ(num(g,0))}));
  let lowShape={frequency:cap(lowFreq*1.8),gain:0,Q:.9},highShape={frequency:cap(airFreq*.55),gain:0,Q:.7};
  if(circuit===2){lowShape.gain=-.25*low;highShape.gain=.2*air;}
- if(circuit===3){lowShape={frequency:cap(lowFreq*2.2),gain:-.45*Math.max(0,low),Q:.6};highShape={frequency:cap(airFreq),gain:.3*air,Q:.5};}
+ // Linear in the band gain, so that automation ramps (mapped point by point) stay exact through 0 dB.
+ if(circuit===3){lowShape={frequency:cap(lowFreq*2.2),gain:-.45*low,Q:.6};highShape={frequency:cap(airFreq),gain:.3*air,Q:.5};}
  return [...filters,{type:'peaking',...lowShape},{type:'peaking',...highShape}];
 }
