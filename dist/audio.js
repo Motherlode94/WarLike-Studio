@@ -1,4 +1,4 @@
-import {butterQ,DSP_REVISION} from './filter-q.js';import {instrumentTrackIsStereo} from './stereo-instruments.js';import {seededNoise} from './seeded-noise.js';import {dryAlignment,oversamplingCompensated,measureOversamplingLatency} from './oversampling-latency.js';
+import {butterQ,DSP_REVISION} from './filter-q.js';import {instrumentTrackIsStereo} from './stereo-instruments.js';import {seededNoise} from './seeded-noise.js';import {calibrationStage,calibrationGain} from './analog-calibration.js';import {dryAlignment,oversamplingCompensated,measureOversamplingLatency} from './oversampling-latency.js';
 import {masterRackLatency} from './master-rack-model.js';
 import {createCompressor} from './compressor-audio.js';
 import {dynamicsLatency,lowLatencyEffects} from './dynamics-timing.js';
@@ -152,7 +152,7 @@ export class AudioEngine {
     const colorTone=ctx.createBiquadFilter(),echoTone=ctx.createBiquadFilter(),auraPreDelay=ctx.createDelay(.25),auraTone=ctx.createBiquadFilter();
     for(const f of [colorTone,echoTone,auraTone]){f.type='lowpass';f.frequency.value=ctx.sampleRate/2;f.Q.value=butterQ(ctx,Math.SQRT1_2);}
     const pack=createPackProcessors(ctx,input,makeup,{detached:true,types:packTypes(tr)});
-    const colorInput=ctx.createGain();colorInput.connect(drive);drive.connect(colorTone);colorTone.connect(colorWet);colorWet.connect(colorOut);if(dryAlignment(ctx,'2x')){const colorDryDelay=ctx.createDelay(.05);colorDryDelay.delayTime.value=dryAlignment(ctx,'2x');colorInput.connect(colorDryDelay);colorDryDelay.connect(colorDry);}else colorInput.connect(colorDry);colorDry.connect(colorOut);
+    const colorInput=ctx.createGain();colorInput.connect(drive);const colorCal=calibrationStage(ctx,kind=>ctx[kind](),drive,colorTone);colorTone.connect(colorWet);colorWet.connect(colorOut);if(dryAlignment(ctx,'2x')){const colorDryDelay=ctx.createDelay(.05);colorDryDelay.delayTime.value=dryAlignment(ctx,'2x');colorInput.connect(colorDryDelay);colorDryDelay.connect(colorDry);}else colorInput.connect(colorDry);colorDry.connect(colorOut);
     highpass.connect(filter);eqLow.connect(eqMid);eqMid.connect(eqHigh);
     compressWet.connect(makeup);compInput.connect(compressDelay);compressDelay.delayTime.value=dynamicsLatency(ctx.sampleRate);compressDelay.connect(compressDry);compressDry.connect(makeup);
     // Trim / VCA offset (Pro Tools gold fader): pan → trim → volume fader. Pre-fader sends tap `pan`, so they skip it like the fader.
@@ -167,7 +167,7 @@ export class AudioEngine {
     delay.delayTime.value=60/this.getProject().bpm*(tr.effects?.echo?.division??.75); send.gain.value=tr.delay||0; feedback.gain.value=.3; analyser.fftSize=128;
     // GLUE external side-chain (Pro Tools Key Input): source → Key HPF → Key LPF → compressor input 1.
     const keyHP=ctx.createBiquadFilter(),keyLP=ctx.createBiquadFilter(),keyListen=ctx.createGain();keyHP.type='highpass';keyHP.frequency.value=0;keyHP.Q.value=butterQ(ctx,Math.SQRT1_2);keyLP.type='lowpass';keyLP.frequency.value=ctx.sampleRate/2;keyLP.Q.value=butterQ(ctx,Math.SQRT1_2);keyListen.gain.value=0;keyHP.connect(keyLP);keyLP.connect(keyListen);keyListen.connect(makeup);
-    const ch={keyHP,keyLP,keyListen,keySource:null,auraDecay:undefined,colorTone,echoTone,auraPreDelay,auraTone,reverb,input,filter,pan,trim,gain,analyser,meterSplitter,meterLeft,meterRight,send,delay,feedback,drive,highpass,space,eqLow,eqMid,eqHigh,compressor,makeup,colorDry,colorWet,colorOut,compressDry,compressWet,compressDelay,pack,packSignature:packTypes(tr).join(','),instanceChannels:new Map(),sendNodes:new Map(),routeDelay:ctx.createDelay(1),stages:{...pack.modules,color:{input:colorInput,output:colorOut},sculpt:{input:highpass,output:filter},prism:{input:eqLow,output:eqHigh},glue:{input:compInput,output:makeup},echo:{input:echoInput,output:echoOutput},aura:{input:auraInput,output:auraOutput}}};this.syncEffects(ch,tr,ctx.currentTime,true);return ch;
+    const ch={colorCal,keyHP,keyLP,keyListen,keySource:null,auraDecay:undefined,colorTone,echoTone,auraPreDelay,auraTone,reverb,input,filter,pan,trim,gain,analyser,meterSplitter,meterLeft,meterRight,send,delay,feedback,drive,highpass,space,eqLow,eqMid,eqHigh,compressor,makeup,colorDry,colorWet,colorOut,compressDry,compressWet,compressDelay,pack,packSignature:packTypes(tr).join(','),instanceChannels:new Map(),sendNodes:new Map(),routeDelay:ctx.createDelay(1),stages:{...pack.modules,color:{input:colorInput,output:colorOut},sculpt:{input:highpass,output:filter},prism:{input:eqLow,output:eqHigh},glue:{input:compInput,output:makeup},echo:{input:echoInput,output:echoOutput},aura:{input:auraInput,output:auraOutput}}};this.syncEffects(ch,tr,ctx.currentTime,true);return ch;
   }
   impulse(ctx,decay=1.8) {
     // One cached impulse per context and decay (0.1 s steps). 1.8 s is the historical AURA tail.
@@ -245,7 +245,7 @@ export class AudioEngine {
     // Since DSP revision 4 an enabled COLOR keeps a (linear) curve at drive 0, so its oversampling delay,
     // declared to the delay compensation and applied to its dry path, never comes and goes.
     const linearColor=e.color.enabled&&oversamplingCompensated(ch.input.context),driveKey=drive+(linearColor?'|linear':'');
-    if(ch.driveValue!==driveKey){ch.driveValue=driveKey;if(drive<.01)ch.drive.curve=linearColor?new Float32Array([-1,0,1]):null;else{const curve=new Float32Array(2048),k=1+drive*12,norm=Math.tanh(k);for(let i=0;i<curve.length;i++){const x=i*2/(curve.length-1)-1;curve[i]=Math.tanh(x*k)/norm;}ch.drive.curve=curve;}}
+    if(ch.driveValue!==driveKey){ch.driveValue=driveKey;if(drive<.01)ch.drive.curve=linearColor?new Float32Array([-1,0,1]):null;else{const curve=new Float32Array(2048),k=1+drive*12,norm=Math.tanh(k);for(let i=0;i<curve.length;i++){const x=i*2/(curve.length-1)-1;curve[i]=Math.tanh(x*k)/norm;}ch.drive.curve=curve;}if(ch.colorCal)ch.colorCal.gain.setTargetAtTime(calibrationGain(ch.drive.curve),ch.input.context.currentTime,.01);}
   }
   // Écoute à niveau égal (A/B honnête) : derrière un insert, un gain suit la différence de niveau
   // entre l'entrée et la sortie de l'effet pour que l'on compare le son et non le volume.
