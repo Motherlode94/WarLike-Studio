@@ -24,18 +24,18 @@ export function audibleIds(tracks){
   const safes=tracks.filter(t=>t.soloSafe);for(const t of tracks)if(safes.some(s=>s.id===t.id||reaches(tracks,s.id,t.id)))set.add(t.id);
   return set;
 }
-export function trackLatency(track,rate=48000){return (track.inserts||[]).reduce((sum,id)=>{
+export function trackLatency(track,rate=48000,revision=1){return (track.inserts||[]).reduce((sum,id)=>{
  if(!id||!track.effects?.[id]?.enabled)return sum;
- return sum+effectLatency(id,rate);
+ return sum+effectLatency(id,rate,revision);
 },0);}
-function routingArrivalTimes(tracks,rate){
+function routingArrivalTimes(tracks,rate,revision=1){
  const incoming=id=>tracks.filter(t=>edges(t).includes(id)),memo=new Map();
- const arrival=(t,seen=new Set())=>{if(memo.has(t.id))return memo.get(t.id);if(seen.has(t.id))return 0;const next=new Set([...seen,t.id]);const value=(t.type==='bus'?Math.max(0,...incoming(t.id).map(s=>arrival(s,next))):0)+trackLatency(t,rate);memo.set(t.id,value);return value;};
+ const arrival=(t,seen=new Set())=>{if(memo.has(t.id))return memo.get(t.id);if(seen.has(t.id))return 0;const next=new Set([...seen,t.id]);const value=(t.type==='bus'?Math.max(0,...incoming(t.id).map(s=>arrival(s,next))):0)+trackLatency(t,rate,revision);memo.set(t.id,value);return value;};
  for(const t of tracks)arrival(t);return memo;
 }
-export const routingLatency=(tracks,rate=48000)=>Math.max(0,...routingArrivalTimes(tracks,rate).values());
-export function compensationDelays(tracks,rate=48000){
- const times=routingArrivalTimes(tracks,rate),incoming=id=>tracks.filter(t=>edges(t).includes(id)),arrival=t=>times.get(t.id)||0,max=Math.max(0,...times.values());
+export const routingLatency=(tracks,rate=48000,revision=1)=>Math.max(0,...routingArrivalTimes(tracks,rate,revision).values());
+export function compensationDelays(tracks,rate=48000,revision=1){
+ const times=routingArrivalTimes(tracks,rate,revision),incoming=id=>tracks.filter(t=>edges(t).includes(id)),arrival=t=>times.get(t.id)||0,max=Math.max(0,...times.values());
  const delays=new Map();for(const t of tracks){const own=arrival(t),target=t.output&&t.output!=='master'?tracks.find(x=>x.id===t.output):null;const at=target?Math.max(0,...incoming(target.id).map(arrival)):max;delays.set(t.id,Math.max(0,at-own));for(const s of t.sends||[]){const target=tracks.find(n=>n.id===s.target);if(target){const atSend=Math.max(0,...incoming(target.id).map(arrival));delays.set(t.id+':send:'+s.id,Math.max(0,atSend-own));}}}return delays;
 }
 

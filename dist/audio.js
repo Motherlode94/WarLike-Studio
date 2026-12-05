@@ -1,4 +1,4 @@
-import {butterQ,DSP_REVISION} from './filter-q.js';import {instrumentTrackIsStereo} from './stereo-instruments.js';
+import {butterQ,DSP_REVISION} from './filter-q.js';import {instrumentTrackIsStereo} from './stereo-instruments.js';import {dryAlignment,oversamplingCompensated,measureOversamplingLatency} from './oversampling-latency.js';
 import {masterRackLatency} from './master-rack-model.js';
 import {createCompressor} from './compressor-audio.js';
 import {dynamicsLatency,lowLatencyEffects} from './dynamics-timing.js';
@@ -152,7 +152,7 @@ export class AudioEngine {
     const colorTone=ctx.createBiquadFilter(),echoTone=ctx.createBiquadFilter(),auraPreDelay=ctx.createDelay(.25),auraTone=ctx.createBiquadFilter();
     for(const f of [colorTone,echoTone,auraTone]){f.type='lowpass';f.frequency.value=ctx.sampleRate/2;f.Q.value=butterQ(ctx,Math.SQRT1_2);}
     const pack=createPackProcessors(ctx,input,makeup,{detached:true,types:packTypes(tr)});
-    const colorInput=ctx.createGain();colorInput.connect(drive);drive.connect(colorTone);colorTone.connect(colorWet);colorWet.connect(colorOut);colorInput.connect(colorDry);colorDry.connect(colorOut);
+    const colorInput=ctx.createGain();colorInput.connect(drive);drive.connect(colorTone);colorTone.connect(colorWet);colorWet.connect(colorOut);if(dryAlignment(ctx,'2x')){const colorDryDelay=ctx.createDelay(.05);colorDryDelay.delayTime.value=dryAlignment(ctx,'2x');colorInput.connect(colorDryDelay);colorDryDelay.connect(colorDry);}else colorInput.connect(colorDry);colorDry.connect(colorOut);
     highpass.connect(filter);eqLow.connect(eqMid);eqMid.connect(eqHigh);
     compressWet.connect(makeup);compInput.connect(compressDelay);compressDelay.delayTime.value=dynamicsLatency(ctx.sampleRate);compressDelay.connect(compressDry);compressDry.connect(makeup);
     // Trim / VCA offset (Pro Tools gold fader): pan → trim → volume fader. Pre-fader sends tap `pan`, so they skip it like the fader.
@@ -242,7 +242,10 @@ export class AudioEngine {
       for(const [id,m] of ch.levelMatchNodes||[])if(!matched.includes(id)){try{m.pre.disconnect();m.post.disconnect();}catch{}ch.levelMatchNodes.delete(id);}
       last.connect(ch.pan);ch.effectsOutput=last;ch.routeSignature=routeKey;}
     const drive=e.color.enabled?e.color.drive:0;
-    if(ch.driveValue!==drive){ch.driveValue=drive;if(drive<.01)ch.drive.curve=null;else{const curve=new Float32Array(2048),k=1+drive*12,norm=Math.tanh(k);for(let i=0;i<curve.length;i++){const x=i*2/(curve.length-1)-1;curve[i]=Math.tanh(x*k)/norm;}ch.drive.curve=curve;}}
+    // Since DSP revision 4 an enabled COLOR keeps a (linear) curve at drive 0, so its oversampling delay,
+    // declared to the delay compensation and applied to its dry path, never comes and goes.
+    const linearColor=e.color.enabled&&oversamplingCompensated(ch.input.context),driveKey=drive+(linearColor?'|linear':'');
+    if(ch.driveValue!==driveKey){ch.driveValue=driveKey;if(drive<.01)ch.drive.curve=linearColor?new Float32Array([-1,0,1]):null;else{const curve=new Float32Array(2048),k=1+drive*12,norm=Math.tanh(k);for(let i=0;i<curve.length;i++){const x=i*2/(curve.length-1)-1;curve[i]=Math.tanh(x*k)/norm;}ch.drive.curve=curve;}}
   }
   // Écoute à niveau égal (A/B honnête) : derrière un insert, un gain suit la différence de niveau
   // entre l'entrée et la sortie de l'effet pour que l'on compare le son et non le volume.
@@ -259,7 +262,7 @@ export class AudioEngine {
       const want=Math.max(-24,Math.min(24,20*Math.log10(pre/post)));m.db+=(want-m.db)*.15;m.gain.gain.setTargetAtTime(10**(m.db/20),m.gain.context.currentTime,.08);}}
   audible(tr) {return !tr.mute&&audibleIds(this.getProject().tracks).has(tr.id);}
   routeGraph(ctx,graph,initial=false){
-    const p=this.getProject(),delays=compensationDelays(p.tracks,ctx.sampleRate),signature=JSON.stringify(p.tracks.map(t=>[t.id,t.output,(t.sends||[]).map(s=>[s.id,s.target,s.pre])]).sort((a,b)=>a[0].localeCompare(b[0])));
+    const p=this.getProject(),delays=compensationDelays(p.tracks,ctx.sampleRate,p.dspRevision),signature=JSON.stringify(p.tracks.map(t=>[t.id,t.output,(t.sends||[]).map(s=>[s.id,s.target,s.pre])]).sort((a,b)=>a[0].localeCompare(b[0])));
     for(const tr of p.tracks){const ch=graph.channels.get(tr.id);if(!ch)continue;
       const required=p.delayCompensation===false?0:delays.get(tr.id)||0;
       if(required>ch.routeDelay.delayTime.maxValue){ch.analyser.disconnect();ch.routeDelay.disconnect();ch.routeDelay=ctx.createDelay(required+.001);graph.routeSignature=null;}
@@ -556,7 +559,7 @@ export class AudioEngine {
   async renderRange({sampleRate=44100,startBar=0,endBar=this.getProject().bars,tail=true,captureId=null,preFader=false,clean=false,project=null,assets=null,signal}={}){
     signal?.throwIfAborted();
     const p=structuredClone(project||this.getProject());if(clean){for(const t of p.tracks)for(const e of Object.values(t.effects||{}))e.enabled=false;p.mastering={bypass:true};}
-    const getAssets=assets?()=>assets:this.getAssets,renderer=new AudioEngine(()=>p,getAssets),sd=60/p.bpm/4,start=startBar*16,end=endBar*16,mapped=hasTempoMap(p),at=step=>mapped?.01+spanSeconds(p,start,step):.01+(step-start)*sd,duration=(mapped?spanSeconds(p,start,end):(end-start)*sd)+(tail?packTail(p):0)+.01+routingLatency(p.tracks,sampleRate)+masterRackLatency(masteringSettings(p.mastering),sampleRate);
+    const getAssets=assets?()=>assets:this.getAssets,renderer=new AudioEngine(()=>p,getAssets),sd=60/p.bpm/4,start=startBar*16,end=endBar*16,mapped=hasTempoMap(p),at=step=>mapped?.01+spanSeconds(p,start,step):.01+(step-start)*sd,duration=(mapped?spanSeconds(p,start,end):(end-start)*sd)+(tail?packTail(p):0)+.01+routingLatency(p.tracks,sampleRate,p.dspRevision)+masterRackLatency(masteringSettings(p.mastering),sampleRate);
     if(![44100,48000,96000].includes(sampleRate)||![startBar,endBar,duration].every(Number.isFinite)||startBar<0||end<=start||duration<=0)throw Error('Plage ou fréquence de rendu invalide.');
     if(duration*sampleRate*2*8>768*1024*1024)throw Error('Rendu trop volumineux : exporte une plage plus courte ou choisis une fréquence plus basse.');
     for(const tr of p.tracks)for(const clip of tr.clips)if(clip.audioId&&!clip.muted&&clip.start<endBar&&clip.start+clip.length>startBar&&!getAssets().get(clip.audioId)?.buffer)throw Error('Un fichier audio est manquant : '+(clip.name||tr.name||clip.audioId)+'. Réimporte-le avant l’export.');

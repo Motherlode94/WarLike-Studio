@@ -1,5 +1,6 @@
 import {createCompressor} from './compressor-audio.js';
 import {dynamicsLatency} from './dynamics-timing.js';
+import {dryAlignment} from './oversampling-latency.js';
 import {FORGE_EFFECTS,TREMOR_RATES} from './forge-pack.js';
 // FORGE HEAT transfer curves, unit slope at zero (clean when quiet). Input arrives scaled
 // by 1/8 so the curve spans ±8 before the shaper's ±1 clamp.
@@ -83,7 +84,7 @@ export function createForgeEffects(ctx,scope,types=null){
       m.lp=lr4(scope,'lowpass',m.input);m.hp=lr4(scope,'highpass',m.input);m.sum=node('createGain');m.dc=node('createBiquadFilter');m.dc.type='highpass';m.dc.frequency.value=12;m.dc.Q.value=BUTTERWORTH_Q_DB;
       m.presence=node('createBiquadFilter');m.presence.type='highshelf';m.presence.frequency.value=4500;
       m.bands={};for(const [band,src] of [['low',m.lp.out],['high',m.hp.out]]){const pre=node('createGain'),shaper=node('createWaveShaper'),post=node('createGain'),level=node('createGain');shaper.oversample='4x';src.connect(pre);pre.connect(shaper);shaper.connect(post);post.connect(level);level.connect(m.sum);m.bands[band]={pre,shaper,post,level,style:-1};}
-      m.sum.connect(m.dc);m.dc.connect(m.presence);m.presence.connect(m.wet);m.input.connect(m.dry);
+      m.sum.connect(m.dc);m.dc.connect(m.presence);m.presence.connect(m.wet);{const align=dryAlignment(ctx,'4x');if(align){m.dryDelay=node('createDelay',.05);m.dryDelay.delayTime.value=align;m.input.connect(m.dryDelay);m.dryDelay.connect(m.dry);}else m.input.connect(m.dry);}
     }
     if(id==='forgebands'){
       // Tree: low = LP(lowX); rest = HP(lowX) → mid = LP(highX), high = HP(highX).

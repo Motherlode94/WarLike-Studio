@@ -48,6 +48,14 @@ C'est le défaut le plus grave pour un studio : une égalisation neutre ne doit 
 
 ### 2. Latence non déclarée, donc non compensée — AE.03, AE.05
 
+> **Corrigé (révision DSP 4).** Le délai du suréchantillonnage (Chromium : 128 échantillons en 2x, 192 en 4x, quelle que soit la fréquence) est mesuré une fois par navigateur (`dist/oversampling-latency.js`). Il est déclaré à la compensation de latence pour COLOR, EMBER, CIRCUIT COLOR, HARDI TAPE, VOX WARM, FORGE CLIP, FORGE HEAT et FORGE INFLATE.
+>
+> Le même délai est appliqué au chemin dry des cinq processeurs qui mélangent dry et signal saturé : EMBER, CIRCUIT COLOR, HARDI TAPE, VOX WARM et FORGE HEAT. L'audit a en effet trouvé une seconde arrivée à 128 ou 192 échantillons, c'est-à-dire un filtrage en peigne, dans EMBER, CIRCUIT COLOR, HARDI TAPE et VOX WARM. Les « baisses de niveau » de CIRCUIT COLOR (−5,2 dB) et de HARDI TAPE (−3,8 dB) venaient de ce peigne. Alignés, ces deux effets sont à +0,5 et +1,6 dB.
+>
+> EMBER, aligné, ajoute +4,6 dB, au lieu de +0,8 dB annulés en partie par le peigne. Il entre donc dans le constat 4.
+>
+> Les sessions antérieures gardent leur son et leur compensation. Le test le vérifie sur CIRCUIT COLOR en révision 3. Reste VOX SHIFT (5010 mesurés contre 5400 déclarés), à vérifier.
+
 | Effet | Mesurée | Déclarée |
 |---|---|---|
 | COLOR | 128 échantillons | 0 |
@@ -139,7 +147,7 @@ Le test compare les constats mesurés à une liste connue (`KNOWN`) :
 ## Ordre de correction proposé
 
 1. ~~Repli mono et niveau des plugins des packs studio (constat 1)~~ : corrigé en révision DSP 3.
-2. **Latences manquantes dans `effectLatency` (constat 2)** et alignement dry/wet d'EMBER.
+2. ~~Latences manquantes et alignement dry/wet (constat 2)~~ : corrigé en révision DSP 4.
 3. **Plafonds de SWAY, FORGE FLANGE et ECHO (constat 3)**, puis calibration à niveau égal (constat 4) dans le cadre d'AE.04.
 4. **Réserve de polyphonie des instruments (constat 5).**
 5. **Réponse impulsionnelle d'AURA à graine fixe, et origine de l'écart de RELAY (constat 6).**

@@ -6,5 +6,6 @@
 // sessions with dspRevision ≥ 2 get the flat response.
 export const BUTTERWORTH_Q_DB=20*Math.log10(Math.SQRT1_2);
 // Revision 3: stereo instruments keep their image through studio-pack inserts (stereo-instruments.js).
-export const DSP_REVISION=3;
+// Revision 4: WaveShaper oversampling delay declared and applied to the dry paths (oversampling-latency.js).
+export const DSP_REVISION=4;
 export const butterQ=(ctx,legacy)=>(ctx?.__dspRevision||1)>=2?BUTTERWORTH_Q_DB:legacy;
