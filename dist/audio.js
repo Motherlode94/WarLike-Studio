@@ -297,7 +297,7 @@ export class AudioEngine {
   clearAutomation(graph,now){for(const ch of graph.channels.values())for(const param of ch.automatedParams||[])param.cancelScheduledValues(now);}
   scheduleAutomation(ctx,graph,startBar,endBar,when){
     for(const tr of this.getProject().tracks){const ch=graph.channels.get(tr.id);if(!ch||!READS_CURVES.has(tr.automation?.mode))continue;const defs=bindings(ch,tr,EFFECTS);ch.automatedParams=new Set();
-      for(const [key,points] of Object.entries(tr.automation.curves||{})){const def=defs.get(key);if(!def||!points.length||key==='volume'&&!this.audible(tr))continue;if(this.automationHolds?.has(holdKey(tr.id,key)))continue;for(const target of def.targets){ch.automatedParams.add(target.param);automateParam(target.param,points,{startBar,endBar,when,secondsPerBar:this.stepDuration*16,map:key.startsWith('send:')&&!this.audible(tr)?()=>0:target.map,exponential:target.exponential});}}
+      for(const [key,points] of Object.entries(tr.automation.curves||{})){const def=defs.get(key);if(!def||!points.length||key==='volume'&&!this.audible(tr))continue;if(this.automationHolds?.has(holdKey(tr.id,key)))continue;for(const target of def.targets){ch.automatedParams.add(target.param);automateParam(target.param,points,{startBar,endBar,when,secondsPerBar:this.stepDuration*16,map:key.startsWith('send:')&&!this.audible(tr)?()=>0:target.map,exponential:target.exponential,stepped:target.stepped});}}
     }
   }
   sync() {

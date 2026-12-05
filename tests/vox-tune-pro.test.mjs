@@ -18,6 +18,8 @@ test('Edit Notes: a mask replaces the scale; toggling starts from the scale and 
  assert.equal(toggledMask({key:0,scale:1,notes:1},0),1,'the last note stays');assert.deepEqual(enabledPitchClasses({notes:0b10000001}),[0,7]);
  // A singer at 445 Hz (La +19 cents) with only Do and Sol enabled goes to the nearest of them, not to La.
  const k=sing(445,{notes:(1<<0)|(1<<7)});assert.equal(((k.targetMidi%12)+12)%12,7);
+ // Only Do enabled: La (445 Hz) is 3 semitones from the nearest Do and must get there (no ±2 limit).
+ const far=sing(445,{notes:1,speed:0},400);assert.equal(((far.targetMidi%12)+12)%12,0);assert.ok(Math.abs(1200*Math.log2(far.ratio)-100*(far.targetMidi-far.detectedMidi))<5,'full shift: '+1200*Math.log2(far.ratio));
 });
 test('Diapason: the target grid follows the reference A4',()=>{
  assert.ok(Math.abs(sing(432,{reference:432}).deviation)<3,'432 Hz is in tune with A4 = 432');assert.equal(sing(432,{reference:432}).targetMidi,69);
