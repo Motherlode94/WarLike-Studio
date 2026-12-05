@@ -26,6 +26,12 @@ try{
  await page.locator('#projectMenuBtn').click();const pending=page.waitForEvent('download');await page.locator('#saveProject').click();const file=await pending;await file.saveAs('artifacts/circuit-suite/chain.chayah');
  const {readFile}=await import('node:fs/promises');const saved=JSON.parse(await readFile('artifacts/circuit-suite/chain.chayah','utf8'));
  assert.deepEqual(saved.project.mastering.inserts.filter(Boolean),ids);assert.equal(saved.project.mastering.circuitcolor.drive,8);
- await page.setViewportSize({width:390,height:844});await color.scrollIntoViewIfNeeded();assert.ok((await color.boundingBox()).width<=390);await page.screenshot({path:'artifacts/circuit-suite/mobile.png'});
+ await page.setViewportSize({width:390,height:844});
+ // The layout re-renders after the resize: wait until the module is laid out and stable before measuring
+ // (boundingBox() returns null while the element is momentarily detached or hidden).
+ await color.waitFor({state:'visible'});await color.scrollIntoViewIfNeeded();
+ // Re-query on every poll: the re-render replaces the element.
+ const mobileWidth=await page.waitForFunction(()=>{const el=document.querySelector('#masteringView .circuit-color-hardware'),r=el?.getBoundingClientRect();if(!r||!r.width)return false;const prev=window.__circuitMobileWidth;window.__circuitMobileWidth=r.width;return prev===r.width?r.width:false;},null,{polling:150,timeout:15000});
+ assert.ok(await mobileWidth.jsonValue()<=390);await page.screenshot({path:'artifacts/circuit-suite/mobile.png'});
  assert.deepEqual(errors,[]);console.log('PASS: three live CIRCUIT surfaces, factory picker, user preset, chain order, project persistence, four themes and mobile');
 }finally{await browser.close();}
