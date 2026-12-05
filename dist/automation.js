@@ -4,7 +4,7 @@ export function normaliseCurve(points,min,max,bars){const unique=new Map();for(c
 export function putPoint(track,key,bar,value,base){track.automation??={mode:'off',curves:{}};track.automation.curves??={};const points=track.automation.curves[key]??[{bar:0,value:base}];const rounded=Math.round(bar*960)/960,index=points.findIndex(p=>Math.abs(p.bar-rounded)<1/960);if(index>=0)points[index]={bar:rounded,value};else points.push({bar:rounded,value});track.automation.curves[key]=points.sort((a,b)=>a.bar-b.bar);}
 // Controls whose values are choices, not amounts (a key, a scale, a note set, a circuit): automation holds
 // each value until the next point instead of ramping through every value in between.
-export const STEPPED_UNITS=new Set(['key','scale','notemask','vrange','compmodel','eqcircuit']);
+export const STEPPED_UNITS=new Set(['key','scale','notemask','vrange','compmodel','eqcircuit','levelchar','onoff','voices']);
 export function automateParam(param,points,{startBar,endBar,when,secondsPerBar,map=x=>x,exponential=false,stepped=false}){
   param.cancelScheduledValues(when);const held=[...points].reverse().find(p=>p.bar<=startBar)??points[0],initial=map(stepped?held?.value??0:pointValue(points,startBar,0));param.setValueAtTime(initial,when);
   const relevant=points.filter(p=>p.bar>startBar&&p.bar<=endBar);if(points.some(p=>p.bar>endBar))relevant.push({bar:endBar,value:pointValue(points,endBar,0)});
@@ -34,7 +34,7 @@ Object.assign(AUTOMATION_CONTROLS,{
  voxambience:'slap feedback tone slapLevel room mix'.split(' '),
  voxmicmodel:'proximity presence air mix'.split(' '),
  voxwarm:'tone mix output'.split(' '),
- voxdoubler:'voices width mix'.split(' '),
+ voxdoubler:'voices width mix detune lowcut tone'.split(' '),
  circuiteq:'lowFreq low bodyFreq body presenceFreq presence airFreq air output'.split(' '),
  circuitbus:'threshold ratio attack release knee mix output'.split(' '),
  circuitcolor:'tone mix output'.split(' '),
@@ -45,8 +45,8 @@ Object.assign(AUTOMATION_CONTROLS,{
  vectorcomp:'threshold ratio attack release knee mix output'.split(' '),
  vectorlimit:'drive ceiling release'.split(' '),
  voxtune:'key scale speed amount mix humanize flex range notes reference'.split(' '),
- voxlevel:'peakThreshold levelThreshold ratio release mix output'.split(' '),
- voxclean:'highpass frequency threshold air output'.split(' '),
+ voxlevel:'peakThreshold levelThreshold ratio release mix output peakAttack character'.split(' '),
+ voxclean:'highpass frequency threshold air output gate listen'.split(' '),
  exostrip:'highpass body presence air threshold ratio attack release mix output'.split(' '),
  exofocus:'frequency q threshold output'.split(' '),
  exoair:'frequency mix output'.split(' '),
