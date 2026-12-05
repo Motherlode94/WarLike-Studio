@@ -28,3 +28,7 @@ test('FET colours more as it compresses harder; Clean and Optical stay clean',()
  const light=thd(1,-10),hard=thd(1,-40);assert.ok(hard>light+10,'FET THD light '+light.toFixed(1)+' hard '+hard.toFixed(1));assert.ok(hard>-45&&hard<-20,'FET hard THD '+hard.toFixed(1));
  assert.ok(thd(0,-40)<-80,'Clean');assert.ok(thd(2,-40)<-60,'Optical');
 });
+test('the transfer display draws the knee each character really uses',async()=>{
+ const {characterKnee}=await import('../dist/compressor-dsp.js');assert.equal(characterKnee(12,0),12);assert.equal(characterKnee(12,1),3);assert.equal(characterKnee(4,2),10);assert.equal(characterKnee(14,2),14);
+ const src=(await import('node:fs')).readFileSync(new URL('../dist/vector-comp-face.js',import.meta.url),'utf8');assert.match(src,/characterKnee\(s\.knee,s\.character/);assert.match(src,/s\.character\?\?0\]\.join/);
+});

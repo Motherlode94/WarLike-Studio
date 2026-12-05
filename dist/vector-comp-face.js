@@ -1,7 +1,7 @@
 // VECTOR COMP front panel. All knobs are the existing host controls.
 // The curve depicts the static compressor law, before makeup and parallel mix.
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
-import {compressorCurve} from './compressor-dsp.js';
+import {compressorCurve,characterKnee} from './compressor-dsp.js';
 export {compressorCurve};
 export function reductionAngle(db){return -55+110*clamp(-(Number.isFinite(db)?db:0)/24,0,1);}
 const groups=[['DETECTOR',['threshold','ratio','knee','character']],['ENVELOPE',['attack','release']],['OUTPUT',['mix','output']]];
@@ -30,8 +30,8 @@ function updateVectorFace(face){
  face.querySelector('[data-vector-needle]').setAttribute('transform','rotate('+reductionAngle(reduction)+' 130 116)');
  face.querySelector('[data-vector-gr]').textContent=Math.min(0,reduction).toFixed(1)+' dB';
  if(!s)return;
- const signature=[s.threshold,s.ratio,s.knee].join(':');if(signature===data.last)return;data.last=signature;
- const points=Array.from({length:121},(_,i)=>{const v=-60+i*.5,o=compressorCurve(v,s.threshold,s.ratio,s.knee);return (i?'L':'M')+(26+i/120*216).toFixed(2)+' '+(116-(clamp(o,-60,0)+60)/60*104).toFixed(2);}).join('');
+ const knee=characterKnee(s.knee,s.character??0),signature=[s.threshold,s.ratio,s.knee,s.character??0].join(':');if(signature===data.last)return;data.last=signature;
+ const points=Array.from({length:121},(_,i)=>{const v=-60+i*.5,o=compressorCurve(v,s.threshold,s.ratio,knee);return (i?'L':'M')+(26+i/120*216).toFixed(2)+' '+(116-(clamp(o,-60,0)+60)/60*104).toFixed(2);}).join('');
  face.querySelector('[data-vector-curve]').setAttribute('d',points);
 }
 export function updateVectorCompFaces(root=document){root.querySelectorAll('.vector-comp-hardware').forEach(updateVectorFace);}

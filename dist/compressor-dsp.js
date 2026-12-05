@@ -20,6 +20,8 @@ export function compressorCurve(input,threshold,ratio,knee){
 // These are behavioural models of published characteristics, not circuit simulations.
 export const COMPRESSOR_CHARACTERS=Object.freeze(['Clean','FET','Optique']);
 const clamp01=x=>x<0?0:x>1?1:x;
+// Knee actually used by each character (the transfer display draws this same law).
+export const characterKnee=(knee,model=0)=>model>=1.5?Math.max(10,knee):model>=.5?knee*.25:knee;
 
 export class StereoCompressor {
  constructor(rate){
@@ -56,8 +58,8 @@ export class StereoCompressor {
   if(model===2){
    // T4: the cell responds to the averaged power (10 ms), soft knee of at least 10 dB.
    const a=Math.exp(-1/(.01*rate));this.rms=a*this.rms+(1-a)*peak*peak;level=10*Math.log10(Math.max(1e-24,this.rms*2));
-   requested=Math.max(0,level-compressorCurve(level,threshold,ratio,Math.max(10,knee)));
-  }else{level=20*Math.log10(Math.max(1e-12,peak));requested=Math.max(0,level-compressorCurve(level,threshold,ratio,knee*.25));}
+   requested=Math.max(0,level-compressorCurve(level,threshold,ratio,characterKnee(knee,2)));
+  }else{level=20*Math.log10(Math.max(1e-12,peak));requested=Math.max(0,level-compressorCurve(level,threshold,ratio,characterKnee(knee,1)));}
   // Memory of the compression (0..1): charges while more than 2 dB are taken, then slowly discharges.
   const lit=requested>2?1:0,charge=Math.exp(-1/((lit?(model===2?2:.4):(model===2?4:1.2))*rate));this.memory=charge*this.memory+(1-charge)*lit;
   this.peakReduction=Math.max(this.envelope,this.peakReduction*Math.exp(-1/(3*rate)));
