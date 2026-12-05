@@ -22,9 +22,18 @@ export function addCircuit(ctx,node,scope,m,{from,to,mode}){
 export function circuitCalibration(model,driveDb,bias,rate){const g=circuitNominalGain(model,10**(driveDb/20),bias,rate);return Math.max(CALIBRATION_FLOOR,Math.min(CALIBRATION_LIMIT,g>0?1/g:CALIBRATION_LIMIT));}
 // set(param,value) is the plug-in's own smoother; the model is a switch.
 export function syncCircuit(ctx,m,s,set,now,{driveDb,bias=.5}){
- const model=m.circuit?circuitModel(s.circuit):0;set(m.classic.gain,model?0:1);
+ const model=m.circuit?circuitModel(s.circuit):0;m.circuitState={driveDb,bias};set(m.classic.gain,model?0:1);
  if(!m.circuit)return model;
  m.circuit.parameters.get('model').setValueAtTime(model,now);
- if(model){m.circuit.parameters.get('drive').setValueAtTime(driveDb,now);m.circuit.parameters.get('bias').setValueAtTime(bias,now);set(m.circuitTrim.gain,circuitCalibration(model,driveDb,bias,ctx.sampleRate));}
+ // Drive and Bias follow even in Classique, so an automated switch to a circuit finds them in place.
+ m.circuit.parameters.get('drive').setValueAtTime(driveDb,now);m.circuit.parameters.get('bias').setValueAtTime(bias,now);
+ if(model)set(m.circuitTrim.gain,circuitCalibration(model,driveDb,bias,ctx.sampleRate));
  return model;
+}
+// Automation of the Circuit control: the worklet model, the classic path and the calibration switch together
+// (stepped). Calibration uses the Drive and Bias of the last sync.
+export function circuitBindings(ctx,m){
+ if(!m.circuit)return [];
+ return [[m.circuit.parameters.get('model'),x=>circuitModel(x)],[m.classic.gain,x=>circuitModel(x)?0:1],
+  [m.circuitTrim.gain,x=>{const k=circuitModel(x),st=m.circuitState||{driveDb:0,bias:.5};return k?circuitCalibration(k,st.driveDb,st.bias,ctx.sampleRate):1;}]];
 }

@@ -13,7 +13,7 @@ import {voxWarmCurve} from './vox-warm-model.js';
 import {micColorGains} from './vox-mic-model.js';
 import {voxCleanCurve,voxGateCurve} from './vox-clean-model.js';
 import {circuitColorCurve} from './circuit-color-model.js';
-import {addCircuit,syncCircuit} from './analog-circuit-audio.js';
+import {addCircuit,syncCircuit,circuitBindings} from './analog-circuit-audio.js';
 import {STUDIO_EFFECTS} from './studio-packs.js?v=0.14.0';
 import {createVoxBC,syncVoxBC} from './vox-bc-audio.js?v=0.14.0';
 const db=x=>10**(x/20),curve=fn=>Float32Array.from({length:4097},(_,i)=>fn(i/2048-1)),prepared=new WeakMap();
@@ -94,6 +94,7 @@ export function createStudioEffects(ctx,scope,types=null){const modules={},node=
   if(id==='alterdouble'){m.bindings.rate=m.voices.map(v=>[v.lfo.frequency,x=>x*(v.sign>0?1.17:1)]);m.bindings.width=m.voices.map(v=>[v.pan.pan,x=>x*v.sign]);}
   if(id==='voxlevel'){delete m.bindings.threshold;m.bindings.peakThreshold=[m.comp.threshold];m.bindings.levelThreshold=[m.second.threshold];m.bindings.peakAttack=[[m.comp.attack,x=>x/1000]];m.bindings.character=[[m.comp.model,x=>Math.round(x)?1:0],[m.second.model,x=>Math.round(x)?2:0]];}
 
+  if(m.circuit)m.bindings.circuit=circuitBindings(ctx,m);
  }
  return modules;
 }

@@ -3,7 +3,7 @@ import {dynamicsLatency} from './dynamics-timing.js';
 import {dryAlignment} from './oversampling-latency.js';
 import {calibrationStage,calibrationGain} from './analog-calibration.js';
 import {createCompressor} from './compressor-audio.js';
-import {addCircuit,syncCircuit} from './analog-circuit-audio.js';
+import {addCircuit,syncCircuit,circuitBindings} from './analog-circuit-audio.js';
 import {HARDI_INSTRUMENTS,HARDI_EFFECTS} from './hardi-suite.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const db=x=>10**(x/20);
@@ -83,6 +83,7 @@ export function createHardiEffects(ctx,scope,types=null){
   if(id==='harditape')m.bindings={tone:[m.tone.frequency]};
   m.bindings={...m.bindings,mix:[[m.dry.gain,x=>1-x],m.wet.gain],output:[[m.level.gain,db,true]]};
 
+  if(m.circuit)m.bindings.circuit=circuitBindings(ctx,m);
  }
  return modules;
 }

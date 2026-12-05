@@ -36,7 +36,7 @@ Sur le DSP seul (`tests/ae10-saturation-circuits.test.mjs`) :
 - Le circuit a la même latence que la courbe d'origine. Choisir un circuit ne change donc ni la compensation de latence ni l'alignement du signal sec.
 - Le chemin des circuits est toujours calibré au niveau nominal (AE.04), quelle que soit la révision DSP de la session.
 - Le réglage Circuit est listé dans `control-compat.js`. Les racks, projets et instantanés enregistrés avant lui restent valides.
-- Le réglage s'automatise par paliers.
+- Le réglage s'automatise par paliers : le modèle, le chemin Classique et la calibration basculent ensemble. Repasser sur un circuit après Classique repart d'un état propre, donc rien d'antérieur n'est rejoué.
 
 ## Coût
 

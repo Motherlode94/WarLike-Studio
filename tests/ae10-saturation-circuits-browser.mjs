@@ -9,12 +9,12 @@ try{
  const r=await page.evaluate(async()=>{
   const {AudioEngine,emptyProject}=await import('/audio.js');const {prepareStudioContext}=await import('/studio-pack-audio.js');const RATE=48000;
   const base={circuitcolor:{drive:6,bias:.3,tone:20000,mix:1,output:0},voxwarm:{drive:6,bias:.2,tone:18000,mix:1,output:0},harditape:{drive:6,tone:18000,mix:1,output:0,bump:0}};
-  async function render(id,values,signal,seconds){
+  async function render(id,values,signal,seconds,automate=null){
    const length=Math.round(seconds*RATE),ctx=new OfflineAudioContext(2,length,RATE);await prepareStudioContext(ctx);
    const p=emptyProject();p.masterVolume=0;const tr=p.tracks[0];tr.volume=0;tr.exoInputChannels=2;tr.inserts=[id];tr.effects[id]={...tr.effects[id],...base[id],...values,enabled:true};
    const engine=new AudioEngine(()=>p,()=>new Map()),graph=engine.buildGraph(ctx,{captureId:tr.id}),buf=ctx.createBuffer(2,length,RATE);
    for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<length;i++)d[i]=signal(i);}
-   const src=ctx.createBufferSource();src.buffer=buf;src.connect(graph.channels.get(tr.id).input);src.start();const out=await ctx.startRendering();for(const ch of graph.channels.values())engine.disposeChannel(ch);return out.getChannelData(0);
+   const src=ctx.createBufferSource();src.buffer=buf;src.connect(graph.channels.get(tr.id).input);src.start();if(automate){tr.automation={mode:'read',curves:{[id+':circuit']:automate}};engine.scheduleAutomation(ctx,graph,0,p.bars,0);}const out=await ctx.startRendering();for(const ch of graph.channels.values())engine.disposeChannel(ch);return out.getChannelData(0);
   }
   const sine=(f,dbfs)=>i=>10**(dbfs/20)*Math.SQRT2*Math.sin(2*Math.PI*f*i/RATE);
   const bin=(y,f,a,b)=>{let re=0,im=0;for(let i=a;i<b;i++){const w=2*Math.PI*f*i/RATE;re+=y[i]*Math.cos(w);im+=y[i]*Math.sin(w);}return Math.sqrt(re*re+im*im)*2/(b-a);};
@@ -27,10 +27,13 @@ try{
    for(const model of [1,2,3]){const nominal=await render(id,{circuit:model},sine(1000,-18),1);const level=20*Math.log10(bin(nominal,1000,RATE/2,RATE)/(10**(-18/20)*Math.SQRT2));
     const half=await render(id,{circuit:model,mix:.5},sine(1000,-18),1),halfLevel=20*Math.log10(bin(half,1000,RATE/2,RATE)/(10**(-18/20)*Math.SQRT2));
     row[model]={level:+level.toFixed(2),halfMix:+halfLevel.toFixed(2),delay:peakAt(await render(id,{circuit:model,drive:0},imp,.2))-2000,thd40:thd(await render(id,{circuit:model,drive:12},sine(40,-12),1),40),thd1k:thd(await render(id,{circuit:model,drive:12},sine(1000,-12),1),1000)};}}
+  // Automation of the circuit sounds like the same circuit set by hand; leaving Classique replays nothing.
+  {const sig=sine(1000,-18),hand=await render('circuitcolor',{circuit:3,drive:12},sig,.6),auto=await render('circuitcolor',{circuit:0,drive:12},sig,.6,[{bar:0,value:3},{bar:4,value:3}]);let e=0,ref=0;for(let i=RATE/4;i<hand.length;i++){e+=(hand[i]-auto[i])**2;ref+=hand[i]**2;}out.automation=+(10*Math.log10(e/ref+1e-30)).toFixed(1);
+   const burst=i=>i<RATE/4?.25*Math.sin(2*Math.PI*440*i/RATE):0,back=await render('circuitcolor',{circuit:0,drive:6},burst,2,[{bar:0,value:1},{bar:.125,value:0},{bar:.75,value:1},{bar:4,value:1}]);let peak=0;for(let i=Math.round(1.55*RATE);i<back.length;i++)peak=Math.max(peak,Math.abs(back[i]));out.stalePeak=peak;}
   return out;
  });
  await writeFile(folder+'/measurements.json',JSON.stringify(r,null,1));console.log(JSON.stringify(r));
- for(const [id,row] of Object.entries(r)){
+ for(const [id,row] of Object.entries(r).filter(([id])=>!['automation','stalePeak'].includes(id))){
   assert.equal(row.legacyDiff,0,id+': sessions without a circuit sound exactly as before');
   for(const model of [1,2,3]){const m=row[model];
    assert.ok(Math.abs(m.delay-row.classicDelay)<=1,id+'/'+model+' same latency as the WaveShaper: '+m.delay+' vs '+row.classicDelay);
@@ -39,5 +42,6 @@ try{
   assert.ok(row[3].thd40>row[3].thd1k+20,id+' transformer distorts the low end: '+JSON.stringify(row[3]));
   assert.ok(row[1].thd1k>-50&&row[2].thd1k>-50,id+' tube and tape colour at 1 kHz: '+JSON.stringify(row));
  }
+ assert.ok(r.automation<-60,'circuit automation = circuit set by hand: '+r.automation);assert.ok(r.stalePeak<1e-4,'nothing replayed when a circuit is engaged again: '+r.stalePeak);
  assert.deepEqual(errors,[]);console.log('PASS: three circuits on CIRCUIT COLOR, VOX WARM and HARDI TAPE through the engine; Classique unchanged');
 }finally{await browser.close();server.close();}
