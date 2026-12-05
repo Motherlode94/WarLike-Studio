@@ -245,7 +245,7 @@ export class AudioEngine {
     // Since DSP revision 4 an enabled COLOR keeps a (linear) curve at drive 0, so its oversampling delay,
     // declared to the delay compensation and applied to its dry path, never comes and goes.
     const linearColor=e.color.enabled&&oversamplingCompensated(ch.input.context),driveKey=drive+(linearColor?'|linear':'');
-    if(ch.driveValue!==driveKey){ch.driveValue=driveKey;if(drive<.01)ch.drive.curve=linearColor?new Float32Array([-1,0,1]):null;else{const curve=new Float32Array(2048),k=1+drive*12,norm=Math.tanh(k);for(let i=0;i<curve.length;i++){const x=i*2/(curve.length-1)-1;curve[i]=Math.tanh(x*k)/norm;}ch.drive.curve=curve;}if(ch.colorCal)ch.colorCal.gain.setTargetAtTime(calibrationGain(ch.drive.curve),ch.input.context.currentTime,.01);}
+    if(ch.driveValue!==driveKey){ch.driveValue=driveKey;if(drive<.01)ch.drive.curve=linearColor?new Float32Array([-1,0,1]):null;else{const curve=new Float32Array(2048),k=1+drive*12,norm=Math.tanh(k);for(let i=0;i<curve.length;i++){const x=i*2/(curve.length-1)-1;curve[i]=Math.tanh(x*k)/norm;}ch.drive.curve=curve;}if(ch.colorCal){const cal=calibrationGain(ch.drive.curve);if(initial)ch.colorCal.gain.setValueAtTime(cal,now);else ch.colorCal.gain.setTargetAtTime(cal,now,.01);}}
   }
   // Écoute à niveau égal (A/B honnête) : derrière un insert, un gain suit la différence de niveau
   // entre l'entrée et la sortie de l'effet pour que l'on compare le son et non le volume.
