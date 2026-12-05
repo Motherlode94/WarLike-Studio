@@ -9,8 +9,8 @@ class CompressorProcessor extends AudioWorkletProcessor {
   {name:'release',defaultValue:.18,minValue:.005,maxValue:5,automationRate:'a-rate'},
   // 1 = the average gain reduction is given back, so the processor evens the level out without turning it down.
   {name:'autoGain',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'},
-  // AE.07 character: 0 Clean (unchanged), 1 FET, 2 Optical (compressor-dsp.js).
-  {name:'model',defaultValue:0,minValue:0,maxValue:2,automationRate:'k-rate'}
+  // AE.07/AE.08 character: 0 Clean (unchanged), 1 FET, 2 Optical, 3 VCA bus, 4 Vari-Mu (compressor-dsp.js).
+  {name:'model',defaultValue:0,minValue:0,maxValue:4,automationRate:'k-rate'}
  ];}
  constructor(options){
   super();this.compressor=new StereoCompressor(sampleRate);this.alive=true;
