@@ -33,6 +33,8 @@ Signal : 1 kHz à −6 dBFS, puis une sonde à −40 dBFS. Seuil à −30 dB, ra
 
 Le défaut est Clean, et le chemin Clean n'est pas modifié. Une session ou un preset sans réglage de caractère sonne exactement comme avant : l'écart mesuré échantillon par échantillon est nul sur GLUE, CIRCUIT BUS et PRESS. Le caractère est un commutateur : il change d'un coup, sans glisser par les autres modèles.
 
+Les racks de mastering exportés, les projets et les instantanés A/B enregistrés avant l'ajout d'un réglage se rouvrent avec la valeur par défaut de ce réglage. Avant cette correction, ils étaient refusés comme « invalides ». La liste des réglages ajoutés depuis AE.07 est dans `dist/control-compat.js`. Tout nouveau réglage d'un plugin existant doit y être ajouté. Une valeur enregistrée depuis toujours qui manque, ou une valeur non numérique, reste une erreur.
+
 ## Tests
 
 - `tests/ae08-bus-compressors.test.mjs` : release automatique du VCA, loi statique et ratio croissant du Vari-Mu, harmoniques paires sans composante continue, attaque minimale.

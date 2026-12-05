@@ -1,3 +1,4 @@
+import {laterControl} from './control-compat.js';
 // UI-only, bounded history. Project/DSP data remains on its original track.
 import {sliceSettings} from './sampler.js?v=0.14.0';
 const copy=value=>structuredClone(value),equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -42,14 +43,16 @@ export function capturePluginEdit(track,id,definition){
 }
 export function applyPluginEdit(track,id,definition,snapshot){
   const state=id==='instrument'?track.instrument:track.effects?.[id];
-  if(!state||!snapshot?.values||definition.controls.some(c=>!Number.isFinite(snapshot.values[c.key])||snapshot.values[c.key]<c.min||snapshot.values[c.key]>c.max)||id!=='instrument'&&typeof snapshot.values.enabled!=='boolean')return false;
+  // A control added after the snapshot was taken is restored to its default (WL-COMPAT-001).
+  const valueOf=c=>snapshot?.values?.[c.key]===undefined&&laterControl(id,c.key)?c.default:snapshot?.values?.[c.key];
+  if(!state||!snapshot?.values||definition.controls.some(c=>!Number.isFinite(valueOf(c))||valueOf(c)<c.min||valueOf(c)>c.max)||id!=='instrument'&&typeof snapshot.values.enabled!=='boolean')return false;
   let sampler;
   if(ownsSampler(track,id)){
     if(!snapshot.sampler||typeof snapshot.sampler!=='object'||Array.isArray(snapshot.sampler))return false;
     sampler=samplerEditState(snapshot.sampler);
     if(['assetId','mode','root','reverse','markers'].some(key=>!equal(sampler[key],snapshot.sampler[key])))return false;
   }
-  const values=Object.fromEntries(definition.controls.map(c=>[c.key,snapshot.values[c.key]]));
+  const values=Object.fromEntries(definition.controls.map(c=>[c.key,valueOf(c)]));
   if(id!=='instrument')values.enabled=snapshot.values.enabled;
   Object.assign(state,values);
   if(sampler)track.sampler=sampler;

@@ -1,3 +1,4 @@
+import {savedValueOk} from './control-compat.js';
 import {butterQ} from './filter-q.js';
 import {createCompressor} from './compressor-audio.js';
 import {createVectorLimiter,syncVectorLimiter} from './vector-limit-audio.js';
@@ -45,7 +46,7 @@ export function matchMasterPreset(project){const state=masteringSettings(project
 export function exportMasterRack(project){return {format:'chayah-master-rack',version:project.mastering?.rackVersion===2?2:1,mastering:masteringSettings(project.mastering)};}
 export function importMasterRack(project,data){
   if(data?.format!=='chayah-master-rack'||![1,2].includes(data.version)||!data.mastering||typeof data.mastering!=='object')throw new Error('Ce fichier n’est pas un rack de mastering CHAYAH.');
-  for(const [id,def] of Object.entries(MASTER_MODULES))if(data.mastering[id]!==undefined&&(typeof data.mastering[id]?.enabled!=='boolean'||def.controls.some(c=>!Number.isFinite(data.mastering[id]?.[c.key]))))throw new Error('Réglages de mastering invalides.');
+  for(const [id,def] of Object.entries(MASTER_MODULES))if(data.mastering[id]!==undefined&&(typeof data.mastering[id]?.enabled!=='boolean'||def.controls.some(c=>!savedValueOk(id,c.key,data.mastering[id]?.[c.key]))))throw new Error('Réglages de mastering invalides.');
   project.mastering=masteringSettings(data.mastering);
 }
 const gain=db=>10**(db/20);
