@@ -36,9 +36,9 @@ export function filterPluginChoices(registry,{query='',category='all',bundle='al
   &&(!favoritesOnly||favorites.includes(id))
   &&terms.every(term=>pluginSearchText(id,def).includes(term)));
 }
-export function filterPresetChoices(registry,banks,{query='',category='all',bundle='all',favorites=[],favoritesOnly=false,source='all'}={}){
+export function filterPresetChoices(registry,banks,{query='',category='all',bundle='all',favorites=[],favoritesOnly=false,source='all',recentIds=null}={}){
  const terms=normal(query).trim().split(/\s+/).filter(Boolean);
- return filterPluginChoices(registry,{category,bundle,favorites,favoritesOnly}).flatMap(([id,def])=>(banks[id]||[]).filter(p=>(source==='all'||p.source===source)&&terms.every(term=>(pluginSearchText(id,def)+' '+normal(p.name)).includes(term))).map(p=>({id,def,preset:p})));
+ return filterPluginChoices(registry,{category,bundle,favorites,favoritesOnly}).filter(([id])=>!recentIds||recentIds.includes(id)).flatMap(([id,def])=>(banks[id]||[]).filter(p=>(source==='all'||p.source===source)&&terms.every(term=>(pluginSearchText(id,def)+' '+normal(p.name)).includes(term))).map(p=>({id,def,preset:p})));
 }
 // Recently inserted plug-ins (REAPER's "Recently used" folder), newest first, shared by every picker.
 export function rememberRecent(list,id,limit=16){return [id,...list.filter(x=>x!==id)].slice(0,limit);}
@@ -47,6 +47,7 @@ export function mountPluginPicker({root,registry,onChoose,selected=null,esc,disa
  let recent=[];try{const data=JSON.parse(localStorage.getItem(recentKey));if(Array.isArray(data))recent=data.filter(x=>typeof x==='string').slice(0,16);}catch{}
  const state={query:'',category:'all',bundle:'all',source:'all',mode:'plugins',favorites,favoritesOnly:false,recentOnly:false},host=document.createElement('section');host.className='plugin-picker plugin-browser';
  const categories=[...new Set(Object.entries(registry).map(([id,d])=>pluginCategory(id,d)))];const bundles=[...new Set(Object.entries(registry).map(([id,d])=>pluginBundle(id,d)))];host.innerHTML=`<div class="picker-search"><input id="pluginSearch" aria-label="Rechercher un plugin" placeholder="Rechercher un plugin…" autocomplete="off"><button id="pluginFavoritesOnly" class="outline-btn" aria-pressed="false">★ Favoris</button></div><div class="picker-search"><label>Collection <select id="pickerBundle" aria-label="Collection de plugins"><option value="all">Toutes · WarLike</option>${bundles.map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join('')}</select></label>${presetBanks&&onPreset?`<label>Afficher <select id="pickerMode" aria-label="Type de contenu"><option value="plugins">Plugins</option><option value="presets">Presets</option></select></label><label id="pickerSourceLabel" hidden>Source <select id="pickerSource" aria-label="Source des presets"><option value="all">Toutes</option><option value="factory">Usine</option><option value="user">Personnels</option></select></label>`:''}</div><div class="picker-browser-body"><nav class="picker-tree" aria-label="Dossiers de plugins"></nav><label class="picker-tree-compact">Dossier <select id="pickerTreeSelect" aria-label="Dossier de plugins"></select></label><div class="picker-list"><div class="picker-list-head" aria-hidden="true"><span>Nom</span><span>Type</span><span>Collection</span></div><div id="pluginPickerResults" class="picker-results"></div><p class="picker-status" aria-live="polite"></p></div></div>`;root.prepend(host);
+ function remember(id){recent=rememberRecent(recent,id);try{localStorage.setItem(recentKey,JSON.stringify(recent));}catch{}}
  const tree=host.querySelector('.picker-tree'),treeSelect=host.querySelector('#pickerTreeSelect'),status=host.querySelector('.picker-status');
  // Folder tree on the left, as in REAPER's FX browser: All, Favorites, Recently used, by type, by collection.
  function renderTree(){const all=Object.entries(registry),count=f=>all.filter(([id,d])=>f(id,d)).length,node=(attrs,label,n,on)=>`<button type="button" ${attrs} class="picker-node${on?' chosen':''}" aria-pressed="${on}"><span>${esc(label)}</span><small>${n}</small></button>`,plain=!state.favoritesOnly&&!state.recentOnly;
@@ -56,11 +57,11 @@ export function mountPluginPicker({root,registry,onChoose,selected=null,esc,disa
  const result=host.querySelector('#pluginPickerResults'),expanded=new Map();
  result.style.display='block';
  function render(){if(state.mode==='presets'){
- const matches=filterPresetChoices(registry,presetBanks,state);
+ const matches=filterPresetChoices(registry,presetBanks,{...state,recentIds:state.recentOnly?recent:null});
  result.classList.add('preset-folder-results');
  renderPresetFolders(result,matches,{expanded,searching:!!state.query.trim(),
   pathFor:({id,def,preset})=>[PRESET_SOURCES[preset.source]||'Usine',pluginBundle(id,def),pluginCategory(id,def),def.name,presetFolder(preset.name)],
-  disabled:({id})=>disabledIds.includes(id),onChoose:({id,preset})=>onPreset(id,preset)
+  disabled:({id})=>disabledIds.includes(id),onChoose:({id,preset})=>{remember(id);onPreset(id,preset);}
  });status.textContent=matches.length+' preset'+(matches.length>1?'s':'');renderTree();return;
  }result.classList.remove('preset-folder-results');const items=filterPluginChoices(registry,state);
  let items2=items;if(state.recentOnly)items2=recent.map(id=>items.find(([x])=>x===id)).filter(Boolean);else{const q=normal(state.query).trim(),terms=q.split(/\s+/).filter(Boolean),rank=([id,d])=>{if(!q)return 0;const name=normal(d.name);return name.startsWith(q)?0:name.includes(q)?1:terms.every(t=>name.includes(t))?2:3;};
@@ -74,7 +75,7 @@ export function mountPluginPicker({root,registry,onChoose,selected=null,esc,disa
  host.querySelector('#pickerBundle').onchange=e=>{state.bundle=e.target.value;render();};if(presetBanks&&onPreset){host.querySelector('#pickerMode').onchange=e=>{state.mode=e.target.value;host.querySelector('#pickerSourceLabel').hidden=state.mode!=='presets';render();};host.querySelector('#pickerSource').onchange=e=>{state.source=e.target.value;render();};}
  treeSelect.onchange=()=>tree.querySelectorAll('.picker-node')[+treeSelect.value]?.click();host.querySelector('input').oninput=e=>{state.query=e.target.value;render();};host.querySelector('#pluginFavoritesOnly').onclick=e=>{state.favoritesOnly=!state.favoritesOnly;state.recentOnly=false;e.currentTarget.setAttribute('aria-pressed',state.favoritesOnly);render();};
  const bundleSelect=host.querySelector('#pickerBundle'),favButton=host.querySelector('#pluginFavoritesOnly');
- const choose=id=>{recent=rememberRecent(recent,id);try{localStorage.setItem(recentKey,JSON.stringify(recent));}catch{}onChoose(id);};
+ const choose=id=>{remember(id);onChoose(id);};
  host.onclick=e=>{const node=e.target.closest('[data-picker-node],[data-picker-category],[data-picker-bundle-node]');if(node&&tree.contains(node)){const kind=node.dataset.pickerNode;
    state.favoritesOnly=kind==='favorites';state.recentOnly=kind==='recent';state.category=node.dataset.pickerCategory&&kind!=='all'?node.dataset.pickerCategory:'all';state.bundle=node.dataset.pickerBundleNode||'all';
    bundleSelect.value=state.bundle;favButton.setAttribute('aria-pressed',String(state.favoritesOnly));render();return;}const star=e.target.closest('[data-picker-favorite]');if(star){const id=star.dataset.pickerFavorite;state.favorites=state.favorites.includes(id)?state.favorites.filter(x=>x!==id):[...state.favorites,id];try{localStorage.setItem(key,JSON.stringify(state.favorites));}catch{}render();return;}const choice=e.target.closest('[data-picker-load]');if(choice&&!choice.disabled)choose(choice.dataset.pickerLoad);};

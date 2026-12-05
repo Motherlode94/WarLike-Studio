@@ -30,8 +30,14 @@ try{
  // Recently used: the inserted plug-in is remembered for the next picker.
  await open();assert.equal(await tree.locator('[data-picker-node="recent"] small').textContent(),'1');await tree.locator('[data-picker-node="recent"]').click();assert.deepEqual(await rows.evaluateAll(b=>b.map(x=>x.dataset.pickerLoad)),['voxtune']);
  await page.screenshot({path:'artifacts/plugin-browser/recent.png'});
+ // Presets mode honours the Recent folder, and inserting through a preset is remembered too.
+ await page.locator('#pickerMode').selectOption('presets');await tree.locator('[data-picker-node="recent"]').click();
+ const recentPresets=await page.locator('#pluginPickerResults [data-picker-preset]').evaluateAll(b=>[...new Set(b.map(x=>x.dataset.pickerPreset))]);assert.deepEqual(recentPresets,['voxtune'],'presets of recent plug-ins only');
+ await tree.locator('[data-picker-node="all"]').click();await page.locator('#pluginPickerResults [data-picker-preset="voxclean"]').first().dispatchEvent('click');await page.locator('#modal').waitFor({state:'hidden'});
+ if(await page.locator('#pluginFloat [data-float-close]').isVisible())await page.locator('#pluginFloat [data-float-close]').click();
+ await open();assert.equal(await tree.locator('[data-picker-node="recent"] small').textContent(),'2','preset insertion remembered');await tree.locator('[data-picker-node="recent"]').click();assert.deepEqual(await rows.evaluateAll(b=>b.map(x=>x.dataset.pickerLoad)),['voxclean','voxtune']);
  await tree.locator('[data-picker-node="all"]').click();await page.screenshot({path:'artifacts/plugin-browser/desktop.png'});
- // Mobile: the tree becomes a scrolling row, the list stays usable.
+ // Mobile: the tree folds into a compact folder list, the list stays usable.
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(300);assert.equal(await tree.isVisible(),false,'tree folds on phones');const pick=page.locator('#pickerTreeSelect');const box=await pick.boundingBox();assert.ok(box&&box.x>=0&&box.x+box.width<=391,'compact folder list fits '+JSON.stringify(box));
 await pick.selectOption({label:'VOX LAB (10)'});await page.waitForTimeout(100);assert.equal(await rows.count(),10,'compact folder list filters');assert.match(await pick.locator('option:checked').textContent(),/VOX LAB/);
  await page.screenshot({path:'artifacts/plugin-browser/mobile.png'});
