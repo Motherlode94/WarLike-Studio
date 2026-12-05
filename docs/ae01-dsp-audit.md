@@ -1,0 +1,139 @@
+# AE.01 — Audit DSP de WarLike Studio
+
+Mesuré le 5 décembre 2026 dans Chromium, à 48 kHz, par le vrai chemin du moteur :
+
+- **Effets :** une piste stéréo, un seul insert, capturée à la sortie de la piste avant le master. Aucune sécurité du master ne masque donc un dépassement.
+- **Instruments :** rendus par `AudioEngine.renderRange`, le chemin de l'export, avec le master contourné.
+
+Test : `tests/ae01-dsp-audit-browser.mjs`. Mesures complètes : `docs/ae01-dsp-measurements.json`.
+
+Périmètre : **68 effets** et **53 instruments**. `sampler` est exclu, parce qu'il faut un sample de l'utilisateur.
+
+Aucun effet ni instrument ne produit de NaN ou d'infini, ni de bruit propre sans signal d'entrée. Seul FORGE LOFI produit du bruit, et c'est voulu. Aucun ne s'auto-oscille après un burst de bruit.
+
+## Méthode (par effet)
+
+| Mesure | Signal | Ce qu'elle révèle |
+|---|---|---|
+| Saut à l'insertion | sinus 1 kHz à −18 dBFS, réglages par défaut, comparé à la piste contournée | changement de niveau en activant le plugin (AE.04) |
+| THD 1 kHz | même signal, réglages « engagés » | coloration harmonique |
+| Crête à chaud | sinus 1 kHz à −1 dBFS | dépassement de 0 dBFS créé par l'insert (AE.04) |
+| Produits parasites à 7 kHz | sinus 7 kHz à −6 dBFS ; énergie hors fondamentale et hors harmoniques, référence sans effet −89 dB | repliement (aliasing) des non-linéarités (AE.03) |
+| Bruit propre, fin de queue | silence ; burst de bruit de 0,5 s puis 5,5 s | souffle et auto-oscillation |
+| Latence | impulsion ; premier échantillon à 10 % de la réponse, comparé à la latence déclarée (`effectLatency`) | compensation de latence (AE.05) |
+| Image stéréo | accord sur HALO (pad stéréo, side/mid −3 dB) à travers l'insert | repli en mono (AE.04, AE.05) |
+| Reproductibilité | le même burst rendu deux fois | export identique d'une fois à l'autre |
+| Vitesse | secondes d'audio par seconde de calcul (rendu hors ligne) | coût CPU relatif (AE.02) |
+
+Réglages « engagés » : un réglage d'intensité laissé à son minimum par défaut (mix 0, drive 0…) est mis à mi-course. Sans cela, ECHO, AURA et d'autres seraient mesurés comme de simples câbles.
+
+## Constats, par priorité
+
+### 1. Des inserts replient les pistes stéréo en mono (20 effets, 8 instruments touchés) — AE.04, AE.05
+
+Le moteur considère comme mono les pistes d'instruments qui ne sont ni acoustiques, ni EXO, ni bus (`inputChannels` = 1, `audio.js`). Les plugins des packs studio forcent leur sortie à ce nombre de canaux (`syncStudioEffect` : `channelCountMode='explicit'`). Un instrument stéréo perd donc son image dès qu'on insère l'un de ces effets, **même réglé à plat**, et son niveau baisse.
+
+- **Effets :** VOX (SHIFT, FORMANT COLOR, AIR EQ, AMBIENCE, MIC COLOR, WARM, DOUBLER, TUNE, LEVEL, CLEAN), CIRCUIT (EQ, BUS, COLOR), ALTER (DOUBLE, ECHO, FILTER), VECTOR (EQ, COMP, LIMIT) et EXO STRIP.
+- **Exemple :** sur HALO, VECTOR EQ à plat fait passer l'image de side/mid −3 dB à mono, avec −4,8 dB de niveau. ALTER DOUBLE, un doubleur stéréo, donne −7,5 dB.
+- **Instruments stéréo touchés :** HALO (pad), WL ATLAS, WL VANGUARD, WL NEBULA, WL IMPERIAL, WL MBIRA, WL KORA et WL CHOIR.
+- **Les autres familles conservent l'image :** TILT EQ, HARDI TILT, etc.
+
+C'est le défaut le plus grave pour un studio : une égalisation neutre ne doit jamais changer l'image ni le niveau.
+
+### 2. Latence non déclarée, donc non compensée — AE.03, AE.05
+
+| Effet | Mesurée | Déclarée |
+|---|---|---|
+| COLOR | 128 échantillons | 0 |
+| FORGE CLIP | 192 | 0 |
+| FORGE HEAT | 192 | 0 |
+| FORGE INFLATE | 192 | 0 |
+| VOX SHIFT | 5010 | 5400 |
+
+Les quatre premiers utilisent le suréchantillonnage natif du `WaveShaperNode` (2x pour COLOR, 4x pour FORGE). Chromium y ajoute une latence que `effectLatency` ignore. Une piste avec l'un de ces effets arrive donc en retard sur les autres, et un envoi parallèle produit un filtrage en peigne.
+
+EMBER est oversamplé en 2x et mélange un dry direct avec un wet retardé, d'où le même risque de peigne.
+
+Pour VOX SHIFT, l'écart de 390 échantillons est à vérifier. La mesure à 10 % peut détecter la montée de la fenêtre avant l'arrivée du signal.
+
+### 3. Dépassement de 0 dBFS créé par l'insert — AE.04
+
+Entrée à −1 dBFS :
+
+- **SWAY :** +4,1 dBFS. Le trémolo ajoute sa modulation au gain unitaire, au lieu de rester sous 1.
+- **FORGE FLANGE :** +1,7 dBFS, avec les réglages par défaut.
+- **ECHO :** +1,4 dBFS, avec le mix à mi-course. Le feedback s'additionne au signal direct.
+- **VOX FORMANT COLOR :** +0,4 dBFS.
+
+Sur une piste chaude, chacun de ces effets écrête la suite de la chaîne.
+
+### 4. Sauts de niveau à l'activation (au-delà de ±3,5 dB, réglages par défaut) — AE.04
+
+| Effet | Saut |
+|---|---|
+| FORGE CRUSH | +9,1 dB |
+| COLOR | +7,7 dB |
+| FORGE CLEAN | −5,8 dB |
+| FORGE FLANGE | −5,3 dB |
+| CIRCUIT COLOR | −5,2 dB |
+| HARDI TAPE | −3,8 dB |
+
+Un comparatif A/B trompe l'oreille : le plus fort semble meilleur. Un vrai équipement analogique est calibré à niveau égal, ou fournit une compensation automatique (AE.04).
+
+### 5. Mise à niveau des instruments — AE.04
+
+- **Écart entre instruments :** une note seule culmine entre −36,9 dBFS (WL VOCAL FORMANT) et −10 dBFS (MONO bass), soit 27 dB d'écart pour la même vélocité. Les batteries (PULSE) atteignent −3,6 dBFS.
+- **Accord de 8 notes à pleine vélocité :** il dépasse 0 dBFS sur MONO (+8,2), WL ABYSS (+3,1), STRING (+2,4) et VELVET (+0,9). La polyphonie est sommée sans réserve.
+
+### 6. Export non reproductible — AURA
+
+AURA ne rend jamais deux fois le même signal : l'écart entre deux rendus du même burst atteint −20,6 dB. Sa réponse impulsionnelle est donc tirée au hasard à chaque création. Deux exports d'un même projet diffèrent, ce qui gêne les comparaisons, les stems et la certification (AE.20).
+
+RELAY a aussi différé, de façon intermittente (−28,6 dB), dans certaines exécutions complètes de l'audit. Il est reproductible quand on le mesure seul. L'origine est à chercher dans un état partagé entre instances. Ces deux points sont mesurés mais pas bloquants dans le test.
+
+### 7. Repliement (aliasing) des saturations — AE.03
+
+À 7 kHz, les saturations oversamplées restent au niveau de la référence (−88 à −89 dB) : COLOR, CIRCUIT COLOR, HARDI TAPE, VOX WARM, FORGE HEAT et FORGE INFLATE.
+
+- **EMBER :** produits parasites à −70,8 dB, pour une THD de −31,7 dB. C'est le seul candidat à un suréchantillonnage plus élevé.
+- **FORGE CRUSH et FORGE LOFI :** le repliement fait partie de l'effet recherché.
+- **Effets de modulation :** pour RING, ORBIT, SWAY, VOX DOUBLER, ALTER DOUBLE, FORGE FLANGE et FORGE SHARDS, la mesure capte les bandes latérales de modulation. Ce n'est pas du repliement.
+
+Pour les instruments, cette mesure n'est qu'indicative : désaccord, chorus et échantillons inharmoniques s'y mêlent. Les synthétiseurs purs (MONO, WL ABYSS, WL MATRIX) sont à −88/−93 dB.
+
+### 8. Coût de calcul — AE.02
+
+Les plus lents, en secondes d'audio par seconde de calcul hors ligne :
+
+- **Effets :** FORGE ALTER ×14, FORGE CLEAN ×30, EXO SPACE ×33, FORGE OTT ×37, AURA ×40.
+- **Instruments :** EXO ×14, WL CRUNCH ×18, HARDI AMBIENT ×18, WL NEBULA ×19, HARDI STRINGS ×19.
+
+Ce sont les premiers candidats pour l'architecture commune AudioWorklet/WASM.
+
+## Architecture actuelle (pour AE.02)
+
+- **18 processeurs AudioWorklet**, répartis dans 6 fichiers :
+  - `compressor-worklet.js` : compresseur, de-esser ;
+  - `forge-worklet.js` : 12 processeurs FORGE ;
+  - `vector-limit-worklet.js` ;
+  - `vocal-worklet.js` : pitch ;
+  - `voice-shift-worklet.js` ;
+  - `record-worklet.js`.
+- **Les autres effets** sont des graphes de nœuds Web Audio natifs : `BiquadFilter`, `DelayNode`, `ConvolverNode`, `WaveShaperNode` et oscillateurs.
+- **Le suréchantillonnage** passe uniquement par l'option native du `WaveShaperNode` (2x/4x), dans 11 endroits. Il n'y a pas de 8x, et sa latence n'est pas compensée (constat 2).
+- **La latence déclarée** est centralisée dans `dynamics-timing.js` (`effectLatency`). C'est là qu'il faudra compléter les entrées manquantes.
+
+## Ce que l'audit garde (registre)
+
+Le test compare les constats mesurés à une liste connue (`KNOWN`) :
+
+- un constat **nouveau** fait échouer la CI : c'est une régression ;
+- un constat **corrigé** fait aussi échouer la CI tant qu'on ne l'a pas retiré de la liste. Chaque correction met ainsi à jour ce document et le registre dans la même PR.
+
+## Ordre de correction proposé
+
+1. **Repli mono et niveau des plugins des packs studio (constat 1)** : correction ciblée, grand effet sur tous les projets avec des instruments stéréo.
+2. **Latences manquantes dans `effectLatency` (constat 2)** et alignement dry/wet d'EMBER.
+3. **Plafonds de SWAY, FORGE FLANGE et ECHO (constat 3)**, puis calibration à niveau égal (constat 4) dans le cadre d'AE.04.
+4. **Réserve de polyphonie des instruments (constat 5).**
+5. **Réponse impulsionnelle d'AURA à graine fixe, et origine de l'écart de RELAY (constat 6).**
