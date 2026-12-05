@@ -87,7 +87,7 @@ Sur une piste chaude, chacun de ces effets écrête la suite de la chaîne.
 
 ### 4. Sauts de niveau à l'activation (au-delà de ±3,5 dB, réglages par défaut) — AE.04
 
-> **Corrigé pour les saturateurs (révision DSP 5, `docs/ae04-calibration.md`).** COLOR, EMBER, HARDI TAPE, CIRCUIT COLOR et VOX WARM sont calibrés à 0 VU : le Drive ajoute des harmoniques, pas du volume. COLOR passe de +7,6 dB à −0,3 dB, sans changer sa distorsion harmonique (THD −42,3 dB).
+> **Corrigé pour les saturateurs (révision DSP 5, `docs/ae04-calibration.md`).** COLOR, EMBER, HARDI TAPE, CIRCUIT COLOR et VOX WARM sont calibrés à 0 VU : le Drive ajoute des harmoniques, pas du volume. COLOR passe de +7,6 dB à +0,1 dB, sans changer sa distorsion harmonique (THD −42,3 dB).
 >
 > La mesure se fait désormais sur un bruit rose à −23 dBFS RMS. Un sinus montrait des peignes et des réductions de bruit qui ne reflètent pas le volume perçu : FORGE FLANGE −5,3 dB sur sinus, +1,1 dB sur bruit rose.
 >

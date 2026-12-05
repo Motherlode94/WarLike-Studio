@@ -8,12 +8,14 @@ Les saturateurs de Studio faisaient le contraire : la pente de leur courbe à pe
 
 ## Ce qui change (révision DSP 5)
 
-`dist/analog-calibration.js` calcule la pente à petit signal de la courbe du `WaveShaperNode`, en comptant le gain placé avant elle. Un étage de gain placé juste après la courbe ramène cette pente à 1. Le niveau de sortie et le mix restent ceux que l'utilisateur règle, et leur automation n'est pas touchée.
+`dist/analog-calibration.js` mesure le gain de la courbe du `WaveShaperNode` pour un sinus au niveau nominal (−18 dBFS RMS), composante continue retirée et gain placé avant la courbe compris. Un étage placé juste après la courbe ramène ce gain à 1.
+
+Ce n'est pas la pente en zéro qui est utilisée : une courbe asymétrique, comme celle d'EMBER avec beaucoup de Character, peut être presque plate en zéro tout en laissant passer le signal nominal. La compensation est continue sur tous les réglages. Elle peut atténuer jusqu'à −30 dB, mais n'amplifie jamais plus de +12 dB. Le niveau de sortie et le mix restent ceux que l'utilisateur règle, et leur automation n'est pas touchée.
 
 | Saturateur | Avant (bruit rose, défaut) | Après |
 |---|---|---|
-| COLOR | +7,6 dB | −0,3 dB |
-| EMBER | +1,8 dB | −3,2 dB (sortie par défaut −2 dB, mix 50 %) |
+| COLOR | +7,6 dB | +0,1 dB |
+| EMBER | +1,8 dB | −2,9 dB (sortie par défaut −2 dB, mix 50 %) |
 | HARDI TAPE | +1,5 dB | −1,1 dB (sortie −1 dB) |
 | CIRCUIT COLOR | −1,2 dB | −2,4 dB (sortie −1 dB, filtre de ton) |
 | VOX WARM | +0,8 dB | −1,3 dB (sortie −1 dB) |
@@ -28,5 +30,5 @@ Les sessions antérieures à la révision 5 gardent leur niveau. L'audit AE.01 v
 
 ## Tests
 
-- `tests/analog-calibration.test.mjs` : pente et gain de calibration, y compris sur les vraies courbes de VOX WARM et CIRCUIT COLOR, et activation par révision.
+- `tests/analog-calibration.test.mjs` : gain nominal et calibration sur les vraies courbes de VOX WARM, CIRCUIT COLOR et EMBER, bornes et continuité (EMBER à Character 0,92 puis 0,93), activation par révision.
 - `tests/ae01-dsp-audit-browser.mjs` : sauts de niveau mesurés sur bruit rose, et contrôle de compatibilité en révision 4.
