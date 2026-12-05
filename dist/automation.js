@@ -4,7 +4,7 @@ export function normaliseCurve(points,min,max,bars){const unique=new Map();for(c
 export function putPoint(track,key,bar,value,base){track.automation??={mode:'off',curves:{}};track.automation.curves??={};const points=track.automation.curves[key]??[{bar:0,value:base}];const rounded=Math.round(bar*960)/960,index=points.findIndex(p=>Math.abs(p.bar-rounded)<1/960);if(index>=0)points[index]={bar:rounded,value};else points.push({bar:rounded,value});track.automation.curves[key]=points.sort((a,b)=>a.bar-b.bar);}
 // Controls whose values are choices, not amounts (a key, a scale, a note set, a circuit): automation holds
 // each value until the next point instead of ramping through every value in between.
-export const STEPPED_UNITS=new Set(['key','scale','notemask','vrange','compmodel','eqcircuit','levelchar','onoff','voices']);
+export const STEPPED_UNITS=new Set(['key','scale','notemask','vrange','compmodel','eqcircuit','levelchar','onoff','voices','satcircuit']);
 export function automateParam(param,points,{startBar,endBar,when,secondsPerBar,map=x=>x,exponential=false,stepped=false}){
   param.cancelScheduledValues(when);const held=[...points].reverse().find(p=>p.bar<=startBar)??points[0],initial=map(stepped?held?.value??0:pointValue(points,startBar,0));param.setValueAtTime(initial,when);
   const relevant=points.filter(p=>p.bar>startBar&&p.bar<=endBar);if(points.some(p=>p.bar>endBar))relevant.push({bar:endBar,value:pointValue(points,endBar,0)});
