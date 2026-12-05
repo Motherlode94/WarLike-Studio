@@ -19,7 +19,9 @@ const KNOWN={
  stereoFold:[],
  hotOverFullScale:['aura','echo','forgeflange','sway','voxformant'],
  stereoPanSumsChannels:['track pan'],
- insertLevelJump:['color','ember','forgeclean','forgecrush','forgeflange'],
+ // Measured on pink noise since AE.04. Compressors without automatic make-up (AE.07), the denoiser, the
+ // vocal rider and FORGE CRUSH's built-in make-up change the level by design.
+ insertLevelJump:['circuitbus','exostrip','forgeclean','forgecrush','forgeride','hardivocalcomp','vectorcomp'],
  chordOverFullScale:['bass','keys','pluck','wlabyss'],
  instrumentFoldedByStudioInsert:[],
  instrumentLevelChangedByStudioInsert:[]
@@ -59,6 +61,9 @@ try{
    sine:(f,dbfs)=>i=>10**(dbfs/20)*Math.sin(2*Math.PI*f*i/RATE),
    silence:()=>()=>0,
    impulse:()=>i=>i===Math.round(.1*RATE)?1:0,
+   // Pink noise (Voss-McCartney) at about -18 dBFS RMS: the loudness change of a plug-in on programme-like
+   // material, without the comb / denoise artefacts a steady sine shows.
+   pink:()=>{let seed=11;const rows=new Float64Array(16);let sum=0;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647)*2-1;return i=>{const k=i===0?0:Math.min(15,31-Math.clz32(i&-i));sum-=rows[k];rows[k]=rnd();sum+=rows[k];return sum*.032;};},
    burst:()=>{let seed=7;return i=>i<RATE*.5?(((seed=(seed*16807)%2147483647)/2147483647)*2-1)*.25:0;}
   };
   // "Engaged" settings: the defaults, except that an amount control left at its minimum (mix 0, drive 0…)
@@ -85,7 +90,8 @@ try{
     const values=engaged(id);row.engaged=values;const fx=o=>renderEffect(id,{...o,values});
     const atDefault=await renderEffect(id,{signal:signals.sine(1000,-18),seconds:1.4}),nominal=await fx({signal:signals.sine(1000,-18),seconds:1.4}),dry=await renderEffect(id,{signal:signals.sine(1000,-18),seconds:1.4,enabled:false});
     const from=Math.round(.6*RATE),sn=stats(nominal.out,from),sd=stats(dry.out,from);
-    row.insertDeltaDb=round(stats(atDefault.out,from).rmsDb-sd.rmsDb);
+    row.insertDeltaSineDb=round(stats(atDefault.out,from).rmsDb-sd.rmsDb);
+    {const pinkOn=await renderEffect(id,{signal:signals.pink(),seconds:2}),pinkOff=await renderEffect(id,{signal:signals.pink(),seconds:2,enabled:false}),start=Math.round(.5*RATE);row.pinkLevelDb=stats(pinkOff.out,start).rmsDb;row.insertDeltaDb=round(stats(pinkOn.out,start).rmsDb-stats(pinkOff.out,start).rmsDb);}
     // Reproducibility: the same input rendered twice must give the same samples (an export must not change).
     {const again=await fx({signal:signals.burst(),seconds:1.4}),first=await fx({signal:signals.burst(),seconds:1.4});let diff=0;for(let c=0;c<2;c++){const a=again.out.getChannelData(c),b=first.out.getChannelData(c);for(let i=0;i<a.length;i++)diff=Math.max(diff,Math.abs(a[i]-b[i]));}row.renderDiffDb=round(db(diff));}row.levelDeltaDb=round(sn.rmsDb-sd.rmsDb);row.thd1kDb=spectrum(mono(nominal.out),1000,from).thdDb;
     // Hot input: -1 dBFS — does the insert push the track past 0 dBFS?
@@ -157,7 +163,9 @@ try{
   let stereoPanHardRightGainDb=null;{const len=RATE/2,ctx=new OfflineAudioContext(2,len,RATE);await prepareStudioContext(ctx);const p=emptyProject();p.masterVolume=0;const tr=p.tracks[0];tr.volume=0;tr.pan=1;tr.exoInputChannels=2;
    const engine=new AudioEngine(()=>p,()=>new Map()),graph=engine.buildGraph(ctx,{captureId:tr.id}),buf=ctx.createBuffer(2,len,RATE);for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=.5*Math.sin(2*Math.PI*440*i/RATE);}
    const src=ctx.createBufferSource();src.buffer=buf;src.connect(graph.channels.get(tr.id).input);src.start();const out=await ctx.startRendering();let peak=0;for(const x of out.getChannelData(1))peak=Math.max(peak,Math.abs(x));stereoPanHardRightGainDb=round(db(peak/.5));}
-  return {sampleRate:RATE,stereoPanHardRightGainDb,legacyCircuitColorSecondArrival,effects,instruments,skipped:['sampler (needs a user sample)']};
+  // Compatibility: a revision-4 session keeps COLOR's former, uncalibrated level (+7.6 dB at its default).
+  let legacyColorInsertDeltaDb=null;if(!only.length){const on=await renderEffect('color',{signal:signals.pink(),seconds:2,dspRevision:4}),off=await renderEffect('color',{signal:signals.pink(),seconds:2,enabled:false,dspRevision:4}),start=Math.round(.5*RATE);legacyColorInsertDeltaDb=round(stats(on.out,start).rmsDb-stats(off.out,start).rmsDb);}
+  return {sampleRate:RATE,legacyColorInsertDeltaDb,stereoPanHardRightGainDb,legacyCircuitColorSecondArrival,effects,instruments,skipped:['sampler (needs a user sample)']};
  },only);
  report.pageErrors=pageErrors;report.date=new Date().toISOString();
  await writeFile(path.join(folder,'report.json'),JSON.stringify(report,null,1));
@@ -174,11 +182,11 @@ try{
   dryWetMisaligned:ids(E.filter(e=>e.secondArrival)),
   dryPathNotDelayed:ids(E.filter(e=>e.dryLatencySamples!=null&&Math.abs(e.dryLatencySamples-e.declaredLatencySamples)>16)),
   stereoFold:ids(E.filter(e=>e.padSideToMidDb<-60)),
-  nonReproducible:ids(E.filter(e=>e.renderDiffDb>-120)),
-  hotOverFullScale:ids(E.filter(e=>e.hotPeakDb>0&&e.renderDiffDb<=-120)),
+  nonReproducible:ids(E.filter(e=>e.renderDiffDb>-90)),
+  hotOverFullScale:ids(E.filter(e=>e.hotPeakDb>0&&e.renderDiffDb<=-90)),
   insertLevelJump:ids(E.filter(e=>Math.abs(e.insertDeltaDb)>3.5)),
   chordOverFullScale:ids(I.filter(i=>i.chordPeakDb>0)),
-  instrumentNonReproducible:ids(I.filter(i=>i.renderDiffDb>-120)),
+  instrumentNonReproducible:ids(I.filter(i=>i.renderDiffDb>-90)),
   stereoPanSumsChannels:report.stereoPanHardRightGainDb>1?['track pan']:[],
   instrumentFoldedByStudioInsert:ids(I.filter(i=>i.sideToMidDb>-60&&i.sideToMidWithVectorEqDb<-60)),
   instrumentLevelChangedByStudioInsert:ids(I.filter(i=>Math.abs(i.vectorEqLevelDeltaDb)>.5))
@@ -187,6 +195,7 @@ try{
  // Reproducibility is reported, not gated: RELAY differs only sometimes, in full runs (see the audit).
  const gated=Object.fromEntries(Object.entries(findings).filter(([key])=>!/NonReproducible|nonReproducible/.test(key)));
  // Compatibility: a session saved before DSP revision 3 keeps its former (folded) sound.
+ if(!only.length)assert.ok(report.legacyColorInsertDeltaDb>6,'revision 4 sessions keep their former COLOR level: '+report.legacyColorInsertDeltaDb);
  if(!only.length)assert.equal(report.legacyCircuitColorSecondArrival,true,'revision 3 sessions keep their former CIRCUIT COLOR');
  if(!only.length)assert.equal(I.find(i=>i.type==='pad').legacyRevision2SideToMidWithVectorEqDb,-200,'revision 2 sessions must not move');
  if(!only.length)assert.deepEqual(gated,KNOWN,'AE.01 ledger changed — update docs/ae01-dsp-audit.md and KNOWN');

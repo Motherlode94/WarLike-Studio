@@ -1,6 +1,7 @@
 import {butterQ} from './filter-q.js';
 import {dynamicsLatency} from './dynamics-timing.js';
 import {dryAlignment} from './oversampling-latency.js';
+import {calibrationStage,calibrationGain} from './analog-calibration.js';
 import {createCompressor} from './compressor-audio.js';
 import {HARDI_INSTRUMENTS,HARDI_EFFECTS} from './hardi-suite.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -74,7 +75,7 @@ export function createHardiEffects(ctx,scope,types=null){
    m.ll.connect(m.merge,0,0);m.rl.connect(m.merge,0,0);m.lr.connect(m.merge,0,1);m.rr.connect(m.merge,0,1);m.merge.connect(m.wet);
   }else if(id==='harditape'){
    m.drive=node('createGain');m.shape=node('createWaveShaper');m.shape.oversample='2x';m.tone=node('createBiquadFilter');
-   m.tone.type='lowpass';m.bump=node('createBiquadFilter');m.bump.type='lowshelf';m.bump.frequency.value=90;m.bump.gain.value=0;m.input.connect(m.drive);m.drive.connect(m.shape);m.shape.connect(m.tone);m.tone.connect(m.bump);m.bump.connect(m.wet);
+   m.tone.type='lowpass';m.bump=node('createBiquadFilter');m.bump.type='lowshelf';m.bump.frequency.value=90;m.bump.gain.value=0;m.input.connect(m.drive);m.drive.connect(m.shape);m.cal=calibrationStage(ctx,node,m.shape,m.tone);m.tone.connect(m.bump);m.bump.connect(m.wet);
   }
   if(id==='harditilt')m.bindings={pivot:[m.low.frequency,m.high.frequency],tilt:[[m.low.gain,x=>-x],m.high.gain]};
   if(id==='hardistage')m.bindings={width:[[m.ll.gain,x=>(1+x)/2],[m.rr.gain,x=>(1+x)/2],[m.lr.gain,x=>(1-x)/2],[m.rl.gain,x=>(1-x)/2]]};
@@ -95,5 +96,5 @@ export function syncHardiEffect(id,m,s,now=0,initial=false){
   // Balance attenuates the opposite side only (0 = centre, exact identity).
   const a=(1+s.width)/2,b=(1-s.width)/2,bal=s.balance??0,gl=bal>0?1-bal:1,gr=bal<0?1+bal:1;set(m.ll.gain,a*gl);set(m.rl.gain,b*gl);set(m.rr.gain,a*gr);set(m.lr.gain,b*gr);
  }
- if(id==='harditape'){set(m.drive.gain,db(s.drive));m.shape.curve=shaper(s.drive/18);set(m.tone.frequency,Math.min(m.input.context.sampleRate*.45,s.tone));set(m.bump.gain,s.bump??0);}
+ if(id==='harditape'){set(m.drive.gain,db(s.drive));m.shape.curve=shaper(s.drive/18);if(m.cal)set(m.cal.gain,calibrationGain(m.shape.curve,db(s.drive)));set(m.tone.frequency,Math.min(m.input.context.sampleRate*.45,s.tone));set(m.bump.gain,s.bump??0);}
 }
