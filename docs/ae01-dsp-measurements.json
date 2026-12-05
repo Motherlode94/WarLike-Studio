@@ -20,7 +20,7 @@
    "tailEndDb": -200,
    "latencySamples": 128,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 105,
+   "realtimeFactor": 185,
    "nonFinite": 0,
    "dcDb": -166.3
   },
@@ -43,7 +43,7 @@
    "tailEndDb": -720.6,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 370,
+   "realtimeFactor": 265,
    "nonFinite": 0,
    "dcDb": -124.2
   },
@@ -68,7 +68,7 @@
    "tailEndDb": -164.5,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 294,
+   "realtimeFactor": 245,
    "nonFinite": 0,
    "dcDb": -106.6
   },
@@ -82,20 +82,20 @@
     "mix": 0.35
    },
    "insertDeltaDb": 0,
-   "renderDiffDb": -20.6,
-   "levelDeltaDb": 0.9,
-   "thd1kDb": -101.9,
-   "hotPeakDb": 0.6,
-   "spurious7kDb": -59.1,
+   "renderDiffDb": -20.8,
+   "levelDeltaDb": 0.6,
+   "thd1kDb": -99.8,
+   "hotPeakDb": -0.1,
+   "spurious7kDb": -58.4,
    "spurious7kDryDb": -89.1,
-   "thd7kDb": -116.4,
+   "thd7kDb": -112.5,
    "noiseFloorDb": -200,
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 40,
+   "realtimeFactor": 38,
    "nonFinite": 0,
-   "dcDb": -117.7
+   "dcDb": -140.7
   },
   {
    "id": "prism",
@@ -116,7 +116,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 305,
+   "realtimeFactor": 287,
    "nonFinite": 0,
    "dcDb": -340.8
   },
@@ -139,7 +139,7 @@
    "tailEndDb": -200,
    "latencySamples": 288,
    "declaredLatencySamples": 288,
-   "realtimeFactor": 117,
+   "realtimeFactor": 115,
    "nonFinite": 0,
    "dcDb": -337.1
   },
@@ -162,7 +162,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 94,
+   "realtimeFactor": 93,
    "nonFinite": 0,
    "dcDb": -104
   },
@@ -185,7 +185,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 275,
+   "realtimeFactor": 324,
    "nonFinite": 0,
    "dcDb": -205.7
   },
@@ -208,7 +208,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 258,
+   "realtimeFactor": 207,
    "nonFinite": 0,
    "dcDb": -340.8
   },
@@ -231,7 +231,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 210,
+   "realtimeFactor": 268,
    "nonFinite": 0,
    "dcDb": -340.8
   },
@@ -254,7 +254,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 159,
+   "realtimeFactor": 130,
    "nonFinite": 0,
    "dcDb": -97.7
   },
@@ -277,7 +277,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 217,
+   "realtimeFactor": 179,
    "nonFinite": 0,
    "dcDb": -100.4
   },
@@ -300,7 +300,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 279,
+   "realtimeFactor": 299,
    "nonFinite": 0,
    "dcDb": -96.9
   },
@@ -323,7 +323,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 296,
+   "realtimeFactor": 308,
    "nonFinite": 0,
    "dcDb": -340.8
   },
@@ -348,7 +348,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 203,
+   "realtimeFactor": 180,
    "nonFinite": 0,
    "dcDb": -92.7
   },
@@ -371,39 +371,39 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 269,
+   "realtimeFactor": 197,
    "nonFinite": 0,
    "dcDb": -204.5
   },
   {
    "id": "relay",
    "name": "RELAY",
-   "padSideToMidDb": -3.7,
+   "padSideToMidDb": -3.6,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -2.3,
+   "padLevelDeltaDb": -2.2,
    "engaged": {},
-   "insertDeltaDb": -0.6,
+   "insertDeltaDb": -0.1,
    "renderDiffDb": -200,
    "levelDeltaDb": -0.1,
    "thd1kDb": -93.5,
    "hotPeakDb": -0.2,
-   "spurious7kDb": -59.3,
+   "spurious7kDb": -58.9,
    "spurious7kDryDb": -89.1,
-   "thd7kDb": -147,
+   "thd7kDb": -147.7,
    "noiseFloorDb": -200,
    "tailEndDb": -187.2,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 173,
+   "realtimeFactor": 201,
    "nonFinite": 0,
    "dcDb": -122.5
   },
   {
    "id": "exostrip",
    "name": "EXO STRIP",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -2.9,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -5.2,
+   "padLevelDeltaDb": -0.4,
    "engaged": {},
    "insertDeltaDb": -1.4,
    "renderDiffDb": -200,
@@ -417,7 +417,7 @@
    "tailEndDb": -200,
    "latencySamples": 288,
    "declaredLatencySamples": 288,
-   "realtimeFactor": 78,
+   "realtimeFactor": 101,
    "nonFinite": 0,
    "dcDb": -128
   },
@@ -440,7 +440,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 178,
+   "realtimeFactor": 246,
    "nonFinite": 0,
    "dcDb": -340.8
   },
@@ -463,16 +463,16 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 139,
+   "realtimeFactor": 169,
    "nonFinite": 0,
    "dcDb": -192.2
   },
   {
    "id": "exospace",
    "name": "EXO SPACE",
-   "padSideToMidDb": -3.2,
+   "padSideToMidDb": -3,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -4.9,
+   "padLevelDeltaDb": -1.9,
    "engaged": {},
    "insertDeltaDb": -2.2,
    "renderDiffDb": -200,
@@ -486,16 +486,16 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 33,
+   "realtimeFactor": 39,
    "nonFinite": 0,
    "dcDb": -127.6
   },
   {
    "id": "voxshift",
    "name": "VOX SHIFT",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -6,
+   "padLevelDeltaDb": -1.2,
    "engaged": {},
    "insertDeltaDb": -2.9,
    "renderDiffDb": -200,
@@ -509,16 +509,16 @@
    "tailEndDb": -200,
    "latencySamples": 5010,
    "declaredLatencySamples": 5400,
-   "realtimeFactor": 84,
+   "realtimeFactor": 88,
    "nonFinite": 0,
    "dcDb": -90.2
   },
   {
    "id": "voxformant",
    "name": "VOX FORMANT COLOR",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3.1,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -4.3,
+   "padLevelDeltaDb": 0.5,
    "engaged": {},
    "insertDeltaDb": 1.4,
    "renderDiffDb": -200,
@@ -532,16 +532,16 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 260,
+   "realtimeFactor": 258,
    "nonFinite": 0,
    "dcDb": -164.6
   },
   {
    "id": "voxaireq",
    "name": "VOX AIR EQ",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -4.9,
+   "padLevelDeltaDb": -0.1,
    "engaged": {},
    "insertDeltaDb": 0.2,
    "renderDiffDb": -200,
@@ -555,16 +555,16 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 177,
+   "realtimeFactor": 260,
    "nonFinite": 0,
    "dcDb": -182.7
   },
   {
    "id": "voxambience",
    "name": "VOX AMBIENCE",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -2.5,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -4.5,
+   "padLevelDeltaDb": 0.5,
    "engaged": {},
    "insertDeltaDb": -0.6,
    "renderDiffDb": -200,
@@ -578,16 +578,16 @@
    "tailEndDb": -755.1,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 124,
+   "realtimeFactor": 122,
    "nonFinite": 0,
    "dcDb": -176.4
   },
   {
    "id": "voxmicmodel",
    "name": "VOX MIC COLOR",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -4.5,
+   "padLevelDeltaDb": 0.2,
    "engaged": {},
    "insertDeltaDb": -0.1,
    "renderDiffDb": -200,
@@ -601,16 +601,16 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 271,
+   "realtimeFactor": 270,
    "nonFinite": 0,
    "dcDb": -150.5
   },
   {
    "id": "voxwarm",
    "name": "VOX WARM",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3.1,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -7.1,
+   "padLevelDeltaDb": -2.4,
    "engaged": {},
    "insertDeltaDb": 0.8,
    "renderDiffDb": -200,
@@ -624,16 +624,16 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 120,
+   "realtimeFactor": 117,
    "nonFinite": 0,
    "dcDb": -102.1
   },
   {
    "id": "voxdoubler",
    "name": "VOX DOUBLER",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3.1,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -7.4,
+   "padLevelDeltaDb": -2.7,
    "engaged": {},
    "insertDeltaDb": -3.3,
    "renderDiffDb": -200,
@@ -647,16 +647,16 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 179,
+   "realtimeFactor": 205,
    "nonFinite": 0,
    "dcDb": -101.4
   },
   {
    "id": "circuiteq",
    "name": "CIRCUIT EQ",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -4.8,
+   "padLevelDeltaDb": 0,
    "engaged": {},
    "insertDeltaDb": 0,
    "renderDiffDb": -200,
@@ -670,16 +670,16 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 233,
+   "realtimeFactor": 238,
    "nonFinite": 0,
    "dcDb": -340.8
   },
   {
    "id": "circuitbus",
    "name": "CIRCUIT BUS",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -5.5,
+   "padLevelDeltaDb": -0.7,
    "engaged": {},
    "insertDeltaDb": -1.4,
    "renderDiffDb": -200,
@@ -693,16 +693,16 @@
    "tailEndDb": -200,
    "latencySamples": 288,
    "declaredLatencySamples": 288,
-   "realtimeFactor": 129,
+   "realtimeFactor": 105,
    "nonFinite": 0,
    "dcDb": -337.8
   },
   {
    "id": "circuitcolor",
    "name": "CIRCUIT COLOR",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -7.3,
+   "padLevelDeltaDb": -2.5,
    "engaged": {},
    "insertDeltaDb": -5.2,
    "renderDiffDb": -200,
@@ -716,16 +716,16 @@
    "tailEndDb": -724.3,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 154,
+   "realtimeFactor": 137,
    "nonFinite": 0,
    "dcDb": -89.1
   },
   {
    "id": "alterdouble",
    "name": "ALTER DOUBLE",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3.1,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -7.5,
+   "padLevelDeltaDb": -2.7,
    "engaged": {},
    "insertDeltaDb": -1.1,
    "renderDiffDb": -200,
@@ -739,16 +739,16 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 184,
+   "realtimeFactor": 164,
    "nonFinite": 0,
    "dcDb": -105.3
   },
   {
    "id": "alterecho",
    "name": "ALTER ECHO",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -4.4,
+   "padLevelDeltaDb": 0.4,
    "engaged": {},
    "insertDeltaDb": 0.9,
    "renderDiffDb": -200,
@@ -762,16 +762,16 @@
    "tailEndDb": -211.9,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 221,
+   "realtimeFactor": 195,
    "nonFinite": 0,
    "dcDb": -124.5
   },
   {
    "id": "alterfilter",
    "name": "ALTER FILTER",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -4.7,
+   "padLevelDeltaDb": 0,
    "engaged": {},
    "insertDeltaDb": -0.2,
    "renderDiffDb": -200,
@@ -785,16 +785,16 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 172,
+   "realtimeFactor": 178,
    "nonFinite": 0,
    "dcDb": -105.9
   },
   {
    "id": "vectoreq",
    "name": "VECTOR EQ",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -4.8,
+   "padLevelDeltaDb": 0,
    "engaged": {},
    "insertDeltaDb": 0,
    "renderDiffDb": -200,
@@ -808,16 +808,16 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 186,
+   "realtimeFactor": 189,
    "nonFinite": 0,
    "dcDb": -340.8
   },
   {
    "id": "vectorcomp",
    "name": "VECTOR COMP",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -2.9,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -5.8,
+   "padLevelDeltaDb": -1,
    "engaged": {},
    "insertDeltaDb": -1.8,
    "renderDiffDb": -200,
@@ -831,16 +831,16 @@
    "tailEndDb": -200,
    "latencySamples": 288,
    "declaredLatencySamples": 288,
-   "realtimeFactor": 131,
+   "realtimeFactor": 117,
    "nonFinite": 0,
    "dcDb": -338.7
   },
   {
    "id": "vectorlimit",
    "name": "VECTOR LIMIT",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -4.8,
+   "padLevelDeltaDb": 0,
    "engaged": {
     "drive": 12
    },
@@ -856,16 +856,16 @@
    "tailEndDb": -200,
    "latencySamples": 288,
    "declaredLatencySamples": 288,
-   "realtimeFactor": 144,
+   "realtimeFactor": 160,
    "nonFinite": 0,
    "dcDb": -324.6
   },
   {
    "id": "voxtune",
    "name": "VOX TUNE",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3.1,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -5.9,
+   "padLevelDeltaDb": -1.1,
    "engaged": {},
    "insertDeltaDb": 0,
    "renderDiffDb": -200,
@@ -879,16 +879,16 @@
    "tailEndDb": -200,
    "latencySamples": 1920,
    "declaredLatencySamples": 1920,
-   "realtimeFactor": 63,
+   "realtimeFactor": 83,
    "nonFinite": 0,
    "dcDb": -355.5
   },
   {
    "id": "voxlevel",
    "name": "VOX LEVEL",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -2.9,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -5.5,
+   "padLevelDeltaDb": -0.7,
    "engaged": {},
    "insertDeltaDb": -0.3,
    "renderDiffDb": -200,
@@ -902,16 +902,16 @@
    "tailEndDb": -200,
    "latencySamples": 576,
    "declaredLatencySamples": 576,
-   "realtimeFactor": 67,
+   "realtimeFactor": 70,
    "nonFinite": 0,
    "dcDb": -123.6
   },
   {
    "id": "voxclean",
    "name": "VOX CLEAN",
-   "padSideToMidDb": -200,
+   "padSideToMidDb": -3,
    "padSideToMidDryDb": -3,
-   "padLevelDeltaDb": -4.9,
+   "padLevelDeltaDb": -0.1,
    "engaged": {},
    "insertDeltaDb": 0,
    "renderDiffDb": -200,
@@ -925,7 +925,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 194,
+   "realtimeFactor": 203,
    "nonFinite": 0,
    "dcDb": -183.1
   },
@@ -948,7 +948,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 233,
+   "realtimeFactor": 229,
    "nonFinite": 0,
    "dcDb": -340.8
   },
@@ -971,7 +971,7 @@
    "tailEndDb": -200,
    "latencySamples": 288,
    "declaredLatencySamples": 288,
-   "realtimeFactor": 132,
+   "realtimeFactor": 117,
    "nonFinite": 0,
    "dcDb": -336.7
   },
@@ -994,7 +994,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 395,
+   "realtimeFactor": 397,
    "nonFinite": 0,
    "dcDb": -340.8
   },
@@ -1017,7 +1017,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 155,
+   "realtimeFactor": 167,
    "nonFinite": 0,
    "dcDb": -172.6
   },
@@ -1040,7 +1040,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 214,
+   "realtimeFactor": 231,
    "nonFinite": 0,
    "dcDb": -131.4
   },
@@ -1063,7 +1063,7 @@
    "tailEndDb": -200,
    "latencySamples": 288,
    "declaredLatencySamples": 288,
-   "realtimeFactor": 128,
+   "realtimeFactor": 134,
    "nonFinite": 0,
    "dcDb": -338.7
   },
@@ -1086,7 +1086,7 @@
    "tailEndDb": -200,
    "latencySamples": 288,
    "declaredLatencySamples": 288,
-   "realtimeFactor": 118,
+   "realtimeFactor": 122,
    "nonFinite": 0,
    "dcDb": -347.1
   },
@@ -1109,7 +1109,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 161,
+   "realtimeFactor": 152,
    "nonFinite": 0,
    "dcDb": -200
   },
@@ -1155,7 +1155,7 @@
    "tailEndDb": -200,
    "latencySamples": 288,
    "declaredLatencySamples": 288,
-   "realtimeFactor": 110,
+   "realtimeFactor": 131,
    "nonFinite": 0,
    "dcDb": -336.9
   },
@@ -1178,7 +1178,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 189,
+   "realtimeFactor": 275,
    "nonFinite": 0,
    "dcDb": -215.7
   },
@@ -1201,7 +1201,7 @@
    "tailEndDb": -200,
    "latencySamples": 576,
    "declaredLatencySamples": 576,
-   "realtimeFactor": 82,
+   "realtimeFactor": 66,
    "nonFinite": 0,
    "dcDb": -336.4
   },
@@ -1224,7 +1224,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 197,
+   "realtimeFactor": 199,
    "nonFinite": 0,
    "dcDb": -340.8
   },
@@ -1236,18 +1236,18 @@
    "padLevelDeltaDb": 0,
    "engaged": {},
    "insertDeltaDb": -0.4,
-   "renderDiffDb": -150.5,
+   "renderDiffDb": -200,
    "levelDeltaDb": -0.4,
    "thd1kDb": -132.9,
    "hotPeakDb": -9.3,
    "spurious7kDb": -89.1,
    "spurious7kDryDb": -89.1,
-   "thd7kDb": -141.6,
+   "thd7kDb": -141.4,
    "noiseFloorDb": -200,
    "tailEndDb": -200,
    "latencySamples": 288,
    "declaredLatencySamples": 288,
-   "realtimeFactor": 41,
+   "realtimeFactor": 42,
    "nonFinite": 0,
    "dcDb": -144.6
   },
@@ -1270,7 +1270,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 110,
+   "realtimeFactor": 113,
    "nonFinite": 0,
    "dcDb": -200
   },
@@ -1295,7 +1295,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 58,
+   "realtimeFactor": 65,
    "nonFinite": 0,
    "dcDb": -107.6
   },
@@ -1341,7 +1341,7 @@
    "tailEndDb": -135.8,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 94,
+   "realtimeFactor": 53,
    "nonFinite": 0,
    "dcDb": -105.6
   },
@@ -1364,7 +1364,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 150,
+   "realtimeFactor": 147,
    "nonFinite": 0,
    "dcDb": -135.9
   },
@@ -1376,7 +1376,7 @@
    "padLevelDeltaDb": 0,
    "engaged": {},
    "insertDeltaDb": 0,
-   "renderDiffDb": -150.5,
+   "renderDiffDb": -200,
    "levelDeltaDb": 0,
    "thd1kDb": -131,
    "hotPeakDb": -1,
@@ -1387,9 +1387,9 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 121,
+   "realtimeFactor": 108,
    "nonFinite": 0,
-   "dcDb": -150.6
+   "dcDb": -150.7
   },
   {
    "id": "forgeclip",
@@ -1410,7 +1410,7 @@
    "tailEndDb": -200,
    "latencySamples": 192,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 116,
+   "realtimeFactor": 103,
    "nonFinite": 0,
    "dcDb": -170
   },
@@ -1433,7 +1433,7 @@
    "tailEndDb": -200,
    "latencySamples": 1024,
    "declaredLatencySamples": 1024,
-   "realtimeFactor": 30,
+   "realtimeFactor": 29,
    "nonFinite": 0,
    "dcDb": -152.7
   },
@@ -1456,7 +1456,7 @@
    "tailEndDb": -57.9,
    "latencySamples": 300,
    "declaredLatencySamples": 288,
-   "realtimeFactor": 83,
+   "realtimeFactor": 88,
    "nonFinite": 0,
    "dcDb": -87.9
   },
@@ -1479,7 +1479,7 @@
    "tailEndDb": -200,
    "latencySamples": 0,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 90,
+   "realtimeFactor": 86,
    "nonFinite": 0,
    "dcDb": -119.4
   },
@@ -1502,7 +1502,7 @@
    "tailEndDb": -200,
    "latencySamples": 192,
    "declaredLatencySamples": 0,
-   "realtimeFactor": 135,
+   "realtimeFactor": 137,
    "nonFinite": 0,
    "dcDb": -164.2
   },
@@ -1514,13 +1514,13 @@
    "padLevelDeltaDb": -1.1,
    "engaged": {},
    "insertDeltaDb": -2.1,
-   "renderDiffDb": -200,
+   "renderDiffDb": -150.5,
    "levelDeltaDb": -2.1,
    "thd1kDb": -106.1,
    "hotPeakDb": -5,
    "spurious7kDb": -88.3,
    "spurious7kDryDb": -89.1,
-   "thd7kDb": -142.4,
+   "thd7kDb": -142.5,
    "noiseFloorDb": -200,
    "tailEndDb": -200,
    "latencySamples": 0,
@@ -1548,7 +1548,7 @@
    "tailEndDb": -200,
    "latencySamples": 2048,
    "declaredLatencySamples": 2048,
-   "realtimeFactor": 14,
+   "realtimeFactor": 13,
    "nonFinite": 0,
    "dcDb": -134.9
   },
@@ -1571,7 +1571,7 @@
    "tailEndDb": -200,
    "latencySamples": 2048,
    "declaredLatencySamples": 2048,
-   "realtimeFactor": 74,
+   "realtimeFactor": 78,
    "nonFinite": 0,
    "dcDb": -86.1
   }
@@ -1590,9 +1590,11 @@
    "chordPeakDb": -2.8,
    "chordOverZero": false,
    "releaseStep": 0.004,
-   "realtimeFactor": 50,
+   "realtimeFactor": 48,
    "renderDiffDb": -135,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlvox",
@@ -1607,9 +1609,11 @@
    "chordPeakDb": -23.1,
    "chordOverZero": false,
    "releaseStep": 0.003,
-   "realtimeFactor": 44,
-   "renderDiffDb": -149.9,
-   "sideToMidDb": -200
+   "realtimeFactor": 40,
+   "renderDiffDb": -132.9,
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlsteel",
@@ -1624,9 +1628,11 @@
    "chordPeakDb": -6.5,
    "chordOverZero": false,
    "releaseStep": 0.001,
-   "realtimeFactor": 40,
+   "realtimeFactor": 37,
    "renderDiffDb": -144.5,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlnylon",
@@ -1641,9 +1647,11 @@
    "chordPeakDb": -6,
    "chordOverZero": false,
    "releaseStep": 0.001,
-   "realtimeFactor": 36,
+   "realtimeFactor": 43,
    "renderDiffDb": -144.5,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlfolk12",
@@ -1658,9 +1666,11 @@
    "chordPeakDb": -6.2,
    "chordOverZero": false,
    "releaseStep": 0.001,
-   "realtimeFactor": 28,
-   "renderDiffDb": -141,
-   "sideToMidDb": -200
+   "realtimeFactor": 25,
+   "renderDiffDb": -144.5,
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wljazz",
@@ -1675,9 +1685,11 @@
    "chordPeakDb": -6.6,
    "chordOverZero": false,
    "releaseStep": 0.001,
-   "realtimeFactor": 41,
-   "renderDiffDb": -141,
-   "sideToMidDb": -200
+   "realtimeFactor": 38,
+   "renderDiffDb": -144.5,
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlclean",
@@ -1692,9 +1704,11 @@
    "chordPeakDb": -6.8,
    "chordOverZero": false,
    "releaseStep": 0.001,
-   "realtimeFactor": 48,
+   "realtimeFactor": 46,
    "renderDiffDb": -144.5,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlcrunch",
@@ -1709,9 +1723,11 @@
    "chordPeakDb": -1.8,
    "chordOverZero": false,
    "releaseStep": 0.003,
-   "realtimeFactor": 18,
+   "realtimeFactor": 19,
    "renderDiffDb": -138.5,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlmuted",
@@ -1726,9 +1742,11 @@
    "chordPeakDb": -9.3,
    "chordOverZero": false,
    "releaseStep": 0,
-   "realtimeFactor": 84,
-   "renderDiffDb": -144.5,
-   "sideToMidDb": -200
+   "realtimeFactor": 97,
+   "renderDiffDb": -147,
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlrompler",
@@ -1743,10 +1761,11 @@
    "chordPeakDb": -14.1,
    "chordOverZero": false,
    "releaseStep": 0.019,
-   "realtimeFactor": 34,
+   "realtimeFactor": 36,
    "renderDiffDb": -150.5,
    "sideToMidDb": -12.2,
-   "sideToMidWithVectorEqDb": -200
+   "sideToMidWithVectorEqDb": -12.2,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlvirtual",
@@ -1761,10 +1780,11 @@
    "chordPeakDb": -15.1,
    "chordOverZero": false,
    "releaseStep": 0.006,
-   "realtimeFactor": 34,
+   "realtimeFactor": 38,
    "renderDiffDb": -148.6,
    "sideToMidDb": -3.8,
-   "sideToMidWithVectorEqDb": -200
+   "sideToMidWithVectorEqDb": -3.8,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlspectral",
@@ -1779,10 +1799,11 @@
    "chordPeakDb": -9,
    "chordOverZero": false,
    "releaseStep": 0.001,
-   "realtimeFactor": 19,
+   "realtimeFactor": 21,
    "renderDiffDb": -144.5,
    "sideToMidDb": -15.6,
-   "sideToMidWithVectorEqDb": -200
+   "sideToMidWithVectorEqDb": -15.6,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wltitan",
@@ -1797,9 +1818,11 @@
    "chordPeakDb": -10.1,
    "chordOverZero": false,
    "releaseStep": 0.001,
-   "realtimeFactor": 47,
+   "realtimeFactor": 54,
    "renderDiffDb": -150.5,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlabyss",
@@ -1814,9 +1837,11 @@
    "chordPeakDb": 3.1,
    "chordOverZero": true,
    "releaseStep": 0.009,
-   "realtimeFactor": 42,
-   "renderDiffDb": -132.5,
-   "sideToMidDb": -200
+   "realtimeFactor": 39,
+   "renderDiffDb": -128.9,
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlimperial",
@@ -1831,10 +1856,11 @@
    "chordPeakDb": -13.4,
    "chordOverZero": false,
    "releaseStep": 0.022,
-   "realtimeFactor": 26,
-   "renderDiffDb": -147,
+   "realtimeFactor": 31,
+   "renderDiffDb": -150.5,
    "sideToMidDb": -6.5,
-   "sideToMidWithVectorEqDb": -200
+   "sideToMidWithVectorEqDb": -6.5,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wltonewheel",
@@ -1849,9 +1875,11 @@
    "chordPeakDb": -13,
    "chordOverZero": false,
    "releaseStep": 0.002,
-   "realtimeFactor": 39,
+   "realtimeFactor": 44,
    "renderDiffDb": -147,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlmbira",
@@ -1866,10 +1894,11 @@
    "chordPeakDb": -7.4,
    "chordOverZero": false,
    "releaseStep": 0,
-   "realtimeFactor": 47,
-   "renderDiffDb": -141,
+   "realtimeFactor": 42,
+   "renderDiffDb": -144.5,
    "sideToMidDb": -21.9,
-   "sideToMidWithVectorEqDb": -200
+   "sideToMidWithVectorEqDb": -21.9,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlngoma",
@@ -1884,9 +1913,11 @@
    "chordPeakDb": -12.4,
    "chordOverZero": false,
    "releaseStep": 0,
-   "realtimeFactor": 58,
-   "renderDiffDb": -147,
-   "sideToMidDb": -200
+   "realtimeFactor": 41,
+   "renderDiffDb": -148.6,
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlkora",
@@ -1901,10 +1932,11 @@
    "chordPeakDb": -4.6,
    "chordOverZero": false,
    "releaseStep": 0.001,
-   "realtimeFactor": 49,
+   "realtimeFactor": 42,
    "renderDiffDb": -141,
    "sideToMidDb": -34.6,
-   "sideToMidWithVectorEqDb": -200
+   "sideToMidWithVectorEqDb": -34.6,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlchoir",
@@ -1919,10 +1951,11 @@
    "chordPeakDb": -12.4,
    "chordOverZero": false,
    "releaseStep": 0.006,
-   "realtimeFactor": 34,
-   "renderDiffDb": -133,
+   "realtimeFactor": 31,
+   "renderDiffDb": -136.5,
    "sideToMidDb": -6.5,
-   "sideToMidWithVectorEqDb": -200
+   "sideToMidWithVectorEqDb": -6.5,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wldrift",
@@ -1937,9 +1970,11 @@
    "chordPeakDb": -6.4,
    "chordOverZero": false,
    "releaseStep": 0.001,
-   "realtimeFactor": 62,
+   "realtimeFactor": 50,
    "renderDiffDb": -141,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "wlmatrix",
@@ -1954,9 +1989,11 @@
    "chordPeakDb": -3.3,
    "chordOverZero": false,
    "releaseStep": 0.003,
-   "realtimeFactor": 57,
-   "renderDiffDb": -135,
-   "sideToMidDb": -200
+   "realtimeFactor": 48,
+   "renderDiffDb": -132.5,
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "hardiharpa",
@@ -1971,9 +2008,11 @@
    "chordPeakDb": -12.2,
    "chordOverZero": false,
    "releaseStep": 0,
-   "realtimeFactor": 45,
+   "realtimeFactor": 40,
    "renderDiffDb": -150.5,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "hardimbira",
@@ -1988,9 +2027,11 @@
    "chordPeakDb": -12.7,
    "chordOverZero": false,
    "releaseStep": 0.001,
-   "realtimeFactor": 47,
-   "renderDiffDb": -147,
-   "sideToMidDb": -200
+   "realtimeFactor": 43,
+   "renderDiffDb": -150.5,
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "hardicelesta",
@@ -2005,9 +2046,11 @@
    "chordPeakDb": -15.4,
    "chordOverZero": false,
    "releaseStep": 0.001,
-   "realtimeFactor": 47,
+   "realtimeFactor": 34,
    "renderDiffDb": -150.5,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "hardimallet",
@@ -2022,9 +2065,11 @@
    "chordPeakDb": -12.6,
    "chordOverZero": false,
    "releaseStep": 0.001,
-   "realtimeFactor": 46,
+   "realtimeFactor": 43,
    "renderDiffDb": -147,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "hardiflute",
@@ -2041,7 +2086,9 @@
    "releaseStep": 0.001,
    "realtimeFactor": 25,
    "renderDiffDb": -147,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "hardireed",
@@ -2056,9 +2103,11 @@
    "chordPeakDb": -18.5,
    "chordOverZero": false,
    "releaseStep": 0.005,
-   "realtimeFactor": 24,
+   "realtimeFactor": 19,
    "renderDiffDb": -153,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "hardibrass",
@@ -2073,9 +2122,11 @@
    "chordPeakDb": -18.2,
    "chordOverZero": false,
    "releaseStep": 0.005,
-   "realtimeFactor": 22,
+   "realtimeFactor": 21,
    "renderDiffDb": -153,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "hardistrings",
@@ -2090,9 +2141,11 @@
    "chordPeakDb": -23,
    "chordOverZero": false,
    "releaseStep": 0.003,
-   "realtimeFactor": 19,
-   "renderDiffDb": -159,
-   "sideToMidDb": -200
+   "realtimeFactor": 17,
+   "renderDiffDb": -156.5,
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "hardichoira",
@@ -2107,9 +2160,11 @@
    "chordPeakDb": -19.8,
    "chordOverZero": false,
    "releaseStep": 0.001,
-   "realtimeFactor": 23,
+   "realtimeFactor": 21,
    "renderDiffDb": -153,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "hardisoul",
@@ -2124,9 +2179,11 @@
    "chordPeakDb": -11.9,
    "chordOverZero": false,
    "releaseStep": 0.001,
-   "realtimeFactor": 48,
+   "realtimeFactor": 42,
    "renderDiffDb": -147,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "hardipulse",
@@ -2141,9 +2198,11 @@
    "chordPeakDb": -12.2,
    "chordOverZero": false,
    "releaseStep": 0,
-   "realtimeFactor": 56,
-   "renderDiffDb": -147,
-   "sideToMidDb": -200
+   "realtimeFactor": 54,
+   "renderDiffDb": -150.5,
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "hardiambient",
@@ -2160,7 +2219,9 @@
    "releaseStep": 0.002,
    "realtimeFactor": 18,
    "renderDiffDb": -156.5,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "piano",
@@ -2175,10 +2236,11 @@
    "chordPeakDb": -4.3,
    "chordOverZero": false,
    "releaseStep": 0.006,
-   "realtimeFactor": 57,
-   "renderDiffDb": -144.5,
+   "realtimeFactor": 44,
+   "renderDiffDb": -142.6,
    "sideToMidDb": 0.1,
-   "sideToMidWithVectorEqDb": 0.1
+   "sideToMidWithVectorEqDb": 0.1,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "upright",
@@ -2193,10 +2255,11 @@
    "chordPeakDb": -4.8,
    "chordOverZero": false,
    "releaseStep": 0.005,
-   "realtimeFactor": 64,
-   "renderDiffDb": -141,
+   "realtimeFactor": 38,
+   "renderDiffDb": -144.5,
    "sideToMidDb": 3.5,
-   "sideToMidWithVectorEqDb": 3.5
+   "sideToMidWithVectorEqDb": 3.5,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "epiano",
@@ -2211,9 +2274,11 @@
    "chordPeakDb": -2.2,
    "chordOverZero": false,
    "releaseStep": 0.018,
-   "realtimeFactor": 62,
+   "realtimeFactor": 48,
    "renderDiffDb": -138.5,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "harp",
@@ -2228,10 +2293,11 @@
    "chordPeakDb": -3.8,
    "chordOverZero": false,
    "releaseStep": 0.003,
-   "realtimeFactor": 54,
-   "renderDiffDb": -141,
+   "realtimeFactor": 43,
+   "renderDiffDb": -138.5,
    "sideToMidDb": -4.8,
-   "sideToMidWithVectorEqDb": -4.8
+   "sideToMidWithVectorEqDb": -4.8,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "marimba",
@@ -2246,10 +2312,11 @@
    "chordPeakDb": -4,
    "chordOverZero": false,
    "releaseStep": 0.004,
-   "realtimeFactor": 70,
+   "realtimeFactor": 42,
    "renderDiffDb": -138.5,
    "sideToMidDb": -2.7,
-   "sideToMidWithVectorEqDb": -2.7
+   "sideToMidWithVectorEqDb": -2.7,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "vibes",
@@ -2264,10 +2331,11 @@
    "chordPeakDb": -1.4,
    "chordOverZero": false,
    "releaseStep": 0.003,
-   "realtimeFactor": 52,
+   "realtimeFactor": 38,
    "renderDiffDb": -138.5,
    "sideToMidDb": -8.7,
-   "sideToMidWithVectorEqDb": -8.7
+   "sideToMidWithVectorEqDb": -8.7,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "kalimba",
@@ -2282,10 +2350,11 @@
    "chordPeakDb": -5.1,
    "chordOverZero": false,
    "releaseStep": 0.003,
-   "realtimeFactor": 55,
+   "realtimeFactor": 26,
    "renderDiffDb": -144.5,
    "sideToMidDb": -11.2,
-   "sideToMidWithVectorEqDb": -11.2
+   "sideToMidWithVectorEqDb": -11.2,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "strum",
@@ -2300,10 +2369,11 @@
    "chordPeakDb": -3.6,
    "chordOverZero": false,
    "releaseStep": 0.004,
-   "realtimeFactor": 58,
+   "realtimeFactor": 53,
    "renderDiffDb": -138.5,
    "sideToMidDb": -9.1,
-   "sideToMidWithVectorEqDb": -9.1
+   "sideToMidWithVectorEqDb": -9.1,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "violin",
@@ -2318,10 +2388,11 @@
    "chordPeakDb": -5.4,
    "chordOverZero": false,
    "releaseStep": 0.022,
-   "realtimeFactor": 66,
-   "renderDiffDb": -144.5,
+   "realtimeFactor": 54,
+   "renderDiffDb": -141,
    "sideToMidDb": -2.5,
-   "sideToMidWithVectorEqDb": -2.5
+   "sideToMidWithVectorEqDb": -2.5,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "cello",
@@ -2336,10 +2407,11 @@
    "chordPeakDb": -5.2,
    "chordOverZero": false,
    "releaseStep": 0.005,
-   "realtimeFactor": 66,
+   "realtimeFactor": 48,
    "renderDiffDb": -141,
    "sideToMidDb": -3.1,
-   "sideToMidWithVectorEqDb": -3.1
+   "sideToMidWithVectorEqDb": -3.1,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "flute",
@@ -2354,10 +2426,11 @@
    "chordPeakDb": -4.1,
    "chordOverZero": false,
    "releaseStep": 0.005,
-   "realtimeFactor": 66,
-   "renderDiffDb": -138.5,
+   "realtimeFactor": 51,
+   "renderDiffDb": -141,
    "sideToMidDb": 0.7,
-   "sideToMidWithVectorEqDb": 0.7
+   "sideToMidWithVectorEqDb": 0.7,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "trumpet",
@@ -2372,10 +2445,11 @@
    "chordPeakDb": -2.9,
    "chordOverZero": false,
    "releaseStep": 0.013,
-   "realtimeFactor": 63,
+   "realtimeFactor": 26,
    "renderDiffDb": -138.5,
    "sideToMidDb": -9.7,
-   "sideToMidWithVectorEqDb": -9.7
+   "sideToMidWithVectorEqDb": -9.7,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "exo",
@@ -2390,20 +2464,21 @@
    "chordPeakDb": -12,
    "chordOverZero": false,
    "releaseStep": 0.008,
-   "realtimeFactor": 14,
-   "renderDiffDb": -144.5,
+   "realtimeFactor": 11,
+   "renderDiffDb": -145.7,
    "sideToMidDb": -8.9,
-   "sideToMidWithVectorEqDb": -8.9
+   "sideToMidWithVectorEqDb": -8.9,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "drums",
    "name": "PULSE",
-   "peakDb": -3.6,
+   "peakDb": -3.1,
    "rmsDb": -22.4,
    "dcDb": -74,
    "overZero": false,
    "nonFinite": 0,
-   "realtimeFactor": 76
+   "realtimeFactor": 60
   },
   {
    "type": "bass",
@@ -2418,9 +2493,11 @@
    "chordPeakDb": 8.2,
    "chordOverZero": true,
    "releaseStep": 0.005,
-   "realtimeFactor": 92,
-   "renderDiffDb": -126.4,
-   "sideToMidDb": -200
+   "realtimeFactor": 58,
+   "renderDiffDb": -132.5,
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "keys",
@@ -2435,9 +2512,11 @@
    "chordPeakDb": 0.9,
    "chordOverZero": true,
    "releaseStep": 0.002,
-   "realtimeFactor": 56,
-   "renderDiffDb": -132.5,
-   "sideToMidDb": -200
+   "realtimeFactor": 34,
+   "renderDiffDb": -135,
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "lead",
@@ -2452,9 +2531,11 @@
    "chordPeakDb": -8.2,
    "chordOverZero": false,
    "releaseStep": 0.006,
-   "realtimeFactor": 62,
+   "realtimeFactor": 49,
    "renderDiffDb": -144.5,
-   "sideToMidDb": -200
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   },
   {
    "type": "pad",
@@ -2470,9 +2551,11 @@
    "chordOverZero": false,
    "releaseStep": 0.004,
    "realtimeFactor": 24,
-   "renderDiffDb": -141.7,
+   "renderDiffDb": -142.6,
    "sideToMidDb": -3,
-   "sideToMidWithVectorEqDb": -200
+   "sideToMidWithVectorEqDb": -3,
+   "vectorEqLevelDeltaDb": 0,
+   "legacyRevision2SideToMidWithVectorEqDb": -200
   },
   {
    "type": "pluck",
@@ -2487,14 +2570,16 @@
    "chordPeakDb": 2.4,
    "chordOverZero": true,
    "releaseStep": 0,
-   "realtimeFactor": 83,
-   "renderDiffDb": -138.5,
-   "sideToMidDb": -200
+   "realtimeFactor": 90,
+   "renderDiffDb": -135,
+   "sideToMidDb": -200,
+   "sideToMidWithVectorEqDb": -200,
+   "vectorEqLevelDeltaDb": 0
   }
  ],
  "skipped": [
   "sampler (needs a user sample)"
  ],
  "pageErrors": [],
- "date": "2026-12-05T14:36:00.436Z"
+ "date": "2026-12-05T15:00:31.628Z"
 }

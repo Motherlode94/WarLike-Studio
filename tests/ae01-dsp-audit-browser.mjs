@@ -14,11 +14,12 @@ const only=(process.env.AE01_ONLY||'').split(',').filter(Boolean);
 // Known findings measured on 5 December 2026 (see docs/ae01-dsp-audit.md).
 const KNOWN={
  undeclaredLatency:['color','forgeclip','forgeheat','forgeinflate','voxshift'],
- stereoFold:['alterdouble','alterecho','alterfilter','circuitbus','circuitcolor','circuiteq','exostrip','vectorcomp','vectoreq','vectorlimit','voxaireq','voxambience','voxclean','voxdoubler','voxformant','voxlevel','voxmicmodel','voxshift','voxtune','voxwarm'],
+ stereoFold:[],
  hotOverFullScale:['echo','forgeflange','sway','voxformant'],
  insertLevelJump:['circuitcolor','color','forgeclean','forgecrush','forgeflange','harditape'],
  chordOverFullScale:['bass','keys','pluck','wlabyss'],
- instrumentFoldedByStudioInsert:['pad','wlchoir','wlimperial','wlkora','wlmbira','wlrompler','wlspectral','wlvirtual']
+ instrumentFoldedByStudioInsert:[],
+ instrumentLevelChangedByStudioInsert:[]
 };
 let report;
 try{
@@ -103,8 +104,8 @@ try{
    return row;
   }
   // ---------- instruments --------------------------------------------------------------------------------------
-  async function renderInstrument(type,notes,{bars=2,pattern=null,insert=null}={}){
-   const p=emptyProject();p.masterVolume=0;p.mastering={bypass:true};p.bpm=120;p.bars=bars;
+  async function renderInstrument(type,notes,{bars=2,pattern=null,insert=null,dspRevision=null}={}){
+   const p=emptyProject();if(dspRevision)p.dspRevision=dspRevision;p.masterVolume=0;p.mastering={bypass:true};p.bpm=120;p.bars=bars;
    const tr={id:'i_'+type,name:type,type,color:'#888',volume:0,pan:0,mute:false,solo:false,clips:[]};ensurePlugins(tr);tr.inserts=[];for(const e of Object.values(tr.effects||{}))e.enabled=false;if(insert){tr.inserts=[insert];tr.effects[insert]={...tr.effects[insert],enabled:true};}
    tr.clips=[{id:'c1',name:'audit',start:0,length:bars,patternSteps:bars*16,...(pattern?{pattern}:{notes})}];p.tracks=[tr];
    const engine=new AudioEngine(()=>p,()=>new Map()),t0=performance.now();
@@ -130,7 +131,10 @@ try{
     row.realtimeFactor=round(chord.out.duration/(chord.ms/1000),0);
     // Stereo instruments on a track the engine treats as mono: does a neutral studio insert keep the image?
     {const again=await renderInstrument(type,[48,55,60,64,67,71,74,79].map(m=>note(m,0,16,1)));let diff=0;for(let c=0;c<2;c++){const x=again.out.getChannelData(c),y=chord.out.getChannelData(c);for(let i=0;i<x.length;i++)diff=Math.max(diff,Math.abs(x[i]-y[i]));}row.renderDiffDb=round(db(diff));}
-    row.sideToMidDb=sideToMid(chord.out);if(row.sideToMidDb>-60){const eq=await renderInstrument(type,[48,55,60,64,67,71,74,79].map(m=>note(m,0,16,1)),{insert:'vectoreq'});row.sideToMidWithVectorEqDb=sideToMid(eq.out);}
+    // A flat studio EQ must change neither the image nor the level of any instrument (DSP revision 3).
+    {const chordNotes=[48,55,60,64,67,71,74,79].map(m=>note(m,0,16,1)),eq=await renderInstrument(type,chordNotes,{insert:'vectoreq'});
+     row.sideToMidDb=sideToMid(chord.out);row.sideToMidWithVectorEqDb=sideToMid(eq.out);row.vectorEqLevelDeltaDb=round(stats(eq.out).rmsDb-c.rmsDb,2);
+     if(type==='pad'){const legacy=await renderInstrument(type,chordNotes,{insert:'vectoreq',dspRevision:2});row.legacyRevision2SideToMidWithVectorEqDb=sideToMid(legacy.out);}}
    }catch(error){row.error=String(error.message||error);}
    return row;
   }
@@ -157,10 +161,13 @@ try{
   insertLevelJump:ids(E.filter(e=>Math.abs(e.insertDeltaDb)>3.5)),
   chordOverFullScale:ids(I.filter(i=>i.chordPeakDb>0)),
   instrumentNonReproducible:ids(I.filter(i=>i.renderDiffDb>-120)),
-  instrumentFoldedByStudioInsert:ids(I.filter(i=>i.sideToMidWithVectorEqDb<-60))
+  instrumentFoldedByStudioInsert:ids(I.filter(i=>i.sideToMidDb>-60&&i.sideToMidWithVectorEqDb<-60)),
+  instrumentLevelChangedByStudioInsert:ids(I.filter(i=>Math.abs(i.vectorEqLevelDeltaDb)>.5))
  };
  await writeFile(path.join(folder,'findings.json'),JSON.stringify(findings,null,1));
  // Reproducibility is reported, not gated: AURA differs on every render, RELAY only sometimes (see the audit).
  const gated=Object.fromEntries(Object.entries(findings).filter(([key])=>!/NonReproducible|nonReproducible/.test(key)));
+ // Compatibility: a session saved before DSP revision 3 keeps its former (folded) sound.
+ if(!only.length)assert.equal(I.find(i=>i.type==='pad').legacyRevision2SideToMidWithVectorEqDb,-200,'revision 2 sessions must not move');
  if(!only.length)assert.deepEqual(gated,KNOWN,'AE.01 ledger changed — update docs/ae01-dsp-audit.md and KNOWN');
 }finally{await browser.close();server.close();}

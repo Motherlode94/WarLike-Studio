@@ -5,5 +5,6 @@
 // Sessions saved before the fix keep that sound (WL-COMPAT: old mixes must not move);
 // sessions with dspRevision ≥ 2 get the flat response.
 export const BUTTERWORTH_Q_DB=20*Math.log10(Math.SQRT1_2);
-export const DSP_REVISION=2;
+// Revision 3: stereo instruments keep their image through studio-pack inserts (stereo-instruments.js).
+export const DSP_REVISION=3;
 export const butterQ=(ctx,legacy)=>(ctx?.__dspRevision||1)>=2?BUTTERWORTH_Q_DB:legacy;

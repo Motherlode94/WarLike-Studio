@@ -31,6 +31,12 @@ Réglages « engagés » : un réglage d'intensité laissé à son minimum par d
 
 ### 1. Des inserts replient les pistes stéréo en mono (20 effets, 8 instruments touchés) — AE.04, AE.05
 
+> **Corrigé (révision DSP 3).** Les instruments dont les voix finissent dans un `StereoPanner` sont désormais traités comme stéréo (`dist/stereo-instruments.js`) : HALO, la famille WL ATLAS à WL MATRIX listée, et toute piste dont une note porte un panoramique. Une piste n'est plus considérée comme mono à tort.
+>
+> Résultat mesuré : avec VECTOR EQ à plat, l'image et le niveau de **tous** les instruments restent inchangés (écart < 0,5 dB). Avant, 12 instruments perdaient 3 dB, ou 6 dB avec un panoramique extrême.
+>
+> Les sessions enregistrées avant cette révision gardent leur son, comme pour la correction du Q des filtres (révision 2). Le test le vérifie sur HALO en révision 2. Le registre (`stereoFold`, `instrumentFoldedByStudioInsert`, `instrumentLevelChangedByStudioInsert`) est vide.
+
 Le moteur considère comme mono les pistes d'instruments qui ne sont ni acoustiques, ni EXO, ni bus (`inputChannels` = 1, `audio.js`). Les plugins des packs studio forcent leur sortie à ce nombre de canaux (`syncStudioEffect` : `channelCountMode='explicit'`). Un instrument stéréo perd donc son image dès qu'on insère l'un de ces effets, **même réglé à plat**, et son niveau baisse.
 
 - **Effets :** VOX (SHIFT, FORMANT COLOR, AIR EQ, AMBIENCE, MIC COLOR, WARM, DOUBLER, TUNE, LEVEL, CLEAN), CIRCUIT (EQ, BUS, COLOR), ALTER (DOUBLE, ECHO, FILTER), VECTOR (EQ, COMP, LIMIT) et EXO STRIP.
@@ -132,7 +138,7 @@ Le test compare les constats mesurés à une liste connue (`KNOWN`) :
 
 ## Ordre de correction proposé
 
-1. **Repli mono et niveau des plugins des packs studio (constat 1)** : correction ciblée, grand effet sur tous les projets avec des instruments stéréo.
+1. ~~Repli mono et niveau des plugins des packs studio (constat 1)~~ : corrigé en révision DSP 3.
 2. **Latences manquantes dans `effectLatency` (constat 2)** et alignement dry/wet d'EMBER.
 3. **Plafonds de SWAY, FORGE FLANGE et ECHO (constat 3)**, puis calibration à niveau égal (constat 4) dans le cadre d'AE.04.
 4. **Réserve de polyphonie des instruments (constat 5).**
