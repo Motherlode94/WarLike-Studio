@@ -1,3 +1,4 @@
+import {expandProjectFiles} from './project-archive.js';
 import {setDemoPlaybackLevel} from './demo-playback-level.js';
 import {installSidechainUI} from './sidechain-ui.js';
 import {installViewOptions} from './view-options.js';
@@ -328,7 +329,7 @@ function showProjectLibrary(){
  const info='<div class="project-home-banner"><strong>Projets enregistrés sur cet appareil</strong><p>Mode local : pas encore de séparation sécurisée entre comptes WarLike. Sur un navigateur partagé, chacun peut accéder à ces projets.</p></div>';
  const create='<div class="project-home-section project-compositions-host"></div><form id="projectHomeCreate" class="project-home-form"><label for="libraryName">Nom du nouveau projet</label><div class="project-home-creation"><input id="libraryName" name="name" value="Nouveau morceau" maxlength="60" autocomplete="off" required aria-label="Nom du nouveau projet"><button type="submit" class="primary-btn" id="libraryNew">Créer et ouvrir</button></div></form>';
  const library='<section class="project-home-section"><h3>Mes projets locaux <span>'+projectIndex.length+'</span></h3><div class="project-home-list">'+(rows||'<p class="project-home-empty">Aucun projet local. Crée ton premier morceau pour commencer.</p>')+'</div></section>';
- modal('Mes projets','<div class="project-home">'+info+create+library+'<div class="project-home-footer"><button class="outline-btn" id="libraryRecover">Récupérer l’ancienne session</button><button class="outline-btn" id="libraryImport">Importer des fichiers .chayah</button></div><section class="project-home-section"><h3>WarLike Cloud (optionnel)</h3><p id="studioCloudAccount" role="status">'+esc(studioCloudIdentity?'Compte cloud : '+(studioCloudIdentity.displayName||studioCloudIdentity.userId):'Cloud déconnecté')+'</p><p class="modal-body-copy">Connexion sécurisée nécessaire. Les projets locaux ne sont jamais envoyés automatiquement sans association explicite.</p><div class="project-home-footer"><button class="outline-btn" id="studioCloudConnect">Associer mon compte</button><button class="outline-btn" id="studioCloudOpen">Mes projets cloud</button><button class="primary-btn" id="studioCloudSave">Synchroniser le projet ouvert</button><button class="outline-btn" id="studioCloudLogout">Déconnecter</button></div></section></div>','WARLIKE / PROJETS');
+ modal('Mes projets','<div class="project-home">'+info+create+library+'<div class="project-home-footer"><button class="outline-btn" id="libraryRecover">Récupérer l’ancienne session</button><button class="outline-btn" id="libraryImport">Importer des projets .chayah / ZIP</button></div><section class="project-home-section"><h3>WarLike Cloud (optionnel)</h3><p id="studioCloudAccount" role="status">'+esc(studioCloudIdentity?'Compte cloud : '+(studioCloudIdentity.displayName||studioCloudIdentity.userId):'Cloud déconnecté')+'</p><p class="modal-body-copy">Connexion sécurisée nécessaire. Les projets locaux ne sont jamais envoyés automatiquement sans association explicite.</p><div class="project-home-footer"><button class="outline-btn" id="studioCloudConnect">Associer mon compte</button><button class="outline-btn" id="studioCloudOpen">Mes projets cloud</button><button class="primary-btn" id="studioCloudSave">Synchroniser le projet ouvert</button><button class="outline-btn" id="studioCloudLogout">Déconnecter</button></div></section></div>','WARLIKE / PROJETS');
  const home=document.querySelector('.project-home');
  const [banner,demos,form,libraryPanel,footer,cloud]=Array.from(home.children);
  mountProjectCompositions(demos,{stop:()=>engine.stopPreview(),sync:syncSessionPreview,publicDemos:Object.entries(PUBLIC_DEMOS).map(([id,c])=>({id,label:c.label,name:c.name,bpm:c.bpm,description:c.description,group:c.vocal?'voices':c.beat?'beats':'short'}))});
@@ -1248,8 +1249,9 @@ $('newProject').onclick=()=>{$('projectMenu').hidden=true;modal('Nouvelle sessio
 $('exportWav').onclick=()=>workflow.exportModal();$('importBtn').onclick=()=>$('audioInput').click();
 $('audioInput').onchange=async e=>{const tr=currentTrack();await importAudio(e.target.files,tr?.type==='audio'?tr:null,Math.floor(engine.getPosition()/16));e.target.value='';};
 $('projectInput').onchange=async e=>{
- const input=e.target,files=Array.from(input.files||[]);input.value='';
- if(!files.length)return;
+ const input=e.target,selected=Array.from(input.files||[]);input.value='';
+ if(!selected.length)return;
+ let files;input.disabled=true;try{files=await expandProjectFiles(selected);}catch(error){toast(error.message);return;}finally{input.disabled=false;}
  if(files.length===1){await openProject(files[0]);return;}
  if(files.length>32)return toast('Maximum 32 projets par import.');
  if(recording||recordFinalizing||micPending||openingProject)return toast('Termine la prise ou le chargement en cours.');
