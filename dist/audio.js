@@ -1,4 +1,4 @@
-import {butterQ,DSP_REVISION} from './filter-q.js';import {instrumentTrackIsStereo} from './stereo-instruments.js';import {dryAlignment,oversamplingCompensated,measureOversamplingLatency} from './oversampling-latency.js';
+import {butterQ,DSP_REVISION} from './filter-q.js';import {instrumentTrackIsStereo} from './stereo-instruments.js';import {seededNoise} from './seeded-noise.js';import {dryAlignment,oversamplingCompensated,measureOversamplingLatency} from './oversampling-latency.js';
 import {masterRackLatency} from './master-rack-model.js';
 import {createCompressor} from './compressor-audio.js';
 import {dynamicsLatency,lowLatencyEffects} from './dynamics-timing.js';
@@ -174,7 +174,7 @@ export class AudioEngine {
     if(!this.impulses)this.impulses=new WeakMap();
     if(!this.impulses.has(ctx))this.impulses.set(ctx,new Map());
     const cache=this.impulses.get(ctx),key=Math.round(decay*10)/10;
-    if(!cache.has(key)){const size=Math.floor(ctx.sampleRate*key),b=ctx.createBuffer(2,size,ctx.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<size;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/size,3);}cache.set(key,b);}
+    if(!cache.has(key)){const size=Math.floor(ctx.sampleRate*key),b=ctx.createBuffer(2,size,ctx.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c),noise=seededNoise(0x41555241+Math.round(key*10)*2+c);for(let i=0;i<size;i++)d[i]=noise()*Math.pow(1-i/size,3);}cache.set(key,b);}
     return cache.get(key);
   }
   setLowLatencyMonitoring(trackIds=[]){
@@ -445,7 +445,7 @@ export class AudioEngine {
   }
   noise(ctx) {
     if(!this.noiseCache)this.noiseCache=new WeakMap();
-    if(!this.noiseCache.has(ctx)){const b=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;this.noiseCache.set(ctx,b);}
+    if(!this.noiseCache.has(ctx)){const b=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),d=b.getChannelData(0),noise=seededNoise(0x4E4F4953);for(let i=0;i<d.length;i++)d[i]=noise();this.noiseCache.set(ctx,b);}
     return this.noiseCache.get(ctx);
   }
   drum(ctx,out,voice,t,live=false,params={},velocity=1,at=null) {

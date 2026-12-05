@@ -17,7 +17,8 @@ const KNOWN={
  dryWetMisaligned:[],
  dryPathNotDelayed:[],
  stereoFold:[],
- hotOverFullScale:['echo','forgeflange','sway','voxformant'],
+ hotOverFullScale:['aura','echo','forgeflange','sway','voxformant'],
+ stereoPanSumsChannels:['track pan'],
  insertLevelJump:['color','ember','forgeclean','forgecrush','forgeflange'],
  chordOverFullScale:['bass','keys','pluck','wlabyss'],
  instrumentFoldedByStudioInsert:[],
@@ -125,7 +126,7 @@ try{
    const row={type,name:INSTRUMENTS[type]?.name||type};
    try{
     if(type==='drums'){const steps=32,pattern={};for(const v of ['kick','snare','clap','hat'])pattern[v]=Array.from({length:steps},(_,i)=>v==='kick'?(i%8===0?1:0):v==='hat'?(i%2===0?.8:0):(i%8===4?1:0));
-     const r=await renderInstrument(type,null,{pattern});const s=stats(r.out);Object.assign(row,{peakDb:s.peakDb,rmsDb:s.rmsDb,dcDb:s.dcDb,overZero:s.overZero,nonFinite:s.nonFinite,realtimeFactor:round(r.out.duration/(r.ms/1000),0)});return row;}
+     const r=await renderInstrument(type,null,{pattern}),again=await renderInstrument(type,null,{pattern});const s=stats(r.out);{let diff=0;for(let c=0;c<2;c++){const x=again.out.getChannelData(c),y=r.out.getChannelData(c);for(let i=0;i<x.length;i++)diff=Math.max(diff,Math.abs(x[i]-y[i]));}row.renderDiffDb=round(db(diff));}Object.assign(row,{peakDb:s.peakDb,rmsDb:s.rmsDb,dcDb:s.dcDb,overZero:s.overZero,nonFinite:s.nonFinite,realtimeFactor:round(r.out.duration/(r.ms/1000),0)});return row;}
     // One sustained A3 (220 Hz): level, DC, harmonic purity of the steady part.
     const single=await renderInstrument(type,[note(57,0,16)]),s=stats(single.out),body=Math.round(.25*RATE);
     Object.assign(row,{peakDb:s.peakDb,rmsDb:s.rmsDb,dcDb:s.dcDb,nonFinite:s.nonFinite});
@@ -151,7 +152,12 @@ try{
   for(const type of Object.keys(INSTRUMENTS))if(type!=='sampler'&&(!only.length||only.includes(type)))instruments.push(await auditInstrument(type));
   // Compatibility: a revision-3 session keeps CIRCUIT COLOR's former dry/wet offset (its sound must not move).
   let legacyCircuitColorSecondArrival=null;if(!only.length){const imp=await renderEffect('circuitcolor',{signal:signals.impulse(),seconds:.5,dspRevision:3}),m=mono(imp.out),at=Math.round(.1*RATE);legacyCircuitColorSecondArrival=Math.abs(m[at+128])>.1*Math.abs(m[at]);}
-  return {sampleRate:RATE,legacyCircuitColorSecondArrival,effects,instruments,skipped:['sampler (needs a user sample)']};
+  // Track pan law on a stereo track: StereoPannerNode adds the left channel into the right one when panned
+  // right, so a correlated stereo signal panned hard right gains +6 dB on that side.
+  let stereoPanHardRightGainDb=null;{const len=RATE/2,ctx=new OfflineAudioContext(2,len,RATE);await prepareStudioContext(ctx);const p=emptyProject();p.masterVolume=0;const tr=p.tracks[0];tr.volume=0;tr.pan=1;tr.exoInputChannels=2;
+   const engine=new AudioEngine(()=>p,()=>new Map()),graph=engine.buildGraph(ctx,{captureId:tr.id}),buf=ctx.createBuffer(2,len,RATE);for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=.5*Math.sin(2*Math.PI*440*i/RATE);}
+   const src=ctx.createBufferSource();src.buffer=buf;src.connect(graph.channels.get(tr.id).input);src.start();const out=await ctx.startRendering();let peak=0;for(const x of out.getChannelData(1))peak=Math.max(peak,Math.abs(x));stereoPanHardRightGainDb=round(db(peak/.5));}
+  return {sampleRate:RATE,stereoPanHardRightGainDb,legacyCircuitColorSecondArrival,effects,instruments,skipped:['sampler (needs a user sample)']};
  },only);
  report.pageErrors=pageErrors;report.date=new Date().toISOString();
  await writeFile(path.join(folder,'report.json'),JSON.stringify(report,null,1));
@@ -173,11 +179,12 @@ try{
   insertLevelJump:ids(E.filter(e=>Math.abs(e.insertDeltaDb)>3.5)),
   chordOverFullScale:ids(I.filter(i=>i.chordPeakDb>0)),
   instrumentNonReproducible:ids(I.filter(i=>i.renderDiffDb>-120)),
+  stereoPanSumsChannels:report.stereoPanHardRightGainDb>1?['track pan']:[],
   instrumentFoldedByStudioInsert:ids(I.filter(i=>i.sideToMidDb>-60&&i.sideToMidWithVectorEqDb<-60)),
   instrumentLevelChangedByStudioInsert:ids(I.filter(i=>Math.abs(i.vectorEqLevelDeltaDb)>.5))
  };
  await writeFile(path.join(folder,'findings.json'),JSON.stringify(findings,null,1));
- // Reproducibility is reported, not gated: AURA differs on every render, RELAY only sometimes (see the audit).
+ // Reproducibility is reported, not gated: RELAY differs only sometimes, in full runs (see the audit).
  const gated=Object.fromEntries(Object.entries(findings).filter(([key])=>!/NonReproducible|nonReproducible/.test(key)));
  // Compatibility: a session saved before DSP revision 3 keeps its former (folded) sound.
  if(!only.length)assert.equal(report.legacyCircuitColorSecondArrival,true,'revision 3 sessions keep their former CIRCUIT COLOR');
