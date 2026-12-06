@@ -12,5 +12,6 @@ export const BUTTERWORTH_Q_DB=20*Math.log10(Math.SQRT1_2);
 // Revision 7: WAR Analog Console strip, balance pan law for stereo tracks (console-dsp.js).
 // Revision 8: instruments aligned in level, SWAY pans by balance (instrument-levels.js).
 // Revision 9: RELAY computed in one processor (deterministic), EMBER oversampled 4x (relay-dsp.js, oversampling-latency.js).
-export const DSP_REVISION=9;
+// Revision 10: recorded takes aligned on their loudness while singing, not their peak (recording.js).
+export const DSP_REVISION=10;
 export const butterQ=(ctx,legacy)=>(ctx?.__dspRevision||1)>=2?BUTTERWORTH_Q_DB:legacy;
