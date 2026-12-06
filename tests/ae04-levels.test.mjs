@@ -3,7 +3,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {INSTRUMENT_TRIM_DB,instrumentTrimDb,instrumentTrimGain,computeTrimDb,LEVELS_REVISION,SWAY_BALANCE_REVISION,TARGET_NOTE_DB,CHORD_CEILING_DB,TRIM_LIMIT_DB} from '../dist/instrument-levels.js';
 import {INSTRUMENTS} from '../dist/plugins.js';import {DSP_REVISION} from '../dist/filter-q.js';
 test('revision 8 is current; older sessions get no trim',()=>{
- assert.equal(DSP_REVISION,8);assert.equal(LEVELS_REVISION,8);assert.equal(SWAY_BALANCE_REVISION,8);
+ assert.ok(DSP_REVISION>=8);assert.equal(LEVELS_REVISION,8);assert.equal(SWAY_BALANCE_REVISION,8);
  assert.equal(instrumentTrimDb('bass',7),0);assert.equal(instrumentTrimGain('bass',undefined),1);
  assert.equal(instrumentTrimDb('bass',8),INSTRUMENT_TRIM_DB.bass);assert.ok(Math.abs(instrumentTrimGain('bass',8)-10**(INSTRUMENT_TRIM_DB.bass/20))<1e-12);
  for(const t of ['drums','sampler','audio','bus'])assert.equal(instrumentTrimDb(t,8),0,t+' is left as it is');

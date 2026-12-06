@@ -3,6 +3,9 @@
 // delay compensation and applied to the dry path of the processors that blend dry and shaped signal, so
 // they no longer comb-filter. Measured once per browser; the Chromium values stand until then.
 export const OVERSAMPLING_REVISION=4;
+// AE.03: EMBER's drive (tanh up to ×16) folded harmonics back at −71 dB with 2x; 4x from DSP revision 9.
+export const EMBER_4X_REVISION=9;
+export const emberOversample=revision=>(revision||1)>=EMBER_4X_REVISION?'4x':'2x';
 const frames=new Map([['none',0],['2x',128],['4x',192]]);
 let measuring=null;
 export const oversampleFrames=mode=>frames.get(mode)??0;

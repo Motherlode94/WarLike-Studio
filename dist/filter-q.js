@@ -11,5 +11,6 @@ export const BUTTERWORTH_Q_DB=20*Math.log10(Math.SQRT1_2);
 // Revision 6: VOX DOUBLER with real voices, detune in cents and filtered doubles (vox-doubler-model.js).
 // Revision 7: WAR Analog Console strip, balance pan law for stereo tracks (console-dsp.js).
 // Revision 8: instruments aligned in level, SWAY pans by balance (instrument-levels.js).
-export const DSP_REVISION=8;
+// Revision 9: RELAY computed in one processor (deterministic), EMBER oversampled 4x (relay-dsp.js, oversampling-latency.js).
+export const DSP_REVISION=9;
 export const butterQ=(ctx,legacy)=>(ctx?.__dspRevision||1)>=2?BUTTERWORTH_Q_DB:legacy;

@@ -1,5 +1,5 @@
 import {voiceShiftLatency} from './voice-shift-timing.js';
-import {oversampleFrames,OVERSAMPLING_REVISION} from './oversampling-latency.js';
+import {oversampleFrames,OVERSAMPLING_REVISION,emberOversample} from './oversampling-latency.js';
 // Both dynamics processors use the same fixed, sample-rounded anticipation.
 export const dynamicsFrames=rate=>Math.ceil(rate*.006);
 export const dynamicsLatency=(rate,stages=1)=>stages*dynamicsFrames(rate)/rate;
@@ -8,7 +8,7 @@ export const dynamicsLatency=(rate,stages=1)=>stages*dynamicsFrames(rate)/rate;
 const OVERSAMPLED={color:'2x',ember:'2x',circuitcolor:'2x',harditape:'2x',voxwarm:'4x',forgeclip:'4x',forgeinflate:'4x',forgeheat:'4x'};
 export function effectLatency(id,rate=48000,revision=1){
  const type=String(id||'').split('__')[0];
- if((revision||1)>=OVERSAMPLING_REVISION&&OVERSAMPLED[type])return oversampleFrames(OVERSAMPLED[type])/rate;
+ if((revision||1)>=OVERSAMPLING_REVISION&&OVERSAMPLED[type])return oversampleFrames(type==='ember'?emberOversample(revision):OVERSAMPLED[type])/rate;
  if(['voxlevel','elianaguard'].includes(type))return dynamicsLatency(rate,2);
  if(['peak','vectorlimit','press','glue','circuitbus','vectorcomp','exostrip','hardibus','hardivocalcomp','hardideess','elianaembrace','forgebands'].includes(type))return dynamicsLatency(rate);
  if(type==='forgeclean')return 1024/rate;
