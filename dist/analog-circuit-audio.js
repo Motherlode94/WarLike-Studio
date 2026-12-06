@@ -22,7 +22,9 @@ export function addCircuit(ctx,node,scope,m,{from,to,mode}){
 export function circuitCalibration(model,driveDb,bias,rate){const g=circuitNominalGain(model,10**(driveDb/20),bias,rate);return Math.max(CALIBRATION_FLOOR,Math.min(CALIBRATION_LIMIT,g>0?1/g:CALIBRATION_LIMIT));}
 // set(param,value) is the plug-in's own smoother; the model is a switch.
 export function syncCircuit(ctx,m,s,set,now,{driveDb,bias=.5}){
- const model=m.circuit?circuitModel(s.circuit):0;m.circuitState={driveDb,bias};set(m.classic.gain,model?0:1);
+ // The classic path and the worklet switch in the same instant (setValueAtTime on both): a smoothed
+ // classic gain against an instant model change gave a level dip or bump for 20 ms (Codex review).
+ const model=m.circuit?circuitModel(s.circuit):0;m.circuitState={driveDb,bias};m.classic.gain.setValueAtTime(model?0:1,now);
  if(!m.circuit)return model;
  m.circuit.parameters.get('model').setValueAtTime(model,now);
  // Drive and Bias follow even in Classique, so an automated switch to a circuit finds them in place.
