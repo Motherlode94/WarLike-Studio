@@ -10,5 +10,6 @@ export const BUTTERWORTH_Q_DB=20*Math.log10(Math.SQRT1_2);
 // Revision 5: saturators calibrated at 0 VU (analog-calibration.js).
 // Revision 6: VOX DOUBLER with real voices, detune in cents and filtered doubles (vox-doubler-model.js).
 // Revision 7: WAR Analog Console strip, balance pan law for stereo tracks (console-dsp.js).
-export const DSP_REVISION=7;
+// Revision 8: instruments aligned in level, SWAY pans by balance (instrument-levels.js).
+export const DSP_REVISION=8;
 export const butterQ=(ctx,legacy)=>(ctx?.__dspRevision||1)>=2?BUTTERWORTH_Q_DB:legacy;

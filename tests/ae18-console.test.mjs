@@ -13,7 +13,7 @@ function run(model,drive,{freq=1000,level=10**(-18/20),seconds=.5,stereo=false,p
 function amp(y,freq){const n=RATE/4,o=y.length-n;let re=0,im=0;for(let i=0;i<n;i++){re+=y[o+i]*Math.cos(2*Math.PI*freq*(o+i)/RATE);im+=y[o+i]*Math.sin(2*Math.PI*freq*(o+i)/RATE);}return 2*Math.hypot(re,im)/n;}
 
 test('revision 7 is the console revision; new sessions use the strip, older ones only with a color',()=>{
- assert.equal(DSP_REVISION,7);assert.equal(CONSOLE_REVISION,7);
+ assert.ok(DSP_REVISION>=7);assert.equal(CONSOLE_REVISION,7);
  assert.equal(usesConsoleStrip(7,null),true);assert.equal(usesConsoleStrip(6,null),false);assert.equal(usesConsoleStrip(undefined,{}),false);
  assert.equal(usesConsoleStrip(6,{model:2}),true,'an older session that picks a color');
  assert.equal(consoleLaw(7),LAW_BALANCE);assert.equal(consoleLaw(6),LAW_LEGACY,'older sessions keep their pan law');

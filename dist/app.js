@@ -1009,7 +1009,7 @@ async function previewInstruSound(id){
  await engine.init();await engine.prepareInstrument(preset.type);
  if(request!==engine.previewRequest||view!=='library'||bankState.tab!=='instru')return;
  const notes=instruPhrase(id),params=instruValues(id),sd=60/project.bpm/4;
- engine.capturePreview(()=>{const time=engine.ctx.currentTime+.03;for(const n of notes)engine.synth(engine.ctx,engine.master,preset.type,n.midi,time+n.step*sd,n.len*sd,true,params,n.velocity*.65);});
+ engine.capturePreview(()=>{const time=engine.ctx.currentTime+.03;for(const n of notes)engine.synth(engine.ctx,engine.previewOutput(preset.type),preset.type,n.midi,time+n.step*sd,n.len*sd,true,params,n.velocity*.65);});
 }
 function addInstruSound(id){
  const preset=findInstruPreset(id);if(!preset)return;engine.stopPreview();

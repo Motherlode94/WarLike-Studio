@@ -15,7 +15,7 @@ export function installInstrumentAudition(d){
    play.onclick=async()=>{
     stop();const token=request,type=select.value,definition=INSTRUMENTS[type],preset=FACTORY_PRESETS[type]?.[Number(presets.value)],params={...pluginDefaults(type).instrument,...preset?.values};const status=document.getElementById('auditionStatus');status.textContent='Chargement de '+definition.name+'…';
     try{await engine.prepareInstrument(type);await engine.init();if(token!==request)return;const t=engine.ctx.currentTime+.03,transpose=Number(document.getElementById('auditionOctave').value)*12;
-     engine.capturePreview(()=>{for(const [i,midi] of [60,64,67,72,67,64].entries())engine.synth(engine.ctx,engine.master,type,midi+transpose,t+i*.3,.24,true,params,.75);});status.textContent=slot+' · '+definition.name+' · '+(preset?.name||'Réglage initial');
+     engine.capturePreview(()=>{for(const [i,midi] of [60,64,67,72,67,64].entries())engine.synth(engine.ctx,engine.previewOutput(type),type,midi+transpose,t+i*.3,.24,true,params,.75);});status.textContent=slot+' · '+definition.name+' · '+(preset?.name||'Réglage initial');
     }catch(error){if(token===request)status.textContent=error.message;}
    };
   }
