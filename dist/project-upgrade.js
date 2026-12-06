@@ -6,6 +6,7 @@
 //    keeping any gain the user added on the clip.
 // Other revisions are corrections (pan law, latency, aliasing, reproducibility) and need no data change.
 import {DSP_REVISION} from './filter-q.js';
+import {initialTrackVolume} from './track-volume.js';
 import {INSTRUMENT_TRIM_DB,LEVELS_REVISION} from './instrument-levels.js';
 import {voiceLevelGain,normalisationGain,measureBuffer,clampClipGain,VOICE_LEVEL_REVISION} from './recording.js';
 const TRACK_VOLUME_MIN=-48,TRACK_VOLUME_MAX=12;
@@ -15,7 +16,9 @@ export function upgradeProject(project,assets=new Map()){
  const report={from,to:DSP_REVISION,faders:0,takes:0};
  for(const track of project.tracks||[]){
   const trim=from<LEVELS_REVISION?INSTRUMENT_TRIM_DB[track.type]||0:0;
-  if(trim){track.volume=Math.round(Math.max(TRACK_VOLUME_MIN,Math.min(TRACK_VOLUME_MAX,(Number(track.volume)||0)-trim))*10)/10;report.faders++;}
+  if(trim){track.volume=Math.round(Math.max(TRACK_VOLUME_MIN,Math.min(TRACK_VOLUME_MAX,(Number(track.volume)||0)-trim))*10)/10;report.faders++;
+   // Its starting volume moves the same way, so a reset returns to the same level in the mix.
+   track.initialVolume=Math.round(Math.max(TRACK_VOLUME_MIN,Math.min(TRACK_VOLUME_MAX,initialTrackVolume(track)-trim))*10)/10;}
   if(from<VOICE_LEVEL_REVISION)for(const clip of track.clips||[]){
    const buffer=clip.recorded&&clip.audioId?assets.get(clip.audioId)?.buffer:null;if(!buffer)continue;
    const delta=voiceLevelGain(buffer).gainDb-normalisationGain(measureBuffer(buffer)).gainDb;

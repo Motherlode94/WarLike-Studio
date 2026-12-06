@@ -82,10 +82,14 @@ export const LEGACY_EFFECT_ORDER=['hush','sibil','color','sculpt','prism','glue'
 export function normaliseInserts(value,registry=EFFECTS,fallback=[]){
   const seen=new Set();return Array.from({length:INSERT_COUNT},(_,i)=>{const id=(Array.isArray(value)?value:fallback)[i];if(!(Object.hasOwn(registry,id)||registry===EFFECTS&&typeof id==='string'&&/^[a-z]+__[a-z0-9]+$/.test(id)&&Object.hasOwn(registry,effectType(id)))||seen.has(id))return null;seen.add(id);return id;});
 }
+export const INSERT_START=Object.freeze({echo:Object.freeze({mix:.22}),aura:Object.freeze({mix:.2})});
 export function placeInsert(track,index,id){
   ensurePlugins(track);if(!Number.isInteger(index)||index<0||index>=INSERT_COUNT||id!==null&&!effectDefinition(id))throw new Error('Insert invalide.');
   if(id&&track.inserts.includes(id)&&track.inserts[index]!==id){const source=id;id=instanceId(effectType(id));track.effects[id]={...track.effects[source]};}
   if(id&&!track.effects[id])track.effects[id]={enabled:true,...Object.fromEntries(effectDefinition(id).controls.map(c=>[c.key,c.default]))};
+  // A send-style effect (ECHO, AURA) starts at a mix of 0 so it is silent on every track until used. Inserted
+  // untouched, it starts where it can be heard, like a plug-in's default patch.
+  if(id&&INSERT_START[effectType(id)]&&effectDefinition(id).controls.every(c=>track.effects[id][c.key]===c.default))Object.assign(track.effects[id],INSERT_START[effectType(id)]);
   const previous=track.inserts[index];track.inserts[index]=id;if(previous&&previous!==id){track.effects[previous].enabled=false;if(track.pluginComparisons)delete track.pluginComparisons[previous];}if(id)track.effects[id].enabled=true;return id;
 }
 export function addEffectInsert(track,id){ensurePlugins(track);let index=track.inserts.indexOf(id);if(index<0)index=track.inserts.indexOf(null);if(index<0)throw new Error('Tous les inserts sont occupés.');placeInsert(track,index,id);return index;}

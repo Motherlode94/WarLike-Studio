@@ -102,6 +102,7 @@ import {mountAcousticBrowser} from './acoustic-ui.js?v=0.14.0';
 import {mountExoBrowser} from './exo-ui.js?v=0.14.0';
 import {mountExoSpace,updateExoSpaceFaces,impulseStatus} from './exo-space-face.js';
 import {upgradeProject} from './project-upgrade.js';
+import {initialTrackVolume} from './track-volume.js';
 import {CONSOLE_MODELS,CONSOLE_DRIVE_MAX,consoleSettings,CONSOLE_REVISION} from './console-dsp.js';
 import {describeImpulse} from './impulse-file.js';
 import {mountExoFocus,updateExoFocusFaces} from './exo-focus-face.js';
@@ -1042,7 +1043,7 @@ async function restorePreviousSession(){if(recording||recordFinalizing){toast('T
 function fitTimeline(){const label=parseInt(getComputedStyle(document.body).getPropertyValue('--track-label')),available=$('timelineScroll').clientWidth-label;timelineZoom=1;render();}
 function addTrack(type,recordCheckpoint=true){
   if(recordCheckpoint)checkpoint();const colors={...Object.fromEntries(Object.entries(INSTRUMENTS).map(([key,def])=>[key,def.color])),audio:'#ca909a',bus:'#a78bc7',instrument:'#a5b3c1'};
-  const tr={id:uid(),name:type==='bus'?`BUS ${project.tracks.filter(t=>t.type==='bus').length+1}`:type==='audio'?`AUDIO ${project.tracks.filter(t=>t.type==='audio').length+1}`:`${instrumentDefinition(type).name} ${project.tracks.filter(t=>t.type===type).length+1}`,type,color:colors[type],volume:0,pan:0,mute:false,solo:false,clips:[]};ensurePlugins(tr);project.tracks.push(tr);selectedTrack=tr.id;selectedClip=null;changed(true);return tr;
+  const tr={id:uid(),name:type==='bus'?`BUS ${project.tracks.filter(t=>t.type==='bus').length+1}`:type==='audio'?`AUDIO ${project.tracks.filter(t=>t.type==='audio').length+1}`:`${instrumentDefinition(type).name} ${project.tracks.filter(t=>t.type===type).length+1}`,type,color:colors[type],volume:0,initialVolume:0,pan:0,mute:false,solo:false,clips:[]};ensurePlugins(tr);project.tracks.push(tr);selectedTrack=tr.id;selectedClip=null;changed(true);return tr;
 }
 function createClip(track,start=0){if(track.type==='bus'){toast('Un bus reçoit le son des pistes par les sorties et les envois.');return;}
   if(track.type==='audio'){selectedTrack=track.id;$('audioInput').click();return;}
@@ -1676,7 +1677,7 @@ function openPluginWindow(id,trackId=selectedTrack){
   const instance=pluginInstances.acquire(tr.id,id),existing=pluginWindows.entries.find(e=>e.instance===instance);
   const entry=pluginWindows.open(instance,createPluginView);
   if(!existing)renderPluginView(instance);
-  entry.view.controller.show();fitPluginWindow(entry.view.root);entry.view.root.focus({preventScroll:true});
+  entry.view.controller.show();if(fitPluginWindow(entry.view.root))entry.view.controller.remember?.();// the fitted size is the one restored laterentry.view.root.focus({preventScroll:true});
 }
 function syncPluginWindowFocus(){
   pluginWindow=pluginWindows.active;
@@ -1750,7 +1751,7 @@ function undoPluginEdit(instance,redo=false){
 // The window takes the width of its face (fit-content), then keeps it: a fixed window does not change size
 // when it is dragged towards an edge. A size the user chose (inline width) is left alone.
 function fitPluginWindow(root){
-  if(!root||root.hidden||root.style.width||innerWidth<=760)return;
+  if(!root||root.hidden||root.style.width||innerWidth<=760)return false;
   // Hardware faces (a "…-hardware" front panel) are drawn for a fixed width, like a plug-in's GUI; knob faces
   // take the width of their knob row.
   const hardware=root.querySelector('.plugin-command-surface .suite-processor>section[class*="-hardware"]');
@@ -1764,6 +1765,7 @@ function fitPluginWindow(root){
   root.style.width=Math.max(PLUGIN_MIN_WIDTH,Math.min(innerWidth-16,width))+'px';
   // Keep the fitted window on screen (it was placed with its former width).
   const r=root.getBoundingClientRect();if(r.right>innerWidth-8)root.style.left=Math.max(8,innerWidth-8-r.width)+'px';if(r.bottom>innerHeight-8&&r.top>8)root.style.top=Math.max(8,innerHeight-8-r.height)+'px';
+  return true;
 }
 const PLUGIN_HARDWARE_WIDTH=820,PLUGIN_MIN_WIDTH=420;
 function renderPluginView(instance){
@@ -2210,7 +2212,7 @@ document.addEventListener('contextmenu',e=>{
   const tr=project.tracks.find(t=>t.id===id);if(!tr)return;
   show(tr.name,[
    A('track-properties','Propriétés / renommer…',()=>{if(currentTrack()?.id!==id)selectTrack(id);trackSettings(id);}),
-   G('track-mix','Mixage',[A('track-mute',tr.mute?'Réactiver la piste':'Mute',()=>{checkpoint();tr.mute=!tr.mute;changed(true);}),A('track-solo',tr.solo?'Désactiver Solo':'Solo',()=>{checkpoint();tr.solo=!tr.solo;changed(true);}),A('track-solo-safe',tr.soloSafe?'Retirer Solo Safe':'Solo Safe',()=>toggleSoloSafe(tr),false,'Ctrl+clic S'),A('track-volume','Volume à 0 dB',()=>setTrackVolume(id,0,true),tr.volume===0),A('track-pan','Panoramique au centre',()=>{checkpoint();setTrackPan(id,0);},tr.pan===0)]),
+   G('track-mix','Mixage',[A('track-mute',tr.mute?'Réactiver la piste':'Mute',()=>{checkpoint();tr.mute=!tr.mute;changed(true);}),A('track-solo',tr.solo?'Désactiver Solo':'Solo',()=>{checkpoint();tr.solo=!tr.solo;changed(true);}),A('track-solo-safe',tr.soloSafe?'Retirer Solo Safe':'Solo Safe',()=>toggleSoloSafe(tr),false,'Ctrl+clic S'),A('track-volume','Volume initial ('+formatDb(initialTrackVolume(tr))+')',()=>resetTrackVolume(id),tr.volume===initialTrackVolume(tr)),A('track-volume-zero','Volume à 0 dB',()=>setTrackVolume(id,0,true),tr.volume===0),A('track-pan','Panoramique au centre',()=>{checkpoint();setTrackPan(id,0);},tr.pan===0)]),
    A('track-instrument','Ouvrir l’instrument',()=>{if(currentTrack()?.id!==id)selectTrack(id);openPluginWindow('instrument',id);},!instrumentDefinition(tr.type)),
    A('track-delete','Supprimer la piste…',()=>deleteTrackWithConfirmation(id),project.tracks.length<=1)
   ],trackNode);return;
@@ -2271,7 +2273,13 @@ $('openInstrumentAudit').onclick=()=>openInstrumentAudit(modal);
 restore();requestAnimationFrame(frame);
 
 // Keep native range input semantics and existing gain/save handlers.
-document.addEventListener('dblclick',e=>{if(document.body.dataset.layoutProfile!=='pt')return;const input=e.target.closest('.mixer-fader input[data-volume],.mixer-fader input[data-master]');if(!input)return;e.preventDefault();checkpoint();input.value='0';input.dispatchEvent(new Event('input',{bubbles:true}));});
+// Double-click a track fader or volume field: back to the volume the track started with; the master fader: 0 dB.
+document.addEventListener('dblclick',e=>{
+  const track=e.target.closest('input[data-volume],[data-volume-number]');
+  if(track){e.preventDefault();resetTrackVolume(track.dataset.volume||track.dataset.volumeNumber);return;}
+  const input=e.target.closest('.mixer-fader input[data-master]');if(!input)return;e.preventDefault();checkpoint();input.value='0';input.dispatchEvent(new Event('input',{bubbles:true}));
+});
+function resetTrackVolume(id){const tr=project.tracks.find(t=>t.id===id);if(!tr)return;const value=initialTrackVolume(tr);setTrackVolume(id,value,true);toast(tr.name+' · volume initial '+formatDb(value)+'.');}
 
  // PT rotary pan: relative vertical drag, accessible keyboard and existing audio/save path.
  document.addEventListener('pointerdown',e=>{
