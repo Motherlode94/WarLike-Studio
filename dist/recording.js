@@ -29,6 +29,27 @@ export function normalisationGain(levels,targetDb=AUTO_LEVEL_TARGET_DB) {
   const requested=targetDb-levels.peakDb,gainDb=clamp(requested,CLIP_GAIN_MIN_DB,30);
   return {gainDb,silent:false,limited:gainDb!==requested};
 }
+// Voice level (DSP revision 10). Peak normalisation (above) sets a take by its loudest sample: one plosive and
+// the whole voice ends up quiet, under the thresholds of the vocal plug-ins and behind the instruments, which
+// are aligned on the console's nominal level since AE.04. A take is now aligned on its loudness while
+// singing, like an engineer setting the preamp: the active parts (50 ms windows within 30 dB of the loudest)
+// sit at VOICE_TARGET_RMS_DB (0 VU), with the peaks kept under VOICE_PEAK_CEILING_DB.
+export const VOICE_LEVEL_REVISION=10,VOICE_TARGET_RMS_DB=-18,VOICE_PEAK_CEILING_DB=-2;
+export function activeLevel(channels,sampleRate){
+ const size=Math.max(1,Math.round(sampleRate*.05)),length=Math.min(...channels.map(c=>c.length)),windows=[];let peak=0;
+ for(let start=0;start<length;start+=size){let q=0,n=0;for(const c of channels)for(let i=start;i<Math.min(length,start+size);i++){const x=c[i];if(!Number.isFinite(x))continue;q+=x*x;n++;peak=Math.max(peak,Math.abs(x));}if(n)windows.push(q/n);}
+ if(!windows.length||peak===0)return {activeRmsDb:-Infinity,peakDb:-Infinity,active:0};
+ const loudest=Math.max(...windows),used=windows.filter(w=>w>=loudest*1e-3);
+ const power=used.length?used.reduce((a,b)=>a+b,0)/used.length:loudest;
+ return {activeRmsDb:10*Math.log10(power),peakDb:20*Math.log10(peak),active:used.length/windows.length};
+}
+export function voiceLevelGain(buffer){
+ const channels=Array.from({length:buffer.numberOfChannels},(_,c)=>buffer.getChannelData(c)),level=activeLevel(channels,buffer.sampleRate);
+ if(!Number.isFinite(level.peakDb)||level.peakDb< -65)return {gainDb:0,silent:true,limited:false,...level};
+ const loudness=VOICE_TARGET_RMS_DB-level.activeRmsDb,ceiling=VOICE_PEAK_CEILING_DB-level.peakDb,requested=Math.min(loudness,ceiling);
+ const gainDb=clamp(requested,CLIP_GAIN_MIN_DB,30);
+ return {gainDb,silent:false,limited:gainDb!==loudness,peakLimited:ceiling<loudness,...level};
+}
 export function createRecordingGraph(ctx,stream,gainDb=0) {
   const source=ctx.createMediaStreamSource(stream),gain=ctx.createGain(),analyser=ctx.createAnalyser(),destination=ctx.createMediaStreamDestination();
   gain.gain.value=Math.pow(10,recordingSettings({gainDb}).gainDb/20);
