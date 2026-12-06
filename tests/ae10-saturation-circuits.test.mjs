@@ -40,3 +40,14 @@ test('calibrated at the nominal level and drawn from the same static core',()=>{
  for(const model of [1,2,3])for(const drive of [0,6,18]){const g=circuitNominalGain(model,10**(drive/20),.5)*circuitCalibration(model,drive,.5,R);assert.ok(Math.abs(db(g))<.05,model+'/'+drive+': '+db(g).toFixed(2));}
  for(const model of [1,2,3]){const f=circuitStaticTransfer(model,6,.5);assert.ok(Math.abs(Math.max(Math.abs(f(1)),Math.abs(f(-1)))-1)<1e-9);assert.ok(Math.abs(f(0))<1e-9);}
 });
+test('switching circuit moves the classic path and the worklet in the same instant (no 20 ms dip or bump)',async()=>{
+ const {syncCircuit}=await import('../dist/analog-circuit-audio.js');
+ const calls=[],param=name=>({setValueAtTime:(v,t)=>calls.push([name,'step',v,t])});
+ const m={classic:{gain:param('classic')},circuitTrim:{gain:param('trim')},circuit:{parameters:new Map([['model',param('model')],['drive',param('drive')],['bias',param('bias')]])}};
+ const smooth=(p,v)=>calls.push(['smoothed',v]);
+ syncCircuit({sampleRate:48000},m,{circuit:2},smooth,1.5,{driveDb:6,bias:.5});
+ const classic=calls.find(c=>c[0]==='classic'),model=calls.find(c=>c[0]==='model');
+ assert.deepEqual(classic,['classic','step',0,1.5]);assert.deepEqual(model,['model','step',2,1.5]);
+ calls.length=0;syncCircuit({sampleRate:48000},m,{circuit:0},smooth,2,{driveDb:6,bias:.5});
+ assert.deepEqual(calls.find(c=>c[0]==='classic'),['classic','step',1,2]);
+});
