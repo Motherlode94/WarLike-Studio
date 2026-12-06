@@ -13,6 +13,7 @@ import {voxWarmCurve} from './vox-warm-model.js';
 import {micColorGains} from './vox-mic-model.js';
 import {voxCleanCurve,voxGateCurve} from './vox-clean-model.js';
 import {circuitColorCurve} from './circuit-color-model.js';
+import {addCircuit,syncCircuit,circuitBindings} from './analog-circuit-audio.js';
 import {STUDIO_EFFECTS} from './studio-packs.js?v=0.14.0';
 import {createVoxBC,syncVoxBC} from './vox-bc-audio.js?v=0.14.0';
 const db=x=>10**(x/20),curve=fn=>Float32Array.from({length:4097},(_,i)=>fn(i/2048-1)),prepared=new WeakMap();
@@ -21,7 +22,8 @@ export async function prepareStudioContext(ctx){await measureOversamplingLatency
  ctx.audioWorklet.addModule(new URL('./voice-shift-worklet.js',import.meta.url)),
  ctx.audioWorklet.addModule(new URL('./vector-limit-worklet.js',import.meta.url)),
  ctx.audioWorklet.addModule(new URL('./compressor-worklet.js',import.meta.url)),
- ctx.audioWorklet.addModule(new URL('./forge-worklet.js',import.meta.url))
+ ctx.audioWorklet.addModule(new URL('./forge-worklet.js',import.meta.url)),
+ ctx.audioWorklet.addModule(new URL('./analog-circuit-worklet.js',import.meta.url))
  ]).catch(error=>{prepared.delete(ctx);throw error;});prepared.set(ctx,task);}await prepared.get(ctx);}
 export function createStudioEffects(ctx,scope,types=null){const modules={},node=(kind,...args)=>scope.node(kind,...args),join=(a,b)=>a.connect(b),
  // Dry path beside an oversampled shaper: delayed like the shaped path since DSP revision 4 (no comb filter).
@@ -32,7 +34,7 @@ export function createStudioEffects(ctx,scope,types=null){const modules={},node=
    const shape=(key,index,field)=>[m.shapes[index][field],x=>circuitEqFilters({...m.lastState,[key]:x},ctx.sampleRate/2)[4+index][field==='gain'?'gain':'frequency']];
    m.bindings.low.push(shape('low',0,'gain'));m.bindings.lowFreq.push(shape('lowFreq',0,'frequency'));m.bindings.air.push(shape('air',1,'gain'));m.bindings.airFreq.push(shape('airFreq',1,'frequency'));}m.level=node('createGain');join(last,m.level);join(m.level,m.output);m.bindings.output=[[m.level.gain,db,true]];}
   if(['circuitbus','vectorcomp','voxlevel'].includes(id)){m.comp=createCompressor(ctx,scope);m.second=id==='voxlevel'?createCompressor(ctx,scope):null;m.dryDelay=node('createDelay',.1);m.dry=node('createGain');m.wet=node('createGain');m.level=node('createGain');join(m.input,m.comp);if(m.second){join(m.comp,m.second);join(m.second,m.wet);}else join(m.comp,m.wet);join(m.input,m.dryDelay);join(m.dryDelay,m.dry);join(m.dry,m.level);join(m.wet,m.level);join(m.level,m.output);m.dryDelay.delayTime.value=m.comp.latency*(m.second?2:1);for(const key of ['threshold','ratio','knee'])m.bindings[key]=[m.comp[key]];for(const key of ['attack','release'])m.bindings[key]=[[m.comp[key],x=>x/1000]];m.bindings.output=[[m.level.gain,db,true]];m.bindings.mix=[[m.dry.gain,x=>1-x],m.wet.gain];if(m.second){m.bindings.ratio=[m.second.ratio];m.bindings.release=[[m.second.release,x=>x/1000]];}}
-  if(id==='circuitcolor'){m.shaper=node('createWaveShaper');m.shaper.oversample='2x';m.dc=node('createBiquadFilter');m.dc.type='highpass';m.dc.frequency.value=20;m.tone=node('createBiquadFilter');m.tone.type='lowpass';m.tone.Q.value=butterQ(ctx,.5);m.dry=node('createGain');m.wet=node('createGain');m.level=node('createGain');join(m.input,m.shaper);m.cal=calibrationStage(ctx,node,m.shaper,m.dc);join(m.dc,m.tone);join(m.tone,m.wet);alignDry(m,'2x');join(m.dry,m.level);join(m.wet,m.level);join(m.level,m.output);m.bindings={tone:[m.tone.frequency],mix:[[m.dry.gain,x=>1-x],m.wet.gain],output:[[m.level.gain,db,true]]};}
+  if(id==='circuitcolor'){m.shaper=node('createWaveShaper');m.shaper.oversample='2x';m.dc=node('createBiquadFilter');m.dc.type='highpass';m.dc.frequency.value=20;m.tone=node('createBiquadFilter');m.tone.type='lowpass';m.tone.Q.value=butterQ(ctx,.5);m.dry=node('createGain');m.wet=node('createGain');m.level=node('createGain');join(addCircuit(ctx,node,scope,m,{from:m.input,to:m.dc,mode:'2x'}),m.shaper);m.cal=calibrationStage(ctx,node,m.shaper,m.dc);join(m.dc,m.tone);join(m.tone,m.wet);alignDry(m,'2x');join(m.dry,m.level);join(m.wet,m.level);join(m.level,m.output);m.bindings={tone:[m.tone.frequency],mix:[[m.dry.gain,x=>1-x],m.wet.gain],output:[[m.level.gain,db,true]]};}
   if(id==='alterdouble'){m.hp=node('createBiquadFilter');m.hp.type='highpass';m.hp.Q.value=butterQ(ctx,.5);join(m.input,m.hp);m.dry=node('createGain');m.wet=node('createGain');join(m.input,m.dry);join(m.dry,m.output);join(m.wet,m.output);m.voices=[];for(const sign of [-1,1]){const delay=node('createDelay',.1),lfo=node('createOscillator'),depth=node('createGain'),pan=node('createStereoPanner');join(m.hp,delay);join(delay,pan);join(pan,m.wet);join(lfo,depth);depth.connect(delay.delayTime);lfo.start(0);scope.oscillators.push(lfo);m.voices.push({delay,lfo,depth,pan,sign});}m.bindings.focus=[m.hp.frequency];m.bindings.mix=[[m.dry.gain,x=>1-x], [m.wet.gain,x=>x*.5]];}
   if(id==='alterecho'){m.delay=node('createDelay',6);m.feedback=node('createGain');m.tone=node('createBiquadFilter');m.tone.type='lowpass';m.duck=node('createGain');m.duck.gain.value=0;m.wet=node('createGain');m.rect=node('createWaveShaper');m.rect.curve=curve(Math.abs);m.smooth=node('createBiquadFilter');m.smooth.type='lowpass';m.smooth.frequency.value=12;m.control=node('createWaveShaper');join(m.input,m.output);join(m.input,m.delay);join(m.delay,m.feedback);join(m.feedback,m.tone);join(m.tone,m.delay);join(m.delay,m.duck);join(m.duck,m.wet);join(m.wet,m.output);join(m.input,m.rect);join(m.rect,m.smooth);join(m.smooth,m.control);m.control.connect(m.duck.gain);m.monitor=node('createAnalyser');m.monitor.fftSize=256;m.control.connect(m.monitor);m.bindings={feedback:[m.feedback.gain],tone:[m.tone.frequency],mix:[m.wet.gain]};}
   if(id==='alterfilter'){m.filter=node('createBiquadFilter');m.filter.type='lowpass';m.lfo=node('createOscillator');m.depth=node('createGain');m.dry=node('createGain');m.wet=node('createGain');join(m.input,m.filter);join(m.filter,m.wet);join(m.input,m.dry);join(m.wet,m.output);join(m.dry,m.output);join(m.lfo,m.depth);m.depth.connect(m.filter.detune);m.lfo.start(0);scope.oscillators.push(m.lfo);m.bindings={cutoff:[m.filter.frequency],q:[m.filter.Q],depth:[m.depth.gain],mix:[[m.dry.gain,x=>1-x],m.wet.gain]};}
@@ -61,7 +63,7 @@ export function createStudioEffects(ctx,scope,types=null){const modules={},node=
     m.dc=node('createBiquadFilter');m.dc.type='highpass';m.dc.frequency.value=24;
     m.tone=node('createBiquadFilter');m.tone.type='lowpass';m.tone.Q.value=butterQ(ctx,.5);
     m.dry=node('createGain');m.wet=node('createGain');m.level=node('createGain');
-    join(m.input,m.shaper);m.cal=calibrationStage(ctx,node,m.shaper,m.dc);join(m.dc,m.tone);join(m.tone,m.wet);
+    join(addCircuit(ctx,node,scope,m,{from:m.input,to:m.dc,mode:'4x'}),m.shaper);m.cal=calibrationStage(ctx,node,m.shaper,m.dc);join(m.dc,m.tone);join(m.tone,m.wet);
     alignDry(m,'4x');join(m.dry,m.output);join(m.wet,m.level);join(m.level,m.output);
   }
   if(id==='voxdoubler'){
@@ -92,6 +94,7 @@ export function createStudioEffects(ctx,scope,types=null){const modules={},node=
   if(id==='alterdouble'){m.bindings.rate=m.voices.map(v=>[v.lfo.frequency,x=>x*(v.sign>0?1.17:1)]);m.bindings.width=m.voices.map(v=>[v.pan.pan,x=>x*v.sign]);}
   if(id==='voxlevel'){delete m.bindings.threshold;m.bindings.peakThreshold=[m.comp.threshold];m.bindings.levelThreshold=[m.second.threshold];m.bindings.peakAttack=[[m.comp.attack,x=>x/1000]];m.bindings.character=[[m.comp.model,x=>Math.round(x)?1:0],[m.second.model,x=>Math.round(x)?2:0]];}
 
+  if(m.circuit)m.bindings.circuit=circuitBindings(ctx,m);
  }
  return modules;
 }
@@ -102,7 +105,7 @@ export function syncStudioEffect(ctx,id,m,s,bpm,now,initial,inputChannels=1){con
  if(['circuitbus','vectorcomp','voxlevel'].includes(id)){set(m.comp.threshold,id==='voxlevel'?s.peakThreshold:s.threshold);set(m.comp.ratio,id==='voxlevel'?6:s.ratio);set(m.comp.attack,id==='voxlevel'?(Number.isFinite(s.peakAttack)?s.peakAttack:2)/1000:s.attack/1000);set(m.comp.release,id==='voxlevel'?.08:s.release/1000);set(m.comp.knee,id==='voxlevel'?3:s.knee);if(id==='vectorcomp'||id==='circuitbus')m.comp.model.setValueAtTime(Math.round(s.character??0),now);
   // VOX LEVEL Classique: FET peak stage into an optical phrase stage (AE.07 characters).
   if(id==='voxlevel'){const classic=Math.round(s.character??0)===1;set(m.comp.model,classic?1:0);set(m.second.model,classic?2:0);}if(m.second){/* The leveler gives back its average reduction (autoGain:false keeps the bare transfer curve, used by the DSP tests). */for(const stage of [m.comp,m.second])if(stage.autoGain)stage.autoGain.value=s.autoGain===false?0:1;set(m.second.threshold,s.levelThreshold);set(m.second.ratio,s.ratio);set(m.second.attack,.025);set(m.second.release,s.release/1000);set(m.second.knee,12);}set(m.dry.gain,1-s.mix);set(m.wet.gain,s.mix);set(m.level.gain,db(s.output));}
- if(id==='circuitcolor'){m.shaper.curve=circuitColorCurve(s.drive,s.bias);if(m.cal)set(m.cal.gain,calibrationGain(m.shaper.curve));set(m.tone.frequency,s.tone);set(m.dry.gain,1-s.mix);set(m.wet.gain,s.mix);set(m.level.gain,db(s.output));}
+ if(id==='circuitcolor'){syncCircuit(ctx,m,s,set,now,{driveDb:s.drive,bias:s.bias});m.shaper.curve=circuitColorCurve(s.drive,s.bias);if(m.cal)set(m.cal.gain,calibrationGain(m.shaper.curve));set(m.tone.frequency,s.tone);set(m.dry.gain,1-s.mix);set(m.wet.gain,s.mix);set(m.level.gain,db(s.output));}
  if(id==='alterdouble'){set(m.hp.frequency,s.focus);set(m.dry.gain,1-s.mix);set(m.wet.gain,s.mix*.5);for(const v of m.voices){const p=alterDoubleVoice(s,v.sign);set(v.delay.delayTime,p.delay);set(v.lfo.frequency,p.rate);set(v.depth.gain,p.depth);set(v.pan.pan,p.pan);}}
  if(id==='alterecho'){set(m.delay.delayTime,alterEchoSeconds(s.beats,bpm));set(m.feedback.gain,s.feedback);set(m.tone.frequency,s.tone);set(m.wet.gain,s.mix);m.control.curve=alterEchoCurve(s.duck);}
  if(id==='alterfilter'){set(m.filter.frequency,s.cutoff);set(m.filter.Q,s.q);set(m.lfo.frequency,alterFilterRate(bpm,s.beats));set(m.depth.gain,s.depth);set(m.dry.gain,1-s.mix);set(m.wet.gain,s.mix);}
@@ -123,7 +126,7 @@ export function syncStudioEffect(ctx,id,m,s,bpm,now,initial,inputChannels=1){con
    set(m.dry.gain,s.enabled===false?1:1-s.mix);set(m.wet.gain,s.enabled===false?0:s.mix);
  }
  if(id==='voxwarm'){
-   m.shaper.curve=voxWarmCurve(s.drive,s.bias);if(m.cal)set(m.cal.gain,calibrationGain(m.shaper.curve));
+   syncCircuit(ctx,m,s,set,now,{driveDb:s.drive,bias:((s.bias??0)+1)/2});m.shaper.curve=voxWarmCurve(s.drive,s.bias);if(m.cal)set(m.cal.gain,calibrationGain(m.shaper.curve));
    set(m.tone.frequency,Math.min(s.tone,ctx.sampleRate*.45));set(m.dry.gain,s.enabled===false?1:1-s.mix);set(m.wet.gain,s.enabled===false?0:s.mix);set(m.level.gain,db(s.output));
  }
  if(id==='voxdoubler'){
