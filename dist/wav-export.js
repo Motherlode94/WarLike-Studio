@@ -1,6 +1,7 @@
 // Encode the completed Web Audio render in bounded blocks. The DSP graph is
 // rendered once: delays, reverbs and compressor state never restart at a seam.
 import {encodeWav} from './wav.js?v=0.14.0';
+import {seededTpdf} from './export-certification.js';
 
 const BLOCK_FRAMES=32768;
 const yieldTask=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -17,7 +18,7 @@ export function wavExportInfo(buffer,{bits=16}={}){
 
 export async function* wavExportChunks(buffer,{bits=16,dither=false,signal,onProgress}={}){
   const info=wavExportInfo(buffer,{bits});checkAbort(signal);
-  const channels=Array.from({length:info.channels},(_,c)=>buffer.getChannelData(c));
+  const channels=Array.from({length:info.channels},(_,c)=>buffer.getChannelData(c)),rng=dither?seededTpdf():null;
   if(channels.some(channel=>!channel||channel.length<info.frames))throw Error('Canal audio incomplet.');
   // Reuse the existing encoder for exact PCM/dither/float compatibility. A
   // zero-frame buffer supplies the header without allocating the full WAV.
@@ -27,7 +28,7 @@ export async function* wavExportChunks(buffer,{bits=16,dither=false,signal,onPro
   for(let start=0;start<info.frames;start+=BLOCK_FRAMES){
     checkAbort(signal);
     const end=Math.min(start+BLOCK_FRAMES,info.frames);
-    const block=encodeWav({numberOfChannels:info.channels,length:end-start,sampleRate:info.rate,getChannelData:c=>channels[c].subarray(start,end)},{bits,dither});
+    const block=encodeWav({numberOfChannels:info.channels,length:end-start,sampleRate:info.rate,getChannelData:c=>channels[c].subarray(start,end)},{bits,dither,rng});
     yield new Uint8Array(block,44);
     onProgress?.({frames:end,totalFrames:info.frames,bytes:44+end*info.channels*(bits/8),totalBytes:info.bytes});
     // Release the UI thread so progress, cancellation and other tabs stay live.

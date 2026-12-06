@@ -1,10 +1,13 @@
+import {seededTpdf} from './export-certification.js';
 const clip=x=>Math.max(-1,Math.min(1,x));
-export function encodeWav(buffer,{bits=16,dither=false}={}){
+// AE.20: TPDF dither from a seeded source (export-certification.js), so a dithered export is reproducible.
+export function encodeWav(buffer,{bits=16,dither=false,rng=null}={}){
+  const tpdf=dither&&bits!==32?(rng||seededTpdf()):null;
   if(![16,24,32].includes(bits))throw Error('Résolution WAV invalide.');const channels=buffer.numberOfChannels,n=buffer.length,bytes=bits/8,size=n*channels*bytes;
   if(size>0xffffffff-36)throw Error('Le fichier dépasse la limite WAV de 4 Go.');const array=new ArrayBuffer(44+size),v=new DataView(array),str=(i,s)=>[...s].forEach((c,j)=>v.setUint8(i+j,c.charCodeAt(0)));
   str(0,'RIFF');v.setUint32(4,36+size,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,bits===32?3:1,true);v.setUint16(22,channels,true);v.setUint32(24,buffer.sampleRate,true);v.setUint32(28,buffer.sampleRate*channels*bytes,true);v.setUint16(32,channels*bytes,true);v.setUint16(34,bits,true);str(36,'data');v.setUint32(40,size,true);
   const data=Array.from({length:channels},(_,c)=>buffer.getChannelData(c));let offset=44;
-  for(let i=0;i<n;i++)for(let c=0;c<channels;c++){let x=Number.isFinite(data[c][i])?data[c][i]:0;if(bits===32)v.setFloat32(offset,x,true);else{const scale=2**(bits-1);if(dither)x+=(Math.random()-Math.random())/scale;const value=Math.round(clip(x)*(x<0?scale:scale-1));if(bits===16)v.setInt16(offset,value,true);else{v.setUint8(offset,value&255);v.setUint8(offset+1,(value>>8)&255);v.setUint8(offset+2,(value>>16)&255);}}offset+=bytes;}
+  for(let i=0;i<n;i++)for(let c=0;c<channels;c++){let x=Number.isFinite(data[c][i])?data[c][i]:0;if(bits===32)v.setFloat32(offset,x,true);else{const scale=2**(bits-1);if(tpdf)x+=tpdf()/scale;const value=Math.round(clip(x)*(x<0?scale:scale-1));if(bits===16)v.setInt16(offset,value,true);else{v.setUint8(offset,value&255);v.setUint8(offset+1,(value>>8)&255);v.setUint8(offset+2,(value>>16)&255);}}offset+=bytes;}
   return array;
 }
 let crcTable;
