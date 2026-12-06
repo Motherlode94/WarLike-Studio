@@ -1,3 +1,4 @@
+import {defaultTrackVolume} from './track-volume.js';
 import {setDemoPlaybackLevel} from './demo-playback-level.js';
 import {COMPOSITION_TEMPLATES,COMPOSITION_STYLES,createStudioComposition} from './studio-compositions.js';
 import {EXPANSION_INSTRUMENTS} from './wl-expansion.js';
@@ -47,7 +48,8 @@ export const SESSION_TEMPLATES=[
 ];
 export function createContentTrack(type,presetIndex=0){
   const def=INSTRUMENTS[type];if(!def)throw new Error('Instrument inconnu.');
-  const track={id:id(),name:def.name+(type==='bass'?' · 808':''),type,color:def.color,volume:({exo:-8,drums:-8,bass:-12,keys:-17,pad:-22,lead:-20,pluck:-18})[type]??-8,pan:0,mute:false,solo:false,clips:[]};
+  const volume=defaultTrackVolume(type);
+  const track={id:id(),name:def.name+(type==='bass'?' · 808':''),type,color:def.color,volume,initialVolume:volume,pan:0,mute:false,solo:false,clips:[]};
   ensurePlugins(track);applyFactoryPreset(track,'instrument',presetIndex);Object.assign(track.instrument,NEW_TRACK_FEEL[type]||{});return track;
 }
 export function createContentClip(type,name,start=0,length=2,grooveId='trap-night'){

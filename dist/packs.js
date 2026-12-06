@@ -33,7 +33,7 @@ export const PACK_EFFECTS={
     {key:'response',name:'Response',min:5,max:100,step:1,default:18,unit:'ms'},{key:'keyFilter',name:'Key filter',min:20,max:2000,step:5,default:20,unit:'Hz'}]},
   sibil:{name:'SIBIL',subtitle:'DYNAMIC DE-ESSER',pack:'vocal',color:'#88b8bf',defaultEnabled:false,description:'Atténuation dynamique d’une bande aiguë : Frequency cible les sifflantes, Threshold déclenche le traitement, Range limite la réduction.',controls:[
     {key:'frequency',name:'Frequency',min:3000,max:10000,step:100,default:6500,unit:'Hz'},
-    {key:'threshold',name:'Threshold',min:-48,max:-6,step:1,default:-24,unit:'dB'},
+    {key:'threshold',name:'Threshold',min:-48,max:-6,step:1,default:-32,unit:'dB'},
     {key:'range',name:'Range',min:0,max:18,step:.5,default:8,unit:'dB'},
     {key:'mix',name:'Mix',min:0,max:1,step:.01,default:1,unit:'%'}]},
   ember:{name:'EMBER',subtitle:'CHARACTER SATURATOR',pack:'motion',color:'#cd9a7d',defaultEnabled:false,description:'Saturation asymétrique originale. Character fait varier la forme, Tone adoucit l’aigu, Mix et Output dosent le grain et le niveau.',controls:[
