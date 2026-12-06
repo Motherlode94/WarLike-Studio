@@ -17,6 +17,7 @@ import {playWLVocal} from './wl-vocal-voices.js';
 import {loadRecordedDrumKit,playRecordedDrum} from './recorded-drum-kits.js';
 import {instrumentVoice} from './instrument-voices.js';
 import {prepareStudioContext} from './studio-pack-audio.js?v=0.14.0';
+import {createReverbStage,syncAlgoReverb,disposeReverbStage} from './reverb-audio.js';
 import {samplerVoice} from './sampler.js?v=0.14.0';
 import {ACOUSTIC_INSTRUMENTS} from './acoustic.js?v=0.14.0';
 import {loadAcousticBank,acousticVoice} from './acoustic-audio.js?v=0.14.0';
@@ -120,7 +121,7 @@ export class AudioEngine {
     this.sync(); return this.ctx;
   }
   disposeChannel(ch){
-    ch.compressor?.dispose();ch.pack?.dispose();for(const child of ch.instanceChannels?.values()||[])this.disposeChannel(child);
+    ch.compressor?.dispose();ch.pack?.dispose();disposeReverbStage(ch.auraAlgo);ch.auraAlgo=null;for(const child of ch.instanceChannels?.values()||[])this.disposeChannel(child);
     for(const stage of Object.values(ch.stages||{}))for(const node of [stage.input,stage.output])try{node.disconnect();}catch{}
     for(const send of ch.sendNodes?.values()||[])for(const node of [send.gain,send.delay])try{node.disconnect();}catch{}
     for(const node of Object.values(ch))if(node&&typeof node.disconnect==='function')try{node.disconnect();}catch{}
@@ -147,7 +148,7 @@ export class AudioEngine {
     drive.oversample='2x';highpass.type='highpass';highpass.Q.value=butterQ(ctx,.5);
     // The impulse is loaded by syncEffects only while AURA is audible: an idle convolver costs nothing.
     filter.type='lowpass'; filter.frequency.value=tr.tone??18000; filter.Q.value=butterQ(ctx,.5);
-    const compInput=ctx.createGain(),echoInput=ctx.createGain(),echoOutput=ctx.createGain(),auraInput=ctx.createGain(),auraOutput=ctx.createGain();
+    const compInput=ctx.createGain(),echoInput=ctx.createGain(),echoOutput=ctx.createGain(),auraInput=ctx.createGain(),auraOutput=ctx.createGain(),auraClassic=ctx.createGain();
     // Added controls (neutral defaults keep older projects identical): COLOR tone, ECHO tone, AURA pre-delay/tone.
     const colorTone=ctx.createBiquadFilter(),echoTone=ctx.createBiquadFilter(),auraPreDelay=ctx.createDelay(.25),auraTone=ctx.createBiquadFilter();
     for(const f of [colorTone,echoTone,auraTone]){f.type='lowpass';f.frequency.value=ctx.sampleRate/2;f.Q.value=butterQ(ctx,Math.SQRT1_2);}
@@ -163,11 +164,11 @@ export class AudioEngine {
     if(meterSplitter){gain.connect(meterSplitter);meterLeft.fftSize=meterRight.fftSize=256;meterSplitter.connect(meterLeft,0);meterSplitter.connect(meterRight,1);}
     gain.gain.value=this.audible(tr)?dbGain(tr.volume):0; pan.pan.value=tr.pan;
     echoInput.connect(echoOutput);echoInput.connect(send);send.connect(delay);delay.connect(echoTone);echoTone.connect(feedback);feedback.connect(delay);echoTone.connect(echoOutput);
-    auraInput.connect(auraOutput);auraInput.connect(space);space.connect(auraPreDelay);auraPreDelay.connect(reverb);reverb.connect(auraTone);auraTone.connect(auraOutput);
+    auraInput.connect(auraOutput);auraInput.connect(space);space.connect(auraPreDelay);auraPreDelay.connect(reverb);reverb.connect(auraClassic);auraClassic.connect(auraTone);auraTone.connect(auraOutput);
     delay.delayTime.value=60/this.getProject().bpm*(tr.effects?.echo?.division??.75); send.gain.value=tr.delay||0; feedback.gain.value=.3; analyser.fftSize=128;
     // GLUE external side-chain (Pro Tools Key Input): source → Key HPF → Key LPF → compressor input 1.
     const keyHP=ctx.createBiquadFilter(),keyLP=ctx.createBiquadFilter(),keyListen=ctx.createGain();keyHP.type='highpass';keyHP.frequency.value=0;keyHP.Q.value=butterQ(ctx,Math.SQRT1_2);keyLP.type='lowpass';keyLP.frequency.value=ctx.sampleRate/2;keyLP.Q.value=butterQ(ctx,Math.SQRT1_2);keyListen.gain.value=0;keyHP.connect(keyLP);keyLP.connect(keyListen);keyListen.connect(makeup);
-    const ch={colorCal,keyHP,keyLP,keyListen,keySource:null,auraDecay:undefined,colorTone,echoTone,auraPreDelay,auraTone,reverb,input,filter,pan,trim,gain,analyser,meterSplitter,meterLeft,meterRight,send,delay,feedback,drive,highpass,space,eqLow,eqMid,eqHigh,compressor,makeup,colorDry,colorWet,colorOut,compressDry,compressWet,compressDelay,pack,packSignature:packTypes(tr).join(','),instanceChannels:new Map(),sendNodes:new Map(),routeDelay:ctx.createDelay(1),stages:{...pack.modules,color:{input:colorInput,output:colorOut},sculpt:{input:highpass,output:filter},prism:{input:eqLow,output:eqHigh},glue:{input:compInput,output:makeup},echo:{input:echoInput,output:echoOutput},aura:{input:auraInput,output:auraOutput}}};this.syncEffects(ch,tr,ctx.currentTime,true);return ch;
+    const ch={colorCal,keyHP,keyLP,keyListen,keySource:null,auraDecay:undefined,colorTone,echoTone,auraPreDelay,auraTone,reverb,auraClassic,auraAlgo:null,input,filter,pan,trim,gain,analyser,meterSplitter,meterLeft,meterRight,send,delay,feedback,drive,highpass,space,eqLow,eqMid,eqHigh,compressor,makeup,colorDry,colorWet,colorOut,compressDry,compressWet,compressDelay,pack,packSignature:packTypes(tr).join(','),instanceChannels:new Map(),sendNodes:new Map(),routeDelay:ctx.createDelay(1),stages:{...pack.modules,color:{input:colorInput,output:colorOut},sculpt:{input:highpass,output:filter},prism:{input:eqLow,output:eqHigh},glue:{input:compInput,output:makeup},echo:{input:echoInput,output:echoOutput},aura:{input:auraInput,output:auraOutput}}};this.syncEffects(ch,tr,ctx.currentTime,true);return ch;
   }
   impulse(ctx,decay=1.8) {
     // One cached impulse per context and decay (0.1 s steps). 1.8 s is the historical AURA tail.
@@ -205,13 +206,18 @@ export class AudioEngine {
     // CPU: every channel owns a convolution reverb. With AURA off its output was only muted, yet the browser
     // still convolved every track with a 1.8 s stereo impulse (21 channels in a vocal demo = audio dropouts,
     // heard as crackles). Load the impulse only while the reverb is audible; release it after the wet fade.
-    const auraOn=e.aura.enabled&&e.aura.mix>0;
+    // AE.12 type: 0 Classique (the convolver, unchanged); another type runs the algorithmic reverb instead.
+    const auraType=Math.round(e.aura.type??0);
+    if(auraType>0&&!ch.auraAlgo){ch.auraAlgo=createReverbStage(ch.input.context);if(ch.auraAlgo){ch.auraPreDelay.connect(ch.auraAlgo.worklet);ch.auraAlgo.trim.connect(ch.auraTone);}}
+    const algoType=syncAlgoReverb(ch.auraAlgo,'aura',auraType,e.aura.decay??1.8,ch.input.context.currentTime);
+    ch.auraClassic.gain.setValueAtTime(algoType>0?0:1,ch.input.context.currentTime);
+    const auraOn=e.aura.enabled&&e.aura.mix>0&&algoType===0;
     if(auraOn){
      clearTimeout(ch.auraRelease);ch.auraRelease=0;
      const decay=Math.round(Math.min(6,Math.max(.4,e.aura.decay??1.8))*10)/10;
      if(ch.auraDecay!==decay){ch.auraDecay=decay;ch.reverb.buffer=this.impulse(ch.input.context,decay);}
     }else if(ch.auraDecay!==undefined&&!ch.auraRelease){
-     const release=()=>{ch.auraRelease=0;if(!(tr.effects?.aura?.enabled&&tr.effects.aura.mix>0)){ch.reverb.buffer=null;ch.auraDecay=undefined;}};
+     const release=()=>{ch.auraRelease=0;if(!(tr.effects?.aura?.enabled&&tr.effects.aura.mix>0&&Math.round(tr.effects.aura.type??0)===0)){ch.reverb.buffer=null;ch.auraDecay=undefined;}};
      // Offline renders have no wall clock to wait on: the wet gain is already 0, release at once.
      if(initial||typeof setTimeout!=='function')release();else ch.auraRelease=setTimeout(release,400);
     }

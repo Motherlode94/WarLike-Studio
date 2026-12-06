@@ -12,7 +12,7 @@ try{
   await chooseFolderPreset(page.locator('[data-picker-preset="'+id+'"]').first());await page.locator('#modal').waitFor({state:'hidden'});
  }
  const master=page.locator('#masteringView');
- for(const [id,count] of [['exostrip',10],['exofocus',7],['exoair',4],['exospace',6]]){
+ for(const [id,count] of [['exostrip',10],['exofocus',7],['exoair',4],['exospace',7]]){
   await selectMasterModule(page,id);
   const module=master.locator('.master-module').filter({has:page.locator('[data-master-power="'+id+'"]')});
   assert.equal(await module.locator('[data-master-param]').count(),count);assert.ok(await module.locator('.exo-suite-presets').isVisible());
