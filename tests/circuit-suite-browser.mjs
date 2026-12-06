@@ -29,9 +29,9 @@ try{
  await page.setViewportSize({width:390,height:844});
  // The layout re-renders after the resize: wait until the module is laid out and stable before measuring
  // (boundingBox() returns null while the element is momentarily detached or hidden).
- await color.waitFor({state:'visible'});await color.scrollIntoViewIfNeeded();
- // Re-query on every poll: the re-render replaces the element.
- const mobileWidth=await page.waitForFunction(()=>{const el=document.querySelector('#masteringView .circuit-color-hardware'),r=el?.getBoundingClientRect();if(!r||!r.width)return false;const prev=window.__circuitMobileWidth;window.__circuitMobileWidth=r.width;return prev===r.width?r.width:false;},null,{polling:150,timeout:15000});
+ // Re-query, and scroll, on every poll: the re-render can replace the element between two Playwright calls
+ // (a locator scroll then failed with "Element is not attached to the DOM" on a loaded runner).
+ const mobileWidth=await page.waitForFunction(()=>{const el=document.querySelector('#masteringView .circuit-color-hardware');el?.scrollIntoView({block:'nearest'});const r=el?.getBoundingClientRect();if(!r||!r.width)return false;const prev=window.__circuitMobileWidth;window.__circuitMobileWidth=r.width;return prev===r.width?r.width:false;},null,{polling:150,timeout:15000});
  assert.ok(await mobileWidth.jsonValue()<=390);await page.screenshot({path:'artifacts/circuit-suite/mobile.png'});
  assert.deepEqual(errors,[]);console.log('PASS: three live CIRCUIT surfaces, factory picker, user preset, chain order, project persistence, four themes and mobile');
 }finally{await browser.close();}
