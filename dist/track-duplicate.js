@@ -9,10 +9,15 @@ export function duplicateTrack(project,trackId,idFactory){
  if(tracks.length>=MAX_TRACKS)throw Error('La session est limitée à '+MAX_TRACKS+' pistes.');
  const source=tracks[index],ids=new Map([[source.id,idFactory()]]);
  const fresh=id=>{if(typeof id==='string'&&id&&!ids.has(id))ids.set(id,idFactory());};
- const walk=t=>{for(const c of t?.clips||[])fresh(c?.id);for(const l of t?.playlists||[]){fresh(l?.id);for(const c of l?.clips||[])fresh(c?.id);}for(const s of t?.sends||[])fresh(s?.id);};
+ // Clip edit groups are local to the clips: a copy must not drag the source's clips along.
+ const clip=c=>{fresh(c?.id);fresh(c?.groupId);};
+ const walk=t=>{for(const c of t?.clips||[])clip(c);for(const l of t?.playlists||[]){fresh(l?.id);for(const c of l?.clips||[])clip(c);}for(const s of t?.sends||[])fresh(s?.id);};
  walk(source);if(source.frozenTrack)walk(source.frozenTrack);
  // Replace the ids as whole JSON strings: media ids (audioId), send targets and outputs are left as they are.
- let json=JSON.stringify(source);for(const [from,to] of ids)json=json.split(JSON.stringify(from)).join(JSON.stringify(to));
+ // Send automation is keyed 'send:<send id>' (automation.js, studio-workflow.js).
+ const sendIds=new Set();for(const t of [source,source.frozenTrack])for(const s of t?.sends||[])if(ids.has(s?.id))sendIds.add(s.id);
+ const swaps=[...ids,...[...sendIds].map(id=>['send:'+id,'send:'+ids.get(id)])];
+ let json=JSON.stringify(source);for(const [from,to] of swaps)json=json.split(JSON.stringify(from)).join(JSON.stringify(to));
  const copy=JSON.parse(json),names=new Set(tracks.map(t=>t.name));
  const base=String(source.name||'Piste').replace(/ · copie(?: \d+)?$/,'');
  let name=base+' · copie';for(let n=2;names.has(name);n++)name=base+' · copie '+n;

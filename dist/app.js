@@ -1046,7 +1046,7 @@ function fitTimeline(){const label=parseInt(getComputedStyle(document.body).getP
 function duplicateTrackAction(id=selectedTrack){
   if(recording||recordFinalizing||micPending)return toast('Termine la prise avant de dupliquer une piste.');
   const source=project.tracks.find(t=>t.id===id);if(!source)return;
-  try{checkpoint();const copy=duplicateTrack(project,id,uid);selectedTrack=copy.id;selectedClip=copy.clips[0]?.id||null;changed(true);toast(source.name+' dupliquée : '+copy.name+'.');}
+  try{checkpoint();const copy=duplicateTrack(project,id,uid);changed(true);selectTrack(copy.id,copy.clips[0]?.id||null);toast(source.name+' dupliquée : '+copy.name+'.');}
   catch(error){toast(error.message);}
 }
 function addTrack(type,recordCheckpoint=true){
