@@ -36,6 +36,16 @@ try{
   out.automated=await render({revision:7,pan:0,stereo:true,automate:[0,1]});
   out.legacyColored=await render({revision:6,pan:1,stereo:true,console:{model:1,drive:0}});
   out.newColored=await render({revision:7,pan:0,stereo:true,console:{model:1,drive:12}});
+  // Choosing a color while an older session plays: only the pan stage is swapped, the playing source goes on.
+  {const length=RATE/2,ctx=new OfflineAudioContext(2,length,RATE);await prepareStudioContext(ctx);
+   const p=emptyProject();p.dspRevision=6;p.masterVolume=0;const tr=p.tracks[0];tr.volume=0;tr.pan=.5;tr.inserts=[];
+   const engine=new AudioEngine(()=>p,()=>new Map()),graph=engine.buildGraph(ctx,{captureId:tr.id}),ch=graph.channels.get(tr.id);engine.ctx=ctx;engine.master=graph.master;
+   const buf=ctx.createBuffer(1,length,RATE),d=buf.getChannelData(0);for(let i=0;i<length;i++)d[i]=.125*Math.sin(2*Math.PI*1000*i/RATE);
+   const src=ctx.createBufferSource();src.buffer=buf;src.connect(ch.input);src.start();const input=ch.input,before=ch.pan.constructor.name;
+   ctx.suspend(.25).then(()=>{p.console={model:1,drive:0};engine.swapPanStage(ch,tr);ctx.resume();});
+   const o=await ctx.startRendering(),y=o.getChannelData(1),rms=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=y[i]*y[i];return Math.sqrt(s/(b-a));};
+   out.swap={before,after:ch.pan.consoleStrip?'console':ch.pan.constructor.name,sameInput:ch.input===input,beforeDb:+(20*Math.log10(rms(RATE*.1,RATE*.2))).toFixed(2),afterDb:+(20*Math.log10(rms(RATE*.35,RATE*.45))).toFixed(2)};
+   for(const c of graph.channels.values())engine.disposeChannel(c);}
   for(const v of Object.values(out))if(v&&typeof v==='object'){delete v.l;delete v.r;}
   out.plainH2=newCentre.h2;
   return out;
@@ -50,6 +60,7 @@ try{
  assert.ok(Math.abs(r.automated.left)<.02&&r.automated.lateLeft<-100&&Math.abs(r.automated.lateRight)<.02,'pan automation drives the strip');
  assert.equal(r.legacyColored.kind,'console');assert.ok(Math.abs(r.legacyColored.right-6.02)<.05,'a color in an older session keeps its pan law');
  assert.ok(r.newColored.h2>-60&&r.plainH2<-120,'Britannique at +12 dB drive adds second harmonic ('+r.newColored.h2+' dB)');assert.ok(Math.abs(r.newColored.left)<.15,'level kept ('+r.newColored.left+' dB)');
+ assert.deepEqual([r.swap.before,r.swap.after,r.swap.sameInput],['StereoPannerNode','console',true],'only the pan stage is swapped');assert.ok(Math.abs(r.swap.afterDb-r.swap.beforeDb)<.05,'the playing source goes on at the same level ('+r.swap.beforeDb+' → '+r.swap.afterDb+' dB)');
  // UI: the console on the master strip, saved with the session; a new session uses the balance law.
  await page.locator('[data-session-tab="create"]').click();await page.locator('#libraryNew').click();await page.locator('#modal').waitFor({state:'hidden'});
  await page.locator('[data-view="mixer"]').click();await page.locator('#mixerView .mixer-master [data-console-open]').click();const strip=page.locator('#mixerView .mixer-master [data-console]');await strip.waitFor();

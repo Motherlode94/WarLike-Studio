@@ -132,6 +132,15 @@ export class AudioEngine {
     if(this.wantsConsoleStrip(ctx,master))try{return createConsoleStrip(ctx,{pan:tr.pan,revision:ctx.__dspRevision||this.getProject().dspRevision,settings:this.getProject().console});}catch{}
     return ctx.createStereoPanner();
   }
+  // Only the pan stage is replaced: the channel input, its inserts and every playing source stay connected.
+  swapPanStage(ch,tr){
+    const old=ch.pan,next=this.panStage(this.ctx,tr,this.master);if(!!next.consoleStrip===!!old.consoleStrip)return;
+    next.pan.value=old.pan.value;
+    if(ch.effectsOutput){try{ch.effectsOutput.disconnect(old);}catch{}ch.effectsOutput.connect(next);}
+    try{old.disconnect();}catch{}next.connect(ch.trim);
+    for(const send of ch.sendNodes?.values()||[])if(send.source===old){send.source=next;next.connect(send.gain);}
+    ch.pan=next;disposeConsoleStrip(old);
+  }
   disposeChannel(ch){
     disposeConsoleStrip(ch.pan);
     ch.compressor?.dispose();ch.pack?.dispose();disposeReverbStage(ch.auraAlgo);ch.auraAlgo=null;for(const child of ch.instanceChannels?.values()||[])this.disposeChannel(child);
@@ -328,7 +337,7 @@ export class AudioEngine {
     const active=new Set(this.getProject().tracks.map(track=>track.id));for(const [id,channel] of this.channels)if(!active.has(id)){this.disposeChannel(channel);this.channels.delete(id);this.graph.routeSignature=null;}
     for(const tr of this.getProject().tracks) {
       // AE.18: choosing a console color in an older session swaps the pan stage for the console strip.
-      {const old=this.channels.get(tr.id);if(old&&!!old.pan.consoleStrip!==this.wantsConsoleStrip(this.ctx,this.master)){this.disposeChannel(old);try{old.input.disconnect();old.gain.disconnect();old.analyser.disconnect();old.routeDelay?.disconnect();}catch{}this.channels.delete(tr.id);this.graph.routeSignature=null;}}
+      {const old=this.channels.get(tr.id);if(old&&!!old.pan.consoleStrip!==this.wantsConsoleStrip(this.ctx,this.master))this.swapPanStage(old,tr);}
       if(!this.channels.has(tr.id))this.channels.set(tr.id,this.makeChannel(this.ctx,tr,this.master));
       const ch=this.channels.get(tr.id);
       if(ch.pan.consoleStrip){syncConsoleStrip(ch.pan,this.getProject().console,now);ch.pan.parameters.get('law').setValueAtTime(consoleLaw(rev),now);}
