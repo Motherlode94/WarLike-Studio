@@ -23,7 +23,8 @@ export async function prepareStudioContext(ctx){await measureOversamplingLatency
  ctx.audioWorklet.addModule(new URL('./vector-limit-worklet.js',import.meta.url)),
  ctx.audioWorklet.addModule(new URL('./compressor-worklet.js',import.meta.url)),
  ctx.audioWorklet.addModule(new URL('./forge-worklet.js',import.meta.url)),
- ctx.audioWorklet.addModule(new URL('./analog-circuit-worklet.js',import.meta.url))
+ ctx.audioWorklet.addModule(new URL('./analog-circuit-worklet.js',import.meta.url)),
+ ctx.audioWorklet.addModule(new URL('./reverb-worklet.js',import.meta.url))
  ]).catch(error=>{prepared.delete(ctx);throw error;});prepared.set(ctx,task);}await prepared.get(ctx);}
 export function createStudioEffects(ctx,scope,types=null){const modules={},node=(kind,...args)=>scope.node(kind,...args),join=(a,b)=>a.connect(b),
  // Dry path beside an oversampled shaper: delayed like the shaped path since DSP revision 4 (no comb filter).

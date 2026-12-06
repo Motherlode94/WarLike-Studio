@@ -1,7 +1,9 @@
 import {exoSpaceEnvelope,exoSpaceLayout} from './exo-space-model.js';
 import {hardwarePresetBank,applyHardwarePreset,mountHardwareMasterPresets} from './hardware-presets.js';
 export const isExoSpace=id=>id==='exospace';
-export const EXO_SPACE_BANKS=Object.freeze([['01 / TIME',['predelay','decay']],['02 / SPACE',['damping','width']],['03 / OUTPUT',['mix','output']]]);
+// AE.12 type names shown in the readout (Classique keeps its original text).
+const SPACE_TYPES=['CLASSIQUE','SALLE','CHAMBRE','PLAQUE','RESSORT'];
+export const EXO_SPACE_BANKS=Object.freeze([['01 / TIME',['type','predelay','decay']],['02 / SPACE',['damping','width']],['03 / OUTPUT',['mix','output']]]);
 export function exoSpacePresetBank(id,definition,factory,storage){return isExoSpace(id)?hardwarePresetBank(id,definition,factory,storage):[];}
 export function applyExoSpacePreset(state,id,definition,preset){if(!isExoSpace(id))throw Error('Module hors EXO SPACE');return applyHardwarePreset(state,id,definition,preset);}
 export function mountExoSpacePresets(root,options){return mountHardwareMasterPresets(root,{...options,faceSelector:'.exo-space-hardware',collection:'EXO',sectionClass:'exo-space-presets',saveAttribute:'data-exo-space-save'});}
@@ -10,7 +12,7 @@ function graph(){return '<svg viewBox="0 0 360 164" role="img" aria-label="Envel
 export function mountExoSpace(root,{state,master=false}){
  const params=root.querySelector(master?'.master-module-params':'.plugin-window-params');if(!params||root.querySelector('.exo-space-hardware'))return;
  const nodes=[...params.querySelectorAll('.param')],byKey=new Map(nodes.map(n=>{const i=n.querySelector('input');return [(i?.dataset.param||i?.dataset.masterParam||'').split('.').at(-1),n];}));
- if(nodes.length!==6||EXO_SPACE_BANKS.flatMap(([,ks])=>ks).some(k=>!byKey.has(k)))return;
+ if(nodes.length!==7||EXO_SPACE_BANKS.flatMap(([,ks])=>ks).some(k=>!byKey.has(k)))return;
  const surface=document.createElement('section');surface.className='exo-space-hardware';surface.setAttribute('aria-label','EXO SPACE Stereo Convolution Hardware');
  surface.innerHTML='<header class="exo-space-brand"><small>WARLIKE / EXO COLLECTION</small><strong>SPACE 01</strong><small>STEREO CONVOLUTION</small></header><div class="exo-space-display">'+graph()+'<div class="exo-space-readouts"><output data-space-time></output><output data-space-damping></output><output data-space-status></output></div><div class="exo-space-readouts"><output data-space-width></output><output data-space-mix></output></div><small>Enveloppe théorique de génération IR, avant normalisation, filtrage et mix. Durée de buffer, pas une mesure de RT60.</small></div><footer>PRE-DELAY · GENERATED STEREO IR · DAMPING · OUTPUT</footer>';
  params.before(surface);surface.querySelector('footer').before(params);params.classList.add('exo-space-controls');
@@ -20,6 +22,6 @@ function paint(face){const e=active.get(face),s=e?.state();if(!s)return;const si
  const samples=[0,Math.min(n,Math.round(rate*.006)),...Array.from({length:160},(_,i)=>Math.round(n*(i+1)/160))].sort((a,b)=>a-b);
  const d=samples.map((i,j)=>(j?'L':'M')+x(v.preMs+i/rate*1000,end).toFixed(2)+' '+(122-exoSpaceEnvelope(i,n,rate)*100).toFixed(2)).join('');
  face.querySelector('[data-space-envelope]').setAttribute('d',d);face.querySelector('[data-space-pre]').setAttribute('d','M'+x(v.preMs,end)+' 18V122');face.querySelector('[data-space-end]').setAttribute('d','M'+x(v.endMs,end)+' 18V122');face.querySelector('[data-space-axis]').textContent=(end/1000).toFixed(2)+' s';
- face.querySelector('[data-space-time]').textContent='PRE '+s.predelay+' ms · IR '+s.decay.toFixed(1)+' s';face.querySelector('[data-space-damping]').textContent='DAMP '+(s.damping/1000).toFixed(1)+' kHz';face.querySelector('[data-space-width]').textContent='WIDTH '+Math.round(s.width*100)+'%';face.querySelector('[data-space-mix]').textContent='DRY '+Math.round(v.dry*100)+'% / WET '+Math.round(v.wet*100)+'%';face.querySelector('[data-space-status]').textContent=s.enabled===false?'BYPASS':s.mix===0?'DRY':'ACTIVE';
+ {const t=Math.round(s.type??0);face.querySelector('[data-space-time]').textContent=t>0?SPACE_TYPES[t]+' · PRE '+s.predelay+' ms · RT60 '+s.decay.toFixed(1)+' s':'PRE '+s.predelay+' ms · IR '+s.decay.toFixed(1)+' s';}face.querySelector('[data-space-damping]').textContent='DAMP '+(s.damping/1000).toFixed(1)+' kHz';face.querySelector('[data-space-width]').textContent='WIDTH '+Math.round(s.width*100)+'%';face.querySelector('[data-space-mix]').textContent='DRY '+Math.round(v.dry*100)+'% / WET '+Math.round(v.wet*100)+'%';face.querySelector('[data-space-status]').textContent=s.enabled===false?'BYPASS':s.mix===0?'DRY':'ACTIVE';
 }
 export function updateExoSpaceFaces(root=document){root.querySelectorAll('.exo-space-hardware').forEach(paint);}

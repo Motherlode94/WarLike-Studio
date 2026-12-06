@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 const keys=id=>EFFECTS[id].controls.map(c=>c.key);
 
 test('thin core effects gained real controls', ()=>{
-  assert.deepEqual(keys('aura'),['mix','preDelay','decay','tone']);
+  assert.deepEqual(keys('aura'),['mix','preDelay','decay','tone','type']);
   assert.deepEqual(keys('echo'),['mix','feedback','division','tone']);
   assert.deepEqual(keys('sculpt'),['highpass','cutoff','resonance']);
   assert.deepEqual(keys('color'),['drive','mix','output','tone']);
