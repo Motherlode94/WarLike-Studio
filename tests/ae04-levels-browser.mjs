@@ -43,6 +43,10 @@ try{
     let peak=0;for(let c=0;c<2;c++)for(const x of o.getChannelData(c))peak=Math.max(peak,Math.abs(x));return +(20*Math.log10(peak/.25)).toFixed(2);
    }
    out.sway={rev7:await sway(7),rev8:await sway(8)};
+   // Library and preset auditions (straight to the master) hear the same trim as playback.
+   {const ctx=new OfflineAudioContext(2,128,RATE),p8=emptyProject(),e8=new AudioEngine(()=>p8,()=>new Map());e8.ctx=ctx;e8.master=ctx.createGain();
+    const n=e8.previewOutput('hardiambient');out.preview={trimDb:+(20*Math.log10(n.gain.value)).toFixed(2),wantDb:L.instrumentTrimDb('hardiambient',8),reused:e8.previewOutput('hardiambient')===n,drumsDirect:e8.previewOutput('drums')===e8.master};
+    p8.dspRevision=7;out.preview.legacyDirect=e8.previewOutput('hardiambient')===e8.master;}
   }
   return out;
  },measure);
@@ -58,6 +62,7 @@ try{
  assert.ok(Math.abs(r.legacy.keys[0]-r.rows.find(x=>x.type==='keys').single+r.rows.find(x=>x.type==='keys').trim)<.05,'revision 7 keeps the old level of keys');
  assert.ok(r.legacy.bass>0,'revision 7 bass chord still goes over 0 dBFS, as before ('+r.legacy.bass+')');
  assert.ok(r.sway.rev7>5.5,'SWAY revision 7 keeps its law ('+r.sway.rev7+' dB)');assert.ok(Math.abs(r.sway.rev8)<.05,'SWAY revision 8 pans by balance ('+r.sway.rev8+' dB)');
+ assert.equal(r.preview.trimDb,r.preview.wantDb,'auditions hear the trim');assert.ok(r.preview.reused&&r.preview.drumsDirect&&r.preview.legacyDirect,'one node per type; drums and older sessions go straight to the master');
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({spread:+spread.toFixed(1),sway:r.sway,chordLimited:r.rows.filter(x=>x.chord>=CHORD_CEILING_DB-.5).map(x=>x.type+' '+x.single)}));
  console.log('PASS: '+r.rows.length+' instruments aligned (one note '+TARGET_NOTE_DB+' dBFS, chords ≤ '+CHORD_CEILING_DB+' dBFS), revision 7 unchanged, SWAY by balance');

@@ -20,7 +20,7 @@ import {prepareStudioContext} from './studio-pack-audio.js?v=0.14.0';
 import {createReverbStage,syncAlgoReverb,disposeReverbStage} from './reverb-audio.js';
 import {bindImpulseResolver} from './exo-audio.js?v=0.14.0';
 import {usesConsoleStrip,consoleLaw} from './console-dsp.js';
-import {instrumentTrimGain} from './instrument-levels.js';
+import {instrumentTrimGain,instrumentTrimDb} from './instrument-levels.js';
 import {createConsoleStrip,syncConsoleStrip,disposeConsoleStrip} from './console-audio.js';
 import {impulseTailSeconds} from './impulse-file.js';
 import {samplerVoice} from './sampler.js?v=0.14.0';
@@ -581,8 +581,16 @@ export class AudioEngine {
   }
   noteOff(token,immediate=false){const entry=this.liveNotes?.get(token);if(!entry)return;this.liveNotes.delete(token);entry.voice?.stop(immediate);}
   stopLiveNotes(){for(const token of this.liveNotes?.keys()||[])this.noteOff(token,true);for(const voice of this.liveVoicePool||[])voice.stop(true);this.liveVoicePool?.clear();}
-  async preview(type,note=57,trackId=null,velocity=1) {if(this.sessionPreview?.state.status!=='idle')this.stopPreview();if(type==='instrument'){this.onSampleStatus?.({type,error:'Charge un instrument sur cette piste pour jouer les notes.'});return false;}try{await this.init();if(ACOUSTIC_INSTRUMENTS[type])await this.prepareBank(this.ctx,type);const tr=this.getProject().tracks.find(t=>trackId?t.id===trackId:t.type===type);const out=tr?this.channels.get(tr.id).input:this.master;if(Object.hasOwn(DRUM_VOICES,type))this.drum(this.ctx,this.master,type,this.ctx.currentTime,true);else this.synth(this.ctx,out,type,note,this.ctx.currentTime,.6,true,tr?.instrument,velocity,tr?.sampler);}catch(error){this.onSampleStatus?.({type,error:error.message});return false;}}
+  async preview(type,note=57,trackId=null,velocity=1) {if(this.sessionPreview?.state.status!=='idle')this.stopPreview();if(type==='instrument'){this.onSampleStatus?.({type,error:'Charge un instrument sur cette piste pour jouer les notes.'});return false;}try{await this.init();if(ACOUSTIC_INSTRUMENTS[type])await this.prepareBank(this.ctx,type);const tr=this.getProject().tracks.find(t=>trackId?t.id===trackId:t.type===type);const out=tr?this.channels.get(tr.id).input:this.previewOutput(type);if(Object.hasOwn(DRUM_VOICES,type))this.drum(this.ctx,this.master,type,this.ctx.currentTime,true);else this.synth(this.ctx,out,type,note,this.ctx.currentTime,.6,true,tr?.instrument,velocity,tr?.sampler);}catch(error){this.onSampleStatus?.({type,error:error.message});return false;}}
   stopPreview(invalidate=true){if(invalidate){this.previewRequest=(this.previewRequest||0)+1;this.sessionPreview?.stop();}for(const source of this.previewVoices||[]){try{source.stop();}catch{}}this.previewVoices=new Set();}
+  // AE.04: auditions that bypass a track still hear the instrument's trim (revision 8), like playback does.
+  // One gain per instrument type, kept for the context; a preview through a track is trimmed by its channel.
+  previewOutput(type){
+    const db=instrumentTrimDb(type,this.getProject().dspRevision);if(!db||!this.ctx||!this.master)return this.master;
+    const cache=this.previewTrims?.master===this.master?this.previewTrims:(this.previewTrims={master:this.master,nodes:new Map()});
+    let node=cache.nodes.get(type);if(!node){node=this.ctx.createGain();node.connect(this.master);cache.nodes.set(type,node);}
+    node.gain.value=10**(db/20);return node;
+  }
   capturePreview(callback){this.stopPreview(false);const before=new Set(this.voices);callback();this.previewVoices=new Set([...this.voices].filter(source=>!before.has(source)));}
   async previewPreset(type,params){this.stopPreview();const request=this.previewRequest;await this.init();if(ACOUSTIC_INSTRUMENTS[type])await this.prepareBank(this.ctx,type);if(type==='drums'&&isRecordedDrumKit(params?.kit||0))this.recordedDrums=await loadRecordedDrumKit(this.ctx);
    if(request!==this.previewRequest)return;this.capturePreview(()=>{const t=this.ctx.currentTime+.03;if(ACOUSTIC_INSTRUMENTS[type]){const sustained=['violin','cello'].includes(type),melody=['flute','trumpet'].includes(type),notes=melody?[72,74,76,79]:[48,60,64,67];notes.forEach((midi,i)=>this.synth(this.ctx,this.master,type,midi,t+(sustained?0:i*.18),sustained?1.6:melody?.35:.8,true,params,[.45,.65,.8,.95][i]));}else if(type==='exo'){const sd=60/this.getProject().bpm/4,notes=exoArpeggiate([57,60,64].map(midi=>({midi,step:0,len:16,velocity:.8})),16,params);for(const n of notes)this.synth(this.ctx,this.master,'exo',n.midi,t+n.step*sd,n.len*sd,true,params,n.velocity);}else if(type==='drums'){const pattern=DRUM_GROOVES[0].pattern,sd=60/120/4;for(let i=0;i<16;i++)for(const [voice,steps] of Object.entries(pattern))if(steps[i])this.drum(this.ctx,this.master,voice,t+i*sd,true,params);}else{const notes=type==='bass'?[33]:type==='lead'?[69]:type==='pluck'?[69,72,76]:[57,60,64];notes.forEach((midi,i)=>this.synth(this.ctx,this.master,type,midi,t+(type==='pluck'?i*.15:0),type==='pad'?1.4:.55,true,params));}});}
