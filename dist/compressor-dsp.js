@@ -54,18 +54,24 @@ export class StereoCompressor {
   // External side-chain: when a key sample is supplied the detector follows the key (mono peak),
   // the audio path is unchanged. Without a key the detector follows the input as before.
   const key=this.key;this.key=undefined;
-  const level=20*Math.log10(Math.max(1e-12,key===undefined?Math.max(Math.abs(left),Math.abs(right)):Math.abs(key)));
-  const requested=Math.max(0,level-compressorCurve(level,threshold,ratio,knee));
+  const peak=key===undefined?Math.max(Math.abs(left),Math.abs(right)):Math.abs(key);
+  // Below the knee the curve requests exactly 0 dB: skip the logarithm there (same result, far less work).
+  if(threshold!==this.quietThreshold||knee!==this.quietKnee){this.quietThreshold=threshold;this.quietKnee=knee;this.quietBelow=10**((threshold-Math.max(0,knee)/2)/20)*.999;}
+  let requested=0;
+  if(peak>this.quietBelow){const level=20*Math.log10(Math.max(1e-12,peak));requested=Math.max(0,level-compressorCurve(level,threshold,ratio,knee));}
   this.released=Math.max(requested,this.releaseCoefficient*this.released+(1-this.releaseCoefficient)*requested);
   this.envelope=this.attackCoefficient*this.envelope+(1-this.attackCoefficient)*this.released;
   if(this.released<1e-10)this.released=0;
   if(this.envelope<1e-10)this.envelope=0;
-  this.reduction=this.envelope>0?-this.envelope:0;this.gain=10**(-this.envelope/20);
+  this.reduction=this.envelope>0?-this.envelope:0;this.gain=this.envelope>0?10**(-this.envelope/20):1;
+  this.silentRun=left===0&&right===0?(this.silentRun||0)+1:0;
   const delayedLeft=this.leftDelay[this.index],delayedRight=this.rightDelay[this.index];
   this.leftDelay[this.index]=left;this.rightDelay[this.index]=right;
   if(++this.index===this.delayFrames)this.index=0;
   this.left=delayedLeft*this.gain;this.right=delayedRight*this.gain;
  }
+ // Clean mode at rest: no reduction pending and the look-ahead line holds only silence. Fed silence, it outputs silence.
+ idle(){return this.released===0&&this.envelope===0&&(this.silentRun||0)>=this.delayFrames;}
  processCharacter(left,right,threshold,ratio,knee,attack,release,model){
   left=Number.isFinite(left)?left:0;right=Number.isFinite(right)?right:0;const rate=this.rate,key=this.key;this.key=undefined;
   const peak=key===undefined?Math.max(Math.abs(left),Math.abs(right)):Math.abs(key);let level,requested;

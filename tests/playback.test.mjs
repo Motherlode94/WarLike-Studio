@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {AudioEngine,emptyProject} from '../dist/audio.js';
 test('waking from a background tab skips overdue events instead of scheduling a backlog',()=>{
- const p=emptyProject(),e=new AudioEngine(()=>p,()=>new Map());e.ctx={currentTime:3600};e.playing=true;e.startTime=0;e.scheduledStep=0;e.loop=true;
+ const p=emptyProject(),e=new AudioEngine(()=>p,()=>new Map());e.ctx={currentTime:3600};e.playing=true;e.latencyNeed=()=>'interactive';// the 0.14 s live margin these counts assume
+ e.startTime=0;e.scheduledStep=0;e.loop=true;
  let scheduled=0,resumed=0;e.scheduleStep=()=>{if(++scheduled>4)throw Error('unbounded backlog');};e.schedulePartialAudio=()=>resumed++;e.scheduleAutomation=()=>{};
  e.scheduler();assert.ok(scheduled<=2);assert.equal(resumed,1);assert.equal(e.voices.size,0);
 });
@@ -42,7 +43,8 @@ test('short scheduler stalls keep sustaining voices and skip overdue drum attack
 });
 
 test('small late events are skipped rather than played as an immediate burst',()=>{
- const p=emptyProject(),e=new AudioEngine(()=>p,()=>new Map());e.ctx={currentTime:.124};e.playing=true;e.startTime=0;e.scheduledStep=0;e.loop=true;
+ const p=emptyProject(),e=new AudioEngine(()=>p,()=>new Map());e.ctx={currentTime:.124};e.playing=true;e.latencyNeed=()=>'interactive';// the 0.14 s live margin these counts assume
+ e.startTime=0;e.scheduledStep=0;e.loop=true;
  const scheduled=[];e.scheduleStep=(...args)=>scheduled.push(args);e.scheduleAutomation=()=>{};
  e.scheduler();
  assert.equal(scheduled.length,1);
