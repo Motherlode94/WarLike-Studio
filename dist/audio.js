@@ -440,7 +440,9 @@ export class AudioEngine {
     }
     const earliest=now+.004;
     while(this.startTime+this.scheduledStep*sd<now+this.scheduleAhead()) {
-      if(!this.loop&&this.scheduledStep>=total){if(this.recordingTrackId&&(this.ctx.currentTime<this.playStartAt||Number.isFinite(this.recordingEndStep)&&now<this.startTime+total*sd)||this.takePreview?.range&&now<this.startTime+total*sd)return;this.pause();this.position=0;this.onEnded?.();return;}
+      // Everything is scheduled: stop the transport only when the audio clock reaches the end, so the last
+      // notes planned ahead (up to the playback margin) still sound.
+      if(!this.loop&&this.scheduledStep>=total){if(this.recordingTrackId&&this.ctx.currentTime<this.playStartAt||now<this.startTime+total*sd)return;this.pause();this.position=0;this.onEnded?.();return;}
       const bounds=this.playbackLoopBounds(),local=this.loop?loopPosition(this.scheduledStep,bounds):this.scheduledStep;
       // Tempo change on this step: keep its audio time and re-anchor the transport on the new tempo.
       if(this.liveBpm){const want=tempoAtStep(this.getProject(),local);if(want!==this.liveBpm){const at=this.startTime+this.scheduledStep*sd;this.liveBpm=want;sd=15/want;this.startTime=at-this.scheduledStep*sd;(this.tempoAnchors??=[]).push({at,startTime:this.startTime,bpm:want});if(this.tempoAnchors.length>24)this.tempoAnchors.splice(0,this.tempoAnchors.length-24);this.applyTransportOrigin(this.graph,this.startTime,this.ctx);this.scheduleAutomation(this.ctx,this.graph,local/16,this.loop?bounds.end/16:p.bars,at);this.onTempoChange?.(want);}}

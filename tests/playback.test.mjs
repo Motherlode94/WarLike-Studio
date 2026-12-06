@@ -58,3 +58,15 @@ test('large background wake-up bounds backlog and reports hard recovery',()=>{
  e.scheduler();assert.equal(events.length,1);assert.equal(events[0].hardRecovery,true);assert.equal(resumed,1);
  assert.equal(e.audioUnderruns,1);
 });
+
+test('without loop, the transport stops at the audible end, not when the last step is scheduled',()=>{
+ const p=emptyProject();p.bars=1;p.bpm=120;const e=new AudioEngine(()=>p,()=>new Map());e.playing=true;e.startTime=0;e.loop=false;e.scheduledStep=16;
+ let paused=0,ended=0;e.pause=()=>{paused++;e.playing=false;};e.onEnded=()=>ended++;e.scheduleStep=()=>{};e.scheduleAutomation=()=>{};
+ e.ctx={currentTime:1.7};e.scheduler();assert.equal(paused,0,'0.3 s before the end: the scheduled notes keep playing');
+ e.ctx={currentTime:2.001};e.scheduler();assert.equal(paused,1);assert.equal(ended,1);
+});
+test('Clean idle shortcut waits again after a character mode wrote the look-ahead line',async()=>{
+ const {StereoCompressor}=await import('../dist/compressor-dsp.js');const c=new StereoCompressor(48000);
+ for(let i=0;i<c.delayFrames+10;i++)c.process(0,0,-20,3,6,.02,.18);assert.ok(c.idle());
+ for(let i=0;i<20;i++)c.process(.001,.001,-20,3,6,.02,.18,undefined,1);assert.equal(c.idle(),false,'FET wrote audio into the line');
+});

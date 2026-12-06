@@ -73,6 +73,8 @@ export class StereoCompressor {
  // Clean mode at rest: no reduction pending and the look-ahead line holds only silence. Fed silence, it outputs silence.
  idle(){return this.released===0&&this.envelope===0&&(this.silentRun||0)>=this.delayFrames;}
  processCharacter(left,right,threshold,ratio,knee,attack,release,model){
+  // Character modes write the shared look-ahead line too: the Clean idle shortcut must wait for it to drain again.
+  this.silentRun=0;
   left=Number.isFinite(left)?left:0;right=Number.isFinite(right)?right:0;const rate=this.rate,key=this.key;this.key=undefined;
   const peak=key===undefined?Math.max(Math.abs(left),Math.abs(right)):Math.abs(key);let level,requested;
   if(model===3||model===4){
