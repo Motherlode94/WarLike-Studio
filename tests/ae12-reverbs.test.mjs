@@ -10,7 +10,8 @@ const ned=(x,a,b)=>{const w=x.slice(Math.round(a*R),Math.round(b*R)),sd=Math.sqr
 test('AURA and EXO SPACE offer the five types, Classique by default, older states stay valid',()=>{
  assert.deepEqual(REVERB_TYPES,['Classique','Salle','Chambre','Plaque','Ressort']);
  const aura=EFFECTS.aura.controls.find(c=>c.key==='type'),exo=EFFECTS.exospace.controls.find(c=>c.key==='type');
- for(const c of [aura,exo]){assert.equal(c.default,0);assert.equal(c.max,4);assert.equal(formatParam(c,3),'Plaque')}
+ for(const c of [aura,exo]){assert.equal(c.default,0);assert.equal(formatParam(c,3),'Plaque')}
+ assert.equal(aura.max,4);assert.equal(exo.max,5,'EXO SPACE adds the imported response (AE.13)');
  assert.ok(LATER_CONTROLS.has('aura.type')&&LATER_CONTROLS.has('exospace.type'));
  assert.equal(reverbType(9),4);assert.equal(reverbType('x'),0);
  for(const plugin of ['aura','exospace'])for(const t of [1,2,3,4])assert.ok(Math.abs(REVERB_LEVEL_DB[plugin][t])<=8);

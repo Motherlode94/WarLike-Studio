@@ -1,4 +1,19 @@
 import {createReverbStage,syncAlgoReverb,disposeReverbStage} from './reverb-audio.js';
+import {prepareImpulse} from './impulse-file.js';
+// AE.13: imported impulse responses come from the project's media. The engine registers how to find an
+// asset's decoded buffer; prepared buffers are cached per context (one per asset, trim, reverse and rate).
+let resolveImpulse=()=>null;
+export function setImpulseResolver(fn){resolveImpulse=typeof fn==='function'?fn:()=>null;}
+const preparedImpulses=new WeakMap();
+function importedImpulse(ctx,s){
+ const source=typeof s.irAssetId==='string'?resolveImpulse(s.irAssetId):null;if(!source)return null;
+ const key=[s.irAssetId,s.irStart||0,s.irLength||0,Math.round(s.irReverse||0),ctx.sampleRate].join('|');
+ if(!preparedImpulses.has(ctx))preparedImpulses.set(ctx,new Map());const cache=preparedImpulses.get(ctx);
+ if(!cache.has(key)){const channels=Array.from({length:source.numberOfChannels},(_,c)=>source.getChannelData(c));
+  const data=prepareImpulse(channels,source.sampleRate,ctx.sampleRate,{start:s.irStart||0,length:s.irLength||0,reverse:Math.round(s.irReverse||0)===1});
+  const b=ctx.createBuffer(data.length,data[0].length,ctx.sampleRate);data.forEach((d,c)=>b.getChannelData(c).set(d));if(cache.size>16)cache.clear();cache.set(key,b);}
+ return cache.get(key);
+}
 import {butterQ} from './filter-q.js';
 import {createCompressor} from './compressor-audio.js';
 import {exoAirCurve,exoAirWet} from './exo-air-model.js';
@@ -33,6 +48,10 @@ export function syncExoEffect(ctx,id,m,s,now,initial,inputChannels=1){const set=
  if(id==='exostrip'){m.outputGain.channelCountMode='explicit';m.outputGain.channelCount=inputChannels;set(m.hp.frequency,s.highpass);set(m.body.gain,s.body);set(m.presence.gain,s.presence);set(m.air.gain,s.air);set(m.comp.threshold,s.threshold);set(m.comp.ratio,s.ratio);set(m.comp.attack,s.attack/1000);set(m.comp.release,s.release/1000);set(m.dry.gain,on?1-s.mix:1);set(m.wet.gain,on?s.mix:0);set(m.outputGain.gain,db(on?s.output:0));}
  if(id==='exofocus'){set(m.band.frequency,s.frequency);set(m.band.Q,s.q);set(m.smooth.frequency,1/(2*Math.PI*s.response/1000));set(m.scale.gain,1/32/db(s.threshold));m.control.curve=focusCurve(s.range,s.mix,!!on);set(m.outputGain.gain,db(on?s.output:0));}
  if(id==='exoair'){set(m.hp.frequency,s.frequency);set(m.post.frequency,s.frequency);m.shaper.curve=exoAirCurve(s.drive);set(m.wet.gain,exoAirWet(s.mix,!!on));set(m.outputGain.gain,db(on?s.output:0));}
- if(id==='exospace'){/* Preserve delayed stereo samples after a short source disconnects or changes channel count. */m.pre.channelCountMode='explicit';m.pre.channelCount=inputChannels===1?1:2;set(m.pre.delayTime,s.predelay/1000);set(m.tone.frequency,s.damping);/* AE.12 type: 0 Classique (the convolution, unchanged); another type runs the algorithmic reverb and frees the impulse. */const type=Math.round(s.type??0);if(type>0&&!m.algo){m.algo=createReverbStage(ctx);if(m.algo){m.pre.connect(m.algo.worklet);m.algo.trim.connect(m.tone);}}const algoType=syncAlgoReverb(m.algo,'exospace',type,s.decay,now);m.classic.gain.setValueAtTime(algoType>0?0:1,now);const key=algoType>0?'algo':s.decay.toFixed(1)+':'+s.width.toFixed(2);if(m.irKey!==key){m.convolver.buffer=algoType>0?null:impulse(ctx,s.decay,s.width);m.irKey=key;}set(m.dry.gain,(on?1-s.mix:1)*(inputChannels===1?Math.SQRT1_2:1));set(m.wet.gain,on?s.mix:0);set(m.outputGain.gain,db(on?s.output:0));}
+ if(id==='exospace'){/* Preserve delayed stereo samples after a short source disconnects or changes channel count. */m.pre.channelCountMode='explicit';m.pre.channelCount=inputChannels===1?1:2;set(m.pre.delayTime,s.predelay/1000);set(m.tone.frequency,s.damping);/* AE.12 type: 0 Classique (the convolution, unchanged); another type runs the algorithmic reverb and frees the impulse. */const type=Math.round(s.type??0),algoWanted=type>=1&&type<=4?type:0;if(algoWanted>0&&!m.algo){m.algo=createReverbStage(ctx);if(m.algo){m.pre.connect(m.algo.worklet);m.algo.trim.connect(m.tone);}}const algoType=syncAlgoReverb(m.algo,'exospace',algoWanted,s.decay,now);m.classic.gain.setValueAtTime(algoType>0?0:1,now);
+ /* AE.13 type 5: the imported IR through the same convolver. A missing asset falls back to the computed response, and the face says so. */
+ const imported=type===5&&algoType===0?importedImpulse(ctx,s):null;m.irMissing=type===5&&!imported;
+ const key=algoType>0?'algo':imported?'ir:'+[s.irAssetId,s.irStart||0,s.irLength||0,Math.round(s.irReverse||0)].join('|'):s.decay.toFixed(1)+':'+s.width.toFixed(2);
+ if(m.irKey!==key){m.convolver.buffer=algoType>0?null:imported||impulse(ctx,s.decay,s.width);m.irKey=key;}set(m.dry.gain,(on?1-s.mix:1)*(inputChannels===1?Math.SQRT1_2:1));set(m.wet.gain,on?s.mix:0);set(m.outputGain.gain,db(on?s.output:0));}
 }
 export function exoBindings(type,m,e){const mix={exostrip:{mix:[[m.dry?.gain,x=>1-x],m.wet?.gain]},exospace:{mix:[[m.dry?.gain,x=>(1-x)*(m.pre?.channelCount===1?Math.SQRT1_2:1)],m.wet?.gain]}};if(type==='exostrip')return {...mix[type],highpass:[m.hp.frequency],body:[m.body.gain],presence:[m.presence.gain],air:[m.air.gain],threshold:[m.comp.threshold],ratio:[m.comp.ratio],attack:[[m.comp.attack,x=>x/1000]],release:[[m.comp.release,x=>x/1000]],output:[[m.outputGain.gain,db,true]]};if(type==='exofocus')return {frequency:[m.band.frequency],q:[m.band.Q],threshold:[[m.scale.gain,x=>1/32/db(x),true]],output:[[m.outputGain.gain,db,true]]};if(type==='exoair')return {frequency:[m.hp.frequency,m.post.frequency],mix:[[m.wet.gain,x=>exoAirWet(x)]],output:[[m.outputGain.gain,db,true]]};if(type==='exospace')return {...mix[type],predelay:[[m.pre.delayTime,x=>x/1000]],damping:[m.tone.frequency],output:[[m.outputGain.gain,db,true]]};return {};}

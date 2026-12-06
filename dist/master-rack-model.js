@@ -8,7 +8,11 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 export const rackType=id=>String(id||'').split('__')[0];
 export const rackDefinition=(registry,id)=>registry[rackType(id)];
 export const rackIsSplit=id=>typeof id==='string'&&/^split__[a-z0-9]{1,20}$/.test(id);
-export function rackModuleSettings(def,value,enabled){return {enabled:enabled&&value?.enabled===true,...Object.fromEntries(def.controls.map(c=>[c.key,clamp(Number.isFinite(value?.[c.key])?value[c.key]:c.default,c.min,c.max)]))};}
+// AE.13: a module may carry a reference to project media (an imported impulse response). These strings
+// are kept as they are (bounded), so a master rack keeps its IR across saves and normalisations.
+export const MODULE_MEDIA_KEYS=Object.freeze(['irAssetId','irName','irInfo']);
+const mediaFields=value=>Object.fromEntries(MODULE_MEDIA_KEYS.filter(k=>typeof value?.[k]==='string'&&value[k].length<=200).map(k=>[k,value[k]]));
+export function rackModuleSettings(def,value,enabled){return {enabled:enabled&&value?.enabled===true,...Object.fromEntries(def.controls.map(c=>[c.key,clamp(Number.isFinite(value?.[c.key])?value[c.key]:c.default,c.min,c.max)])),...mediaFields(value)};}
 export function rackLeaves(state){return [...(state.inserts||[]).filter(id=>id&&!rackIsSplit(id)),...Object.values(state.splits||{}).flatMap(s=>s.branches.flatMap(b=>b.inserts.filter(Boolean)))];}
 export function normalizeRack(value,registry){
  const v=value||{},modern=v.rackVersion===2,seen=new Set(),splits={};
