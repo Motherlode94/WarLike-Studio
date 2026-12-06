@@ -55,7 +55,8 @@ try{
     width:node.getBoundingClientRect().width,
     surface:node.closest('[data-effect-face]').getBoundingClientRect().width
   }));
-  assert(plate.width>0&&plate.width<=plate.surface+2,id+' hardware plate overflowing window');
+  // The compact plug-in window (plugin-compact.css) hides the showcase header with its plate; when shown it must fit.
+  assert(plate.width<=plate.surface+2,id+' hardware plate overflowing window');
   assert.equal(await root.locator('.plugin-rack-drawer,.track-rack-catalog').count(),0,id+' embeds a forbidden rack');
   assert.equal(await root.locator('.plugin-command-surface > [data-effect-face="'+id+'"]').count(),1,id+' must own exactly one standalone editor');
   assert.equal(await root.locator('[data-instrument-face]').count(),0,id+' mixes instrument and effect surfaces');

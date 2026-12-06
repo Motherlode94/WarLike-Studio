@@ -27,7 +27,7 @@ export function mountPluginPresetBrowser({root,bar,panel}){
   }
  }
  const browser=document.createElement('details');browser.className='plugin-preset-browser';browser.open=state.open;
- const title=document.createElement('summary');title.textContent='Parcourir les presets';
+ const title=document.createElement('summary');title.textContent='☰ Presets';title.title='Parcourir les presets';title.setAttribute('aria-label','Parcourir les presets');
  const tools=document.createElement('div');tools.className='preset-browser-tools';
  const search=document.createElement('input');search.type='search';search.placeholder='Rechercher un preset…';search.setAttribute('aria-label','Rechercher les presets de ce plugin');search.value=state.query;
  const source=document.createElement('select');source.setAttribute('aria-label','Source des presets de ce plugin');

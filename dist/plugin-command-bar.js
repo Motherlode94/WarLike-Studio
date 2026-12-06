@@ -37,6 +37,8 @@ export function mountPluginCommandBar({root,body,panel,trackName,slot,canUndo,ca
     button.title=label+' la dernière modification de ce plugin uniquement';button.setAttribute('aria-label',button.title);button.disabled=!enabled;button.onclick=callback;actions.append(button);
   };
   historyButton('undo','Annuler',undo,canUndo);historyButton('redo','Rétablir',redo,canRedo);
+  // Compact host bar: arrows for undo / redo, the full wording stays in the tooltip and for screen readers.
+  for(const [direction,symbol] of [['undo','↶'],['redo','↷']]){const b=actions.querySelector('[data-plugin-history="'+direction+'"]');if(b)b.textContent=symbol;}
   menu.append(control('resetPlugin'));
   const library=element('details','plugin-preset-library'),libraryTitle=element('summary','','Mes presets et racks');library.append(libraryTitle);
   for(const section of [...panel.querySelectorAll(':scope > .suite-ab-controls,:scope > .suite-rack-actions')])library.append(section);
