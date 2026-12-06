@@ -1,0 +1,14 @@
+/* AE.18 WAR Analog Console: a button on the master strip opens the console panel (model, drive). */
+.mixer-master .master-strip-caption{position:relative}
+.war-console-open{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.war-console-open b{font-weight:600;color:#ebddff}
+.war-console{position:absolute;z-index:6;left:-4px;right:-4px;top:100%;display:grid;gap:4px;padding:6px 5px;border:1px solid #86749f;border-radius:3px;background:#2d2639;box-shadow:0 6px 18px #0009;font:8px Consolas,monospace;letter-spacing:.5px;color:#c9b9e6;text-align:left}
+.war-console[hidden]{display:none}
+.war-console .strip-label{padding:0;font-size:7px;color:#b39cdc;text-align:center}
+.war-console label{display:grid;gap:2px;min-width:0}
+.war-console label>span{display:flex;justify-content:space-between;gap:4px;color:#a997c7}
+.war-console output{color:#ebddff}
+.war-console select{width:100%;min-width:0;height:20px;padding:0 2px;font:9px Consolas,monospace;color:#ebddff;background:#3c334e;border:1px solid #86749f;border-radius:2px}
+.war-console input[type=range]{width:100%;min-width:0;height:4px;accent-color:#baa1e3}
+.war-console input[type=range]:disabled{opacity:.4}
+.war-console small{font-size:7px;color:#8f80aa;letter-spacing:0;white-space:normal}

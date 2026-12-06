@@ -144,6 +144,8 @@ Ce sont les premiers candidats pour l'architecture commune AudioWorklet/WASM.
 
 ### 9. Panoramique d'une piste stéréo : +6 dB du côté visé — AE.04, AE.18
 
+> **Corrigé en révision DSP 7 (AE.18, `docs/ae18-console.md`).** Les pistes passent par la tranche de la WAR Analog Console : un signal stéréo est panoramiqué en balance, le côté opposé est atténué et rien n'est additionné (0 dB à fond à droite). Les signaux mono gardent la loi à puissance constante. Les sessions antérieures gardent l'ancienne loi.
+
 `StereoPannerNode`, qui sert de pan de piste, ajoute le canal gauche dans le canal droit quand on panoramique à droite. C'est l'algorithme de la spécification Web Audio pour une entrée stéréo.
 
 Un signal stéréo corrélé panoramiqué à fond à droite gagne donc **+6 dB** de ce côté, mesuré par l'audit sur une piste stéréo (+4,6 dB à mi-course). Une console réelle, ou le mode « Balance » d'un DAW, atténue le côté opposé sans additionner.
@@ -177,4 +179,4 @@ Le test compare les constats mesurés à une liste connue (`KNOWN`) :
 3. **Plafonds de SWAY, FORGE FLANGE et ECHO (constat 3)**, puis calibration à niveau égal (constat 4) dans le cadre d'AE.04.
 4. **Réserve de polyphonie des instruments (constat 5).**
 5. ~~Réponse impulsionnelle d'AURA à graine fixe (constat 6)~~ : corrigé. Reste l'origine de l'écart intermittent de RELAY.
-6. **Loi de panoramique des pistes stéréo (constat 9)**, avec AE.18.
+6. ~~Loi de panoramique des pistes stéréo (constat 9)~~ : corrigé en révision DSP 7 (AE.18).
