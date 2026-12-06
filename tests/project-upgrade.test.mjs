@@ -20,3 +20,14 @@ test('recorded takes are re-levelled on their sung loudness, keeping the gain th
  const r=upgradeProject(p,new Map([['t',{buffer}]]));assert.equal(r.takes,1);
  assert.ok(Math.abs(p.tracks[0].clips[0].gainDb-(voice+2))<.11,'+2 dB the user added are kept');assert.equal(p.tracks[0].clips[1].gainDb,1,'imported clips untouched');assert.equal(p.tracks[0].volume,3);
 });
+test('volume automation, take playlists and frozen instruments are migrated too (Codex #338)',()=>{
+ const buffer=take(),voice=voiceLevelGain(buffer).gainDb,peak=normalisationGain(measureBuffer(buffer)).gainDb;
+ const pad={id:'a',type:'pad',volume:-22,clips:[],automation:{mode:'read',curves:{volume:[{bar:0,value:-22},{bar:2,value:-10}]}}};
+ const vocal={id:'v',type:'audio',volume:0,clips:[{id:'c',audioId:'t',recorded:true,gainDb:peak}],playlists:[{id:'p1',clips:[{id:'c',audioId:'t',recorded:true,gainDb:peak}]},{id:'p2',clips:[{id:'d',audioId:'t',recorded:true,gainDb:peak+1}]}]};
+ const frozen={id:'f',type:'audio',volume:-22,clips:[],frozenTrack:{id:'f',type:'pad',volume:-22,clips:[]}};
+ const p={dspRevision:1,tracks:[pad,vocal,frozen]};upgradeProject(p,new Map([['t',{buffer}]]));
+ const t=INSTRUMENT_TRIM_DB.pad,r=v=>Math.round(v*10)/10;
+ assert.deepEqual(pad.automation.curves.volume.map(x=>x.value),[r(-22-t),r(-10-t)]);
+ assert.ok(Math.abs(vocal.playlists[1].clips[0].gainDb-(voice+1))<.11&&Math.abs(vocal.playlists[0].clips[0].gainDb-voice)<.11,'every take playlist');
+ assert.equal(frozen.volume,-22,'the frozen audio plays the old render: unchanged');assert.equal(frozen.frozenTrack.volume,r(-22-t),'unfreezing restores a compensated instrument');
+});
