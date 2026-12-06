@@ -18,6 +18,7 @@ import {loadRecordedDrumKit,playRecordedDrum} from './recorded-drum-kits.js';
 import {instrumentVoice} from './instrument-voices.js';
 import {prepareStudioContext} from './studio-pack-audio.js?v=0.14.0';
 import {createReverbStage,syncAlgoReverb,disposeReverbStage} from './reverb-audio.js';
+import {setImpulseResolver} from './exo-audio.js?v=0.14.0';
 import {samplerVoice} from './sampler.js?v=0.14.0';
 import {ACOUSTIC_INSTRUMENTS} from './acoustic.js?v=0.14.0';
 import {loadAcousticBank,acousticVoice} from './acoustic-audio.js?v=0.14.0';
@@ -58,6 +59,8 @@ export class AudioEngine {
   set masterVolume(value){this.getProject().masterVolume=value;}
   constructor(getProject,getAssets) {
     this.getProject=getProject; this.getAssets=getAssets; this.ctx=null; this.playing=false;
+    // AE.13: imported impulse responses are project media, found by asset id.
+    setImpulseResolver(id=>this.getAssets?.()?.get(id)?.buffer||null);
     this.position=0; this.loop=true; this.metronome=false; if(!Number.isFinite(this.getProject().masterVolume))this.masterVolume=-2; this.channels=new Map(); this.voices=new Set();this.audioLevels=new Map(); this.scheduledStep=0;
     this.sessionPreview=new SessionPreview({
       now:()=>this.sessionPreviewContext?.currentTime||0,

@@ -101,13 +101,14 @@ import {ACOUSTIC_INSTRUMENTS} from './acoustic.js?v=0.14.0';
 import {mountAcousticBrowser} from './acoustic-ui.js?v=0.14.0';
 import {mountExoBrowser} from './exo-ui.js?v=0.14.0';
 import {mountExoSpace,updateExoSpaceFaces} from './exo-space-face.js';
+import {describeImpulse} from './impulse-file.js';
 import {mountExoFocus,updateExoFocusFaces} from './exo-focus-face.js';
 import {mountExoAir,updateExoAirFaces} from './exo-air-face.js';
 import {mountExoStrip,updateExoStripFaces} from './exo-strip-face.js';
 import {installPianoRoll} from './piano-roll.js?v=0.15.11';
 import {normalizeNotes,resolvePatternClip,writePatternChannel,resizePattern,patternBarOptions,MAX_PATTERN_BARS,MAX_PATTERN_STEPS} from './piano-model.js?v=0.14.0';
 import {installStudioWorkflow,automationParameters} from './studio-workflow.js?v=0.14.0';
-import {MAX_BARS,sessionBars,fitSession,normaliseRouting,audioAssetIds,saveActivePlaylist,changeAudioTempo} from './studio-model.js?v=0.14.0';
+import {MAX_BARS,sessionBars,fitSession,normaliseRouting,audioAssetIds,impulseAssetIds,saveActivePlaylist,changeAudioTempo} from './studio-model.js?v=0.14.0';
 import {normaliseCurve} from './automation.js?v=0.14.0';
 import {reorderTrackList,stepTrackDestination,clampTrackVolume,installTrackReordering,removeProjectTrack,installPanEditing} from './tracks.js?v=0.14.0';
 import {snapBar as snapToGrid,musicalPosition as plainPosition,splitClip as splitClipData,trimClip,MIN_CLIP_LENGTH} from './editing.js?v=0.14.0';
@@ -860,7 +861,7 @@ function renderMastering(){
   if(legacyLeaves.includes('voxwarm')){const root=$('masteringView').querySelector('[data-master-power="voxwarm"]')?.closest('.master-module');if(root)mountVoxWarm(root,{master:true,state:()=>({...project.mastering.voxwarm,enabled:!project.mastering.bypass&&project.mastering.voxwarm?.enabled})});}
   if(legacyLeaves.includes('voxdoubler')){const root=$('masteringView').querySelector('[data-master-power="voxdoubler"]')?.closest('.master-module');if(root)mountVoxDoubler(root,{master:true,revision:()=>project.dspRevision,state:()=>({...project.mastering.voxdoubler,enabled:!project.mastering.bypass&&project.mastering.voxdoubler?.enabled})});}
   for(const id of legacyLeaves.filter(isVox)){const root=$('masteringView').querySelector('[data-master-power="'+id+'"]')?.closest('.master-module');if(root)mountVoxMasterPresets(root,{id,definition:MASTER_MODULES[id],state:()=>project.mastering[id],factory:FACTORY_PRESETS,storage:localStorage,checkpoint,changed:()=>{changed();renderMastering();},toast,busy:()=>recording||recordFinalizing||micPending});}
-  if(legacyLeaves.includes('exospace')){const root=$('masteringView').querySelector('[data-master-power="exospace"]')?.closest('.master-module');if(root){mountExoSpace(root,{master:true,state:()=>({...project.mastering.exospace,enabled:!project.mastering.bypass&&project.mastering.exospace?.enabled})});mountExoMasterPresets(root,{id:'exospace',definition:MASTER_MODULES.exospace,state:()=>project.mastering.exospace,factory:FACTORY_PRESETS,storage:localStorage,checkpoint,changed:()=>{changed();renderMastering();},toast,busy:()=>recording||recordFinalizing||micPending});}}
+  if(legacyLeaves.includes('exospace')){const root=$('masteringView').querySelector('[data-master-power="exospace"]')?.closest('.master-module');if(root){mountExoSpace(root,{master:true,state:()=>({...project.mastering.exospace,enabled:!project.mastering.bypass&&project.mastering.exospace?.enabled}),onImport:()=>importImpulse(()=>project.mastering.exospace),impulseAvailable:assetId=>assets.has(assetId)});mountExoMasterPresets(root,{id:'exospace',definition:MASTER_MODULES.exospace,state:()=>project.mastering.exospace,factory:FACTORY_PRESETS,storage:localStorage,checkpoint,changed:()=>{changed();renderMastering();},toast,busy:()=>recording||recordFinalizing||micPending});}}
   if(legacyLeaves.includes('exofocus')){const root=$('masteringView').querySelector('[data-master-power="exofocus"]')?.closest('.master-module');if(root){mountExoFocus(root,{master:true,state:()=>({...project.mastering.exofocus,enabled:!project.mastering.bypass&&project.mastering.exofocus?.enabled}),getStage:()=>engine.graph?.mastering?.effects?.get('exofocus')?.channel?.stages?.exofocus});mountExoMasterPresets(root,{id:'exofocus',definition:MASTER_MODULES.exofocus,state:()=>project.mastering.exofocus,factory:FACTORY_PRESETS,storage:localStorage,checkpoint,changed:()=>{changed();renderMastering();},toast,busy:()=>recording||recordFinalizing||micPending});}}
   if(legacyLeaves.includes('exoair')){const root=$('masteringView').querySelector('[data-master-power="exoair"]')?.closest('.master-module');if(root){mountExoAir(root,{master:true,state:()=>({...project.mastering.exoair,enabled:!project.mastering.bypass&&project.mastering.exoair?.enabled})});mountExoMasterPresets(root,{id:'exoair',definition:MASTER_MODULES.exoair,state:()=>project.mastering.exoair,factory:FACTORY_PRESETS,storage:localStorage,checkpoint,changed:()=>{changed();renderMastering();},toast,busy:()=>recording||recordFinalizing||micPending});}}
   if(legacyLeaves.includes('exostrip')){const root=$('masteringView').querySelector('[data-master-power="exostrip"]')?.closest('.master-module');if(root){mountExoStrip(root,{master:true,state:()=>({...project.mastering.exostrip,enabled:!project.mastering.bypass&&project.mastering.exostrip?.enabled}),getStage:()=>engine.graph?.mastering?.effects?.get('exostrip')?.channel?.stages?.exostrip});mountExoMasterPresets(root,{id:'exostrip',definition:MASTER_MODULES.exostrip,state:()=>project.mastering.exostrip,factory:FACTORY_PRESETS,storage:localStorage,checkpoint,changed:()=>{changed();renderMastering();},toast,busy:()=>recording||recordFinalizing||micPending});}}
@@ -1066,12 +1067,27 @@ async function importAudio(files,targetTrack=null,start=0){
     }catch{toast(`Format non reconnu : ${file.name}. Essaie un WAV, MP3 ou OGG.`);}
   }
 }
+// AE.13: pick an impulse response file, keep it as project media and attach it to an EXO SPACE state
+// (a track insert or the master rack). The state switches to the Importée type.
+function importImpulse(getState){
+  if(recording||recordFinalizing){toast('Termine ta prise avant d’importer une réponse impulsionnelle.');return;}
+  const input=document.createElement('input');input.type='file';input.accept='audio/*,.wav,.aif,.aiff,.mp3,.ogg,.flac';
+  input.onchange=async()=>{const file=input.files?.[0];if(!file)return;
+    if(file.size>50*1024*1024){toast(`${file.name} dépasse 50 Mo : une réponse impulsionnelle tient en quelques secondes.`);return;}
+    try{await engine.init();const data=await file.arrayBuffer(),buffer=await engine.ctx.decodeAudioData(data.slice(0));
+      if(buffer.duration>30){toast(`${file.name} dure plus de 30 s : ce n’est probablement pas une réponse impulsionnelle.`);return;}
+      const state=getState();if(!state)return;checkpoint();const assetId=uid();assets.set(assetId,{name:file.name,data,buffer});
+      Object.assign(state,{irAssetId:assetId,irName:file.name.slice(0,120),irInfo:describeImpulse(buffer),type:5});changed(true);toast('Réponse impulsionnelle importée : '+file.name+'.');
+    }catch{toast(`Format non reconnu : ${file.name}. Essaie un WAV, AIFF, MP3 ou OGG.`);}
+  };
+  input.click();
+}
 function download(data,name,type){const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
 function safeName(){return project.name.replace(/[^\p{L}\p{N}\-_ ]/gu,'').trim()||'Warlike-session';}
 function toBase64(buffer){const b=new Uint8Array(buffer);let str='';for(let i=0;i<b.length;i+=32768)str+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(str);}
 function fromBase64(str){const b=atob(str),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a.buffer;}
 async function saveProject(){
-  try{$('saveProject').disabled=true;project.tracks.forEach(saveActivePlaylist);const used=audioAssetIds(project);const content={format:'chayah-studio',project:clone(project),masterVolume:engine.masterVolume,assets:[...used].map(id=>{const a=assets.get(id);if(!a)throw new Error('Un fichier audio est manquant.');return{id,name:a.name,data:toBase64(a.data)};})};const filename=safeName()+'.chayah';let localError=null;try{clearTimeout(saveTimer);saveTimer=null;await persist();}catch(error){localError=error.message;}download(JSON.stringify(content),filename,'application/json');toast(localError?'Projet téléchargé. Copie locale non confirmée : '+localError:'Projet téléchargé avec ses audios et ses réglages.');}catch(e){toast('Sauvegarde impossible : '+e.message);}finally{$('saveProject').disabled=false;}
+  try{$('saveProject').disabled=true;project.tracks.forEach(saveActivePlaylist);const used=new Set([...audioAssetIds(project),...[...impulseAssetIds(project)].filter(id=>assets.has(id))]);const content={format:'chayah-studio',project:clone(project),masterVolume:engine.masterVolume,assets:[...used].map(id=>{const a=assets.get(id);if(!a)throw new Error('Un fichier audio est manquant.');return{id,name:a.name,data:toBase64(a.data)};})};const filename=safeName()+'.chayah';let localError=null;try{clearTimeout(saveTimer);saveTimer=null;await persist();}catch(error){localError=error.message;}download(JSON.stringify(content),filename,'application/json');toast(localError?'Projet téléchargé. Copie locale non confirmée : '+localError:'Projet téléchargé avec ses audios et ses réglages.');}catch(e){toast('Sauvegarde impossible : '+e.message);}finally{$('saveProject').disabled=false;}
 }
 function validateProject(p){
   if(p&&Array.isArray(p.tracks)){normaliseVcas(p);normaliseIo(p);normaliseGroups(p);normaliseMarkers(p);}
@@ -1755,7 +1771,7 @@ function renderPluginView(instance){
   if(effectType(id)==='exostrip')mountExoStrip(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getStage:()=>engine.channels.get(trackId)?.stages?.[id]});
   if(effectType(id)==='exoair')mountExoAir(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id]});
   if(effectType(id)==='exofocus')mountExoFocus(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getStage:()=>engine.channels.get(trackId)?.stages?.[id]});
-  if(effectType(id)==='exospace')mountExoSpace(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id]});
+  if(effectType(id)==='exospace'){const st=()=>project.tracks.find(t=>t.id===trackId)?.effects[id];mountExoSpace(panel,{state:st,onImport:()=>importImpulse(st),impulseAvailable:assetId=>assets.has(assetId)});}
   if(effectType(id)==='voxdoubler')mountVoxDoubler(panel,{revision:()=>project.dspRevision,state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id]});
   if(effectType(id)==='voxwarm')mountVoxWarm(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id]});
   if(effectType(id)==='voxmicmodel')mountVoxMic(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id]});

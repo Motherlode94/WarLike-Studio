@@ -6,7 +6,7 @@ await mkdir('artifacts/exo-space',{recursive:true});const browser=await chromium
  await page.goto('http://127.0.0.1:8765/');await page.locator('[data-session-tab="create"]').click();await page.locator('#libraryNew').click();await page.locator('#modal').waitFor({state:'hidden'});
  await page.locator('[data-view="mixer"]').click();await page.locator('#mixerView [data-mixer-track]').first().locator('.insert-slot.empty [data-insert-slot]').first().click();
  await page.locator('#pluginSearch').fill('EXO SPACE');await page.locator('[data-picker-load="exospace"]').click();await page.locator('#modal').waitFor({state:'hidden'});
- const face=page.locator('#pluginFloat .exo-space-hardware');await face.waitFor();assert.equal(await face.locator('[data-param]').count(),7);
+ const face=page.locator('#pluginFloat .exo-space-hardware');await face.waitFor();assert.equal(await face.locator('[data-param]').count(),10);
  await face.locator('[data-param="exospace.predelay"]').evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));},'50');
  await page.waitForFunction(({selector,value})=>document.querySelector('#pluginFloat '+selector)?.textContent===value,{selector:'[data-space-time]',value:'PRE 50 ms · IR 1.8 s'});
  const previous=await face.locator('[data-space-envelope]').getAttribute('d');await face.locator('[data-param="exospace.decay"]').evaluate(el=>{el.value='2.4';el.dispatchEvent(new Event('input',{bubbles:true}));});await page.waitForFunction(p=>document.querySelector('#pluginFloat [data-space-envelope]').getAttribute('d')!==p,previous);
@@ -14,7 +14,7 @@ await mkdir('artifacts/exo-space',{recursive:true});const browser=await chromium
  assert.equal(measurements.wet.length,14400);assert.ok(measurements.monoInput.early<1e-5&&measurements.monoInput.wet>1e-5&&measurements.monoInput.stereo>1e-5,JSON.stringify(measurements));assert.ok(measurements.wet.early<1e-5&&measurements.wet.wet>1e-5,JSON.stringify(measurements));assert.ok(measurements.wet.stereo>1e-5&&measurements.mono.stereo<1e-5,JSON.stringify(measurements));assert.ok(Math.abs(measurements.bypass.dry-1)<1e-5&&measurements.bypass.wet<1e-5,JSON.stringify(measurements));
  await page.screenshot({path:'artifacts/exo-space/track.png'});await page.locator('#pluginFloat [data-float-close]').click();
  await page.locator('#mixerView .mixer-master .insert-slot.empty [data-insert-slot]').first().click();await page.locator('#pickerBundle').selectOption('EXO');await page.locator('#pickerMode').selectOption('presets');await chooseFolderPreset(page.locator('[data-picker-preset="exospace"]').first());await page.locator('#modal').waitFor({state:'hidden'});
- const master=page.locator('#masteringView .exo-space-hardware');await master.waitFor();assert.equal(await master.locator('[data-master-param]').count(),7);
+ const master=page.locator('#masteringView .exo-space-hardware');await master.waitFor();assert.equal(await master.locator('[data-master-param]').count(),10);
  assert.equal(await master.locator('.exo-space-presets optgroup[label="Usine"] option').count(),5);
  await master.locator('.exo-space-presets select').selectOption('1');await master.locator('.exo-space-presets input').fill('QA exo-space');await master.locator('[data-exo-space-save]').click();
  assert.ok((await master.locator('.exo-space-presets select').innerText()).includes('QA exo-space'));

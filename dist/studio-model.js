@@ -6,6 +6,11 @@ export const MAX_BARS=2048;
 const copy=v=>structuredClone(v),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const sessionBars=value=>clamp(Math.ceil(Number(value)||16),1,MAX_BARS);
 export const fitSession=(current,end)=>sessionBars(Math.max(current,Math.ceil(end)));
+// AE.13: impulse responses imported into an effect (EXO SPACE, extra instances, the master rack) are
+// project media too, saved with the session when present. Unlike clip audio they are optional: a missing
+// IR (a rack imported from another project) never blocks opening or saving; the face says it is missing
+// and the computed response plays instead.
+export const impulseAssetIds=p=>new Set([...(p.tracks||[]).flatMap(t=>Object.values(t.effects||{})),...Object.values(p.mastering||{})].filter(s=>s&&typeof s==='object'&&typeof s.irAssetId==='string').map(s=>s.irAssetId));
 export const audioAssetIds=p=>new Set([{audioId:p.reference?.assetId},...p.tracks.flatMap(t=>[{audioId:t.sampler?.assetId},{audioId:t.frozenTrack?.sampler?.assetId},...t.clips,...(t.playlists||[]).flatMap(l=>l.clips),...(t.frozenTrack?.clips||[]),...(t.frozenTrack?.playlists||[]).flatMap(l=>l.clips)].flatMap(c=>[c.audioId,c.originalAudioId,c.editOriginal?.audioId]))].map(v=>typeof v==='string'?v:v?.audioId).filter(Boolean));
 export function edges(track){return [track.output||'master',...(track.sends||[]).map(s=>s.target)].filter(id=>id&&id!=='master');}
 export function reaches(tracks,from,to,seen=new Set()){
