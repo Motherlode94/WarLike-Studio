@@ -17,13 +17,15 @@ const KNOWN={
  dryWetMisaligned:[],
  dryPathNotDelayed:[],
  stereoFold:[],
- hotOverFullScale:['aura','echo','forgeflange','sway','voxformant'],
+ // SWAY pans by balance since AE.04 (revision 8); the others sum a sine with its own echoes, comb or resonance.
+ hotOverFullScale:['aura','echo','forgeflange','voxformant'],
  // AE.18: the WAR Analog Console pans stereo tracks by balance from DSP revision 7.
  stereoPanSumsChannels:[],
  // Measured on pink noise since AE.04. Compressors without automatic make-up (AE.07), the denoiser, the
  // vocal rider and FORGE CRUSH's built-in make-up change the level by design.
  insertLevelJump:['circuitbus','exostrip','forgeclean','forgecrush','forgeride','hardivocalcomp','vectorcomp'],
- chordOverFullScale:['bass','keys','pluck','wlabyss'],
+ // AE.04 (revision 8): every instrument has an output trim; eight-note chords keep 1 dB of headroom.
+ chordOverFullScale:[],
  instrumentFoldedByStudioInsert:[],
  instrumentLevelChangedByStudioInsert:[]
 };

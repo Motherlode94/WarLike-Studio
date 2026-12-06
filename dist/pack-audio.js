@@ -1,3 +1,4 @@
+import {SWAY_BALANCE_REVISION} from './instrument-levels.js';
 import {butterQ} from './filter-q.js';
 import {dryAlignment} from './oversampling-latency.js';
 import {calibrationStage,calibrationGain} from './analog-calibration.js';
@@ -16,6 +17,16 @@ function makeScope(ctx){const nodes=[],oscillators=[],cleanups=[];return {nodes,
 function module(ctx,scope){return {input:scope.node('createGain'),output:scope.node('createGain')};}
 function envelope(ctx,scope,input){const rectifier=scope.node('createWaveShaper'),smooth=scope.node('createBiquadFilter'),scale=scope.node('createGain'),control=scope.node('createWaveShaper');rectifier.curve=rectifierCurve;smooth.type='lowpass';smooth.Q.value=.5;smooth.frequency.value=25;input.connect(rectifier);rectifier.connect(smooth);smooth.connect(scale);scale.connect(control);return {smooth,scale,control};}
 function blend(scope,input,wetSource,output){const dry=scope.node('createGain'),wet=scope.node('createGain');input.connect(dry);wetSource.connect(wet);dry.connect(output);wet.connect(output);return {dry,wet};}
+// AE.04: SWAY's auto-pan. StereoPannerNode adds one channel into the other on a stereo signal (+6 dB at the
+// extremes, audit finding 3). From DSP revision 8 SWAY pans by balance through the console strip (AE.18),
+// whose pan AudioParam takes the LFO like the panner did. Older sessions keep the StereoPannerNode.
+function swayPanner(ctx,scope){
+  if((ctx.__dspRevision||1)>=SWAY_BALANCE_REVISION&&ctx.audioWorklet)try{
+    const n=new AudioWorkletNode(ctx,'warlike-console',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'max',channelInterpretation:'speakers'});
+    n.parameters.get('law').value=1;n.pan=n.parameters.get('pan');scope.nodes.push(n);scope.cleanups.push(()=>{try{n.port.postMessage({type:'dispose'});n.port.close();}catch{}});return n;
+  }catch{}
+  return scope.node('createStereoPanner');
+}
 export function createPackProcessors(ctx,cleanInput,creativeInput,{detached=false,types=null}={}){
   const scope=makeScope(ctx),modules={};let last=cleanInput;
   for(const id of ['hush','sibil'].filter(id=>!types||types.includes(id))){const m=modules[id]=module(ctx,scope);if(!detached)last.connect(m.input);last=m.output;
@@ -27,7 +38,7 @@ export function createPackProcessors(ctx,cleanInput,creativeInput,{detached=fals
   for(const id of ['ember','orbit','sway','relay','tilteq','notch','slap','phase','ring'].filter(id=>!types||types.includes(id))){const m=modules[id]=module(ctx,scope);if(!detached)last.connect(m.input);last=m.output;
     if(id==='ember'){m.shaper=scope.node('createWaveShaper');m.shaper.oversample='2x';m.dc=scope.node('createBiquadFilter');m.dc.type='highpass';m.dc.frequency.value=20;m.dc.Q.value=butterQ(ctx,.5);m.tone=scope.node('createBiquadFilter');m.tone.type='lowpass';m.tone.Q.value=butterQ(ctx,.5);m.input.connect(m.shaper);m.cal=calibrationStage(ctx,k=>scope.node(k),m.shaper,m.dc);m.dc.connect(m.tone);{const align=dryAlignment(ctx,'2x');let dry=m.input;if(align){m.dryDelay=scope.node('createDelay',.05);m.dryDelay.delayTime.value=align;m.input.connect(m.dryDelay);dry=m.dryDelay;}m.blend=blend(scope,dry,m.tone,m.output);}}
     if(id==='orbit'){m.left=scope.node('createDelay');m.right=scope.node('createDelay');m.fb=[scope.node('createGain'),scope.node('createGain')];for(const g of m.fb)g.gain.value=0;m.left.connect(m.fb[0]);m.fb[0].connect(m.left);m.right.connect(m.fb[1]);m.fb[1].connect(m.right);m.panL=scope.node('createStereoPanner');m.panR=scope.node('createStereoPanner');m.sum=scope.node('createGain');m.sum.gain.value=.5;m.lfo=scope.node('createOscillator');m.depthL=scope.node('createGain');m.depthR=scope.node('createGain');m.input.connect(m.left);m.input.connect(m.right);m.left.connect(m.panL);m.right.connect(m.panR);m.panL.connect(m.sum);m.panR.connect(m.sum);m.lfo.connect(m.depthL);m.lfo.connect(m.depthR);m.depthL.connect(m.left.delayTime);m.depthR.connect(m.right.delayTime);m.blend=blend(scope,m.input,m.sum,m.output);scope.oscillators.push(m.lfo);m.lfo.start(0);}
-    if(id==='sway'){m.amp=scope.node('createGain');m.pan=scope.node('createStereoPanner');m.lfo=scope.node('createOscillator');m.depth=scope.node('createGain');m.panDepth=scope.node('createGain');m.input.connect(m.amp);m.amp.connect(m.pan);m.lfo.connect(m.depth);m.depth.connect(m.amp.gain);m.lfo.connect(m.panDepth);m.panDepth.connect(m.pan.pan);m.blend=blend(scope,m.input,m.pan,m.output);scope.oscillators.push(m.lfo);m.lfo.start(0);}
+    if(id==='sway'){m.amp=scope.node('createGain');m.pan=swayPanner(ctx,scope);m.lfo=scope.node('createOscillator');m.depth=scope.node('createGain');m.panDepth=scope.node('createGain');m.input.connect(m.amp);m.amp.connect(m.pan);m.lfo.connect(m.depth);m.depth.connect(m.amp.gain);m.lfo.connect(m.panDepth);m.panDepth.connect(m.pan.pan);m.blend=blend(scope,m.input,m.pan,m.output);scope.oscillators.push(m.lfo);m.lfo.start(0);}
     if(id==='phase'){m.lfo=scope.node('createOscillator');m.filters=[];m.depths=[];let source=m.input;for(let i=0;i<4;i++){const filter=scope.node('createBiquadFilter'),depth=scope.node('createGain');filter.type='allpass';filter.Q.value=.7;source.connect(filter);source=filter;m.lfo.connect(depth);depth.connect(filter.frequency);m.filters.push(filter);m.depths.push(depth);}m.blend=blend(scope,m.input,source,m.output);scope.oscillators.push(m.lfo);m.lfo.start(0);}
     if(id==='ring'){m.carrier=scope.node('createOscillator');m.amp=scope.node('createGain');m.amp.gain.value=0;m.input.connect(m.amp);m.carrier.connect(m.amp.gain);m.tone=scope.node('createBiquadFilter');m.tone.type='lowpass';m.tone.Q.value=butterQ(ctx,Math.SQRT1_2);m.tone.frequency.value=ctx.sampleRate/2;m.amp.connect(m.tone);m.blend=blend(scope,m.input,m.tone,m.output);scope.oscillators.push(m.carrier);m.carrier.start(0);}
     if(id==='tilteq'){m.low=scope.node('createBiquadFilter');m.low.type='lowshelf';m.high=scope.node('createBiquadFilter');m.high.type='highshelf';m.low.frequency.value=1000;m.high.frequency.value=1000;m.input.connect(m.low);m.low.connect(m.high);m.trim=scope.node('createGain');m.high.connect(m.trim);m.blend=blend(scope,m.input,m.trim,m.output);}

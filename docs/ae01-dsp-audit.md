@@ -75,6 +75,8 @@ Pour VOX SHIFT, l'écart de 390 échantillons est à vérifier. La mesure à 10 
 > **Précision après analyse.** Pour ECHO, FORGE FLANGE, VOX FORMANT COLOR et AURA, le dépassement vient de la somme cohérente d'un sinus continu avec ses propres échos, son peigne ou sa résonance : c'est ce que ferait l'appareil réel, pas un défaut.
 >
 > **SWAY** a une vraie cause, la même que le constat 9 : son panoramique automatique utilise `StereoPannerNode`, qui additionne un canal dans l'autre sur un signal stéréo.
+>
+> **Corrigé pour SWAY en révision DSP 8 (AE.04, `docs/ae04-levels.md`).** Son panoramique automatique passe par la tranche de la console (AE.18), en balance : −1 dBFS en sortie pour −1 dBFS en entrée. Les sessions antérieures gardent l'ancien comportement.
 
 Entrée à −1 dBFS :
 
@@ -109,6 +111,8 @@ Sur une piste chaude, chacun de ces effets écrête la suite de la chaîne.
 Un comparatif A/B trompe l'oreille : le plus fort semble meilleur. Un vrai équipement analogique est calibré à niveau égal, ou fournit une compensation automatique (AE.04).
 
 ### 5. Mise à niveau des instruments — AE.04
+
+> **Corrigé en révision DSP 8 (AE.04, `docs/ae04-levels.md`).** Chaque instrument a un trim de sortie mesuré : une note seule culmine à −18 dBFS (0 VU), sauf si un accord de 8 notes à pleine vélocité dépasserait alors −1 dBFS. L'écart entre instruments passe de 27 dB à 2,1 dB (−20,1 à −18 dBFS), et aucun accord ne dépasse plus −0,9 dBFS. Les sessions antérieures gardent leurs niveaux.
 
 - **Écart entre instruments :** une note seule culmine entre −36,9 dBFS (WL VOCAL FORMANT) et −10 dBFS (MONO bass), soit 27 dB d'écart pour la même vélocité. Les batteries (PULSE) atteignent −3,6 dBFS.
 - **Accord de 8 notes à pleine vélocité :** il dépasse 0 dBFS sur MONO (+8,2), WL ABYSS (+3,1), STRING (+2,4) et VELVET (+0,9). La polyphonie est sommée sans réserve.
@@ -176,7 +180,7 @@ Le test compare les constats mesurés à une liste connue (`KNOWN`) :
 
 1. ~~Repli mono et niveau des plugins des packs studio (constat 1)~~ : corrigé en révision DSP 3.
 2. ~~Latences manquantes et alignement dry/wet (constat 2)~~ : corrigé en révision DSP 4.
-3. **Plafonds de SWAY, FORGE FLANGE et ECHO (constat 3)**, puis calibration à niveau égal (constat 4) dans le cadre d'AE.04.
-4. **Réserve de polyphonie des instruments (constat 5).**
+3. Plafonds (constat 3) : ~~SWAY~~ corrigé en révision DSP 8 ; FORGE FLANGE, ECHO, VOX FORMANT et AURA sont le comportement attendu de l'appareil. Calibration à niveau égal (constat 4) : corrigée pour les saturateurs (révision 5).
+4. ~~Réserve de polyphonie des instruments (constat 5)~~ : corrigé en révision DSP 8.
 5. ~~Réponse impulsionnelle d'AURA à graine fixe (constat 6)~~ : corrigé. Reste l'origine de l'écart intermittent de RELAY.
 6. ~~Loi de panoramique des pistes stéréo (constat 9)~~ : corrigé en révision DSP 7 (AE.18).

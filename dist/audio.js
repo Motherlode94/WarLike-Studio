@@ -20,6 +20,7 @@ import {prepareStudioContext} from './studio-pack-audio.js?v=0.14.0';
 import {createReverbStage,syncAlgoReverb,disposeReverbStage} from './reverb-audio.js';
 import {bindImpulseResolver} from './exo-audio.js?v=0.14.0';
 import {usesConsoleStrip,consoleLaw} from './console-dsp.js';
+import {instrumentTrimGain} from './instrument-levels.js';
 import {createConsoleStrip,syncConsoleStrip,disposeConsoleStrip} from './console-audio.js';
 import {impulseTailSeconds} from './impulse-file.js';
 import {samplerVoice} from './sampler.js?v=0.14.0';
@@ -179,7 +180,7 @@ export class AudioEngine {
     highpass.connect(filter);eqLow.connect(eqMid);eqMid.connect(eqHigh);
     compressWet.connect(makeup);compInput.connect(compressDelay);compressDelay.delayTime.value=dynamicsLatency(ctx.sampleRate);compressDelay.connect(compressDry);compressDry.connect(makeup);
     // Trim / VCA offset (Pro Tools gold fader): pan → trim → volume fader. Pre-fader sends tap `pan`, so they skip it like the fader.
-    const trim=ctx.createGain();trim.gain.value=trackOffsetGain(this.getProject(),tr);pan.connect(trim);trim.connect(gain);input.gain.value=tr.polarity===true?-1:1; // Ø: polarity at the channel input, before inserts and every send.
+    const trim=ctx.createGain();trim.gain.value=trackOffsetGain(this.getProject(),tr);pan.connect(trim);trim.connect(gain);input.gain.value=(tr.polarity===true?-1:1)*(master?instrumentTrimGain(tr.type,ctx.__dspRevision):1); // AE.04 instrument trim (revision 8). Ø: polarity at the channel input, before inserts and every send.
     gain.connect(analyser);
     const meterSplitter=master&&!(ctx instanceof OfflineAudioContext)?ctx.createChannelSplitter(2):null;
     const meterLeft=meterSplitter?ctx.createAnalyser():null,meterRight=meterSplitter?ctx.createAnalyser():null;
@@ -343,7 +344,7 @@ export class AudioEngine {
       if(ch.pan.consoleStrip){syncConsoleStrip(ch.pan,this.getProject().console,now);ch.pan.parameters.get('law').setValueAtTime(consoleLaw(rev),now);}
       ch.gain.gain.setTargetAtTime(this.audible(tr)?dbGain(tr.volume):0,now,.015);
       ch.trim?.gain.setTargetAtTime(trackOffsetGain(this.getProject(),tr),now,.015);
-      ch.input.gain.setTargetAtTime(tr.polarity===true?-1:1,now,.005);
+      ch.input.gain.setTargetAtTime((tr.polarity===true?-1:1)*instrumentTrimGain(tr.type,rev),now,.005);
       ch.pan.pan.setTargetAtTime(Math.max(-1,Math.min(1,tr.pan||0)),now,.015);this.syncEffects(ch,tr,now);ch.delay.delayTime.setTargetAtTime(Math.min(2,60/this.getProject().bpm*(tr.effects?.echo?.division??.75)),now,.02);
     }
     this.routeGraph(this.ctx,this.graph);

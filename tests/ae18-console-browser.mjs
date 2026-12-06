@@ -74,6 +74,6 @@ try{
  const box=await strip.locator('[data-console-model]').boundingBox(),hit=await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('[data-console]')!==null,{x:box.x+box.width/2,y:box.y+box.height/2});assert.ok(hit,'console panel is on top');
  await page.mouse.click(700,500);await strip.waitFor({state:'hidden'});
  await page.locator('#projectMenuBtn').click();const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#saveProject').click()]);const file=folder+'/session.chayah';await download.saveAs(file);
- const saved=JSON.parse(await readFile(file,'utf8'));assert.deepEqual(saved.project.console,{model:2,drive:6});assert.equal(saved.project.dspRevision,7);
+ const saved=JSON.parse(await readFile(file,'utf8'));assert.deepEqual(saved.project.console,{model:2,drive:6});assert.ok(saved.project.dspRevision>=7);
  assert.deepEqual(errors,[]);console.log('PASS: balance law from revision 7, older sessions unchanged, mono and centre unchanged, pan automation, console color, mixer UI saved with the session');
 }finally{await browser.close();}
