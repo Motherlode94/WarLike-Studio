@@ -100,7 +100,7 @@ function applyPickerPreset(track,id,preset){if(!preset)return;if(preset.source==
 import {ACOUSTIC_INSTRUMENTS} from './acoustic.js?v=0.14.0';
 import {mountAcousticBrowser} from './acoustic-ui.js?v=0.14.0';
 import {mountExoBrowser} from './exo-ui.js?v=0.14.0';
-import {mountExoSpace,updateExoSpaceFaces} from './exo-space-face.js';
+import {mountExoSpace,updateExoSpaceFaces,impulseStatus} from './exo-space-face.js';
 import {describeImpulse} from './impulse-file.js';
 import {mountExoFocus,updateExoFocusFaces} from './exo-focus-face.js';
 import {mountExoAir,updateExoAirFaces} from './exo-air-face.js';
@@ -818,7 +818,7 @@ async function calibrateMasterLoudness(template){
  const f=v=>v.toFixed(1).replace('.',',').replace('-','−');
  toast(template.name+' · mesuré sur les mesures '+(startBar+1)+'–'+endBar+' : '+f(report.after.lufs)+' LUFS (cible '+f(template.target.lufs)+'), crête vraie '+f(report.after.truePeak)+' dBTP.');
 }
-function getMasterRack(){return masterRackUI??=createMasterRackUI({registry:MASTER_MODULES,getProject:()=>project,normalize:masteringSettings,checkpoint,changed,toast,render:()=>{renderMastering();if(view==='mixer'||floatingMixerOpen())renderMixer();},closed:()=>{if(view==='mixer'||floatingMixerOpen())renderMixer();},reduction:id=>{if(!id||project.mastering?.bypass||!project.mastering?.[id]?.enabled)return null;const type=rackType(id),host=engine.graph?.mastering,fx=host?.effects.get(id),child=fx?.processor||host,stage=fx?.channel?.stages[type];if(type==='vectorlimit')return stage?.reduction??null;if(type==='peak')return child?.peakProcessor?.reduction??null;const comp=type==='press'?child?.press:type==='glue'?fx?.channel?.compressor:stage?.comp||stage?.compressor;if(!comp)return null;return (comp.reduction||0)+(stage?.second?.reduction||0)+(stage?.limiter?.reduction||0);},pick:openMasterRackInsert,format:formatParam,busy:()=>!!(recording||recordFinalizing||micPending)});}
+function getMasterRack(){return masterRackUI??=createMasterRackUI({registry:MASTER_MODULES,instanceExtras:rackImpulseControls,getProject:()=>project,normalize:masteringSettings,checkpoint,changed,toast,render:()=>{renderMastering();if(view==='mixer'||floatingMixerOpen())renderMixer();},closed:()=>{if(view==='mixer'||floatingMixerOpen())renderMixer();},reduction:id=>{if(!id||project.mastering?.bypass||!project.mastering?.[id]?.enabled)return null;const type=rackType(id),host=engine.graph?.mastering,fx=host?.effects.get(id),child=fx?.processor||host,stage=fx?.channel?.stages[type];if(type==='vectorlimit')return stage?.reduction??null;if(type==='peak')return child?.peakProcessor?.reduction??null;const comp=type==='press'?child?.press:type==='glue'?fx?.channel?.compressor:stage?.comp||stage?.compressor;if(!comp)return null;return (comp.reduction||0)+(stage?.second?.reduction||0)+(stage?.limiter?.reduction||0);},pick:openMasterRackInsert,format:formatParam,busy:()=>!!(recording||recordFinalizing||micPending)});}
 function openMasterRackInsert(location,preferred=null){
  const state=masteringSettings(project.mastering),{list,index}=rackLocation(state,location),current=list[index];getMasterRack().open();
  modal('Module du rack · '+String.fromCharCode(65+index),'<div id="masterRackPicker"></div><div id="masterRackSlotActions" class="master-rack-picker-actions"></div>','CHAYAH / MASTER RACK');
@@ -1069,7 +1069,15 @@ async function importAudio(files,targetTrack=null,start=0){
 }
 // AE.13: pick an impulse response file, keep it as project media and attach it to an EXO SPACE state
 // (a track insert or the master rack). The state switches to the Importée type.
-function importImpulse(getState){
+// AE.13: additional EXO SPACE instances in the master rack get the same import action and status line.
+function rackImpulseControls(id,article){
+  if(rackType(id)!=='exospace')return;const s=project.mastering?.[id];if(!s)return;
+  const status=document.createElement('output'),pick=document.createElement('button'),info=impulseStatus(s,typeof s.irAssetId==='string'&&assets.has(s.irAssetId));
+  status.className='exo-space-ir';status.dataset.spaceIr='';status.dataset.state=info.state;status.textContent=info.text;
+  pick.type='button';pick.dataset.spaceImport='';pick.textContent='Importer une réponse impulsionnelle…';pick.onclick=()=>importImpulse(()=>project.mastering?.[id],renderMastering);
+  article.append(pick,status);
+}
+function importImpulse(getState,after=null){
   if(recording||recordFinalizing){toast('Termine ta prise avant d’importer une réponse impulsionnelle.');return;}
   const input=document.createElement('input');input.type='file';input.accept='audio/*,.wav,.aif,.aiff,.mp3,.ogg,.flac';
   input.onchange=async()=>{const file=input.files?.[0];if(!file)return;
@@ -1077,7 +1085,7 @@ function importImpulse(getState){
     try{await engine.init();const data=await file.arrayBuffer(),buffer=await engine.ctx.decodeAudioData(data.slice(0));
       if(buffer.duration>30){toast(`${file.name} dure plus de 30 s : ce n’est probablement pas une réponse impulsionnelle.`);return;}
       const state=getState();if(!state)return;checkpoint();const assetId=uid();assets.set(assetId,{name:file.name,data,buffer});
-      Object.assign(state,{irAssetId:assetId,irName:file.name.slice(0,120),irInfo:describeImpulse(buffer),type:5});changed(true);toast('Réponse impulsionnelle importée : '+file.name+'.');
+      Object.assign(state,{irAssetId:assetId,irName:file.name.slice(0,120),irInfo:describeImpulse(buffer),type:5});changed(true);after?.();toast('Réponse impulsionnelle importée : '+file.name+'.');
     }catch{toast(`Format non reconnu : ${file.name}. Essaie un WAV, AIFF, MP3 ou OGG.`);}
   };
   input.click();

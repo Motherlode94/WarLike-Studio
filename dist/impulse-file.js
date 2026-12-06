@@ -41,6 +41,12 @@ export function prepareImpulse(channels,sourceRate,targetRate,{start=0,length=0,
  });
 }
 
+// How long the prepared IR rings, in seconds, for a source of this duration: used to size export tails.
+export function impulseTailSeconds({irStart=0,irLength=0}={},sourceSeconds=0){
+ const available=Math.max(0,(Number(sourceSeconds)||0)-Math.max(0,Number(irStart)||0)/1000);
+ return Math.min(available,irLength>0?Math.min(irLength,IMPULSE_MAX_SECONDS):IMPULSE_MAX_SECONDS);
+}
+
 // Summary shown on the face: duration and channel layout of the prepared IR.
 export function describeImpulse(buffer){
  if(!buffer)return '';

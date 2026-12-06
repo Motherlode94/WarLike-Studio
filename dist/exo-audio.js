@@ -1,12 +1,13 @@
 import {createReverbStage,syncAlgoReverb,disposeReverbStage} from './reverb-audio.js';
 import {prepareImpulse} from './impulse-file.js';
-// AE.13: imported impulse responses come from the project's media. The engine registers how to find an
-// asset's decoded buffer; prepared buffers are cached per context (one per asset, trim, reverse and rate).
-let resolveImpulse=()=>null;
-export function setImpulseResolver(fn){resolveImpulse=typeof fn==='function'?fn:()=>null;}
+// AE.13: imported impulse responses come from the project's media. Each engine binds, per audio context,
+// how to find an asset's decoded buffer: an export renders with its own snapshot without replacing the
+// live session's lookup. Prepared buffers are cached per context (one per asset, trim, reverse and rate).
+const impulseResolvers=new WeakMap();
+export function bindImpulseResolver(ctx,fn){if(ctx)impulseResolvers.set(ctx,typeof fn==='function'?fn:()=>null);}
 const preparedImpulses=new WeakMap();
 function importedImpulse(ctx,s){
- const source=typeof s.irAssetId==='string'?resolveImpulse(s.irAssetId):null;if(!source)return null;
+ const resolve=impulseResolvers.get(ctx),source=typeof s.irAssetId==='string'&&resolve?resolve(s.irAssetId):null;if(!source)return null;
  const key=[s.irAssetId,s.irStart||0,s.irLength||0,Math.round(s.irReverse||0),ctx.sampleRate].join('|');
  if(!preparedImpulses.has(ctx))preparedImpulses.set(ctx,new Map());const cache=preparedImpulses.get(ctx);
  if(!cache.has(key)){const channels=Array.from({length:source.numberOfChannels},(_,c)=>source.getChannelData(c));
