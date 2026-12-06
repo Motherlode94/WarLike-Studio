@@ -1,4 +1,4 @@
-name: Studio plug-in defaults, track volume reset and session upgrade
+name: Studio plug-in defaults, track volume, duplication and session upgrade
 on:
   push:
     branches: [main]
@@ -21,7 +21,7 @@ jobs:
       - run: npm run build
       - run: npm install --no-save playwright@1.56.1
       - run: npx playwright install chromium
-      - name: Plug-in defaults, volume reset, session upgrade
+      - name: Plug-in defaults, volume reset, track duplication, session upgrade
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory dist >/tmp/studio-context-http.log 2>&1 &
           server=$!
@@ -33,4 +33,5 @@ jobs:
           curl -fsS http://127.0.0.1:8765/ -o /dev/null
           node tests/plugin-defaults-browser.mjs
           node tests/project-upgrade-browser.mjs
+          node tests/track-duplicate-browser.mjs
 

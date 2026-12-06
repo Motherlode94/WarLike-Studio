@@ -1,11 +1,18 @@
 // Bounded ZIP reader for local session archives (stored or raw deflate).
-const MAX=128*1024*1024, COUNT=32;
+// A session embeds its recordings, so it can be large: the bound is what one browser string can hold
+// (a .chayah is read with file.text()), and the same budget caps what a ZIP may decompress to.
+export const MAX_PROJECT_BYTES=500*1024*1024, MAX_PROJECT_FILES=32;
+const MAX=MAX_PROJECT_BYTES, COUNT=MAX_PROJECT_FILES, mib=n=>Math.ceil(n/1048576)+' Mio';
 export async function expandProjectFiles(files){
  const out=[];let total=0;
- const add=file=>{total+=file.size;if(total>MAX||out.length>=COUNT)throw Error('Maximum 32 projets / 128 Mio décompressés.');out.push(file);};
+ const add=file=>{
+  if(out.length>=COUNT)throw Error('Maximum '+COUNT+' projets par import.');
+  if(file.size>MAX)throw Error(file.name+' pèse '+mib(file.size)+' : une session est limitée à '+mib(MAX)+'.');
+  total+=file.size;if(total>MAX)throw Error('Cet import dépasse '+mib(MAX)+' au total : importe les projets en plusieurs fois.');
+  out.push(file);};
  for(const file of files){
   if(!/\.zip$/i.test(file.name)){add(file);continue;}
-  if(file.size>MAX)throw Error('Archive trop volumineuse.');
+  if(file.size>MAX)throw Error(file.name+' pèse '+mib(file.size)+' : une archive est limitée à '+mib(MAX)+'.');
   const bytes=new Uint8Array(await file.arrayBuffer()),v=new DataView(bytes.buffer);
   const u16=i=>v.getUint16(i,true),u32=i=>v.getUint32(i,true);
   let e=bytes.length-22;for(;e>=Math.max(0,bytes.length-65557);e--)if(u32(e)===0x06054b50&&e+22+u16(e+20)===bytes.length)break;
