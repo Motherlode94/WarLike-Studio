@@ -34,7 +34,7 @@ try{
    const mix=t=>.3*Math.sin(2*Math.PI*200*t)+.3*Math.sin(2*Math.PI*7000*t);const band=(y,f)=>{let re=0,im=0;const a=Math.round(.5*RATE),n=RATE;for(let i=a;i<a+n;i++){const w=2*Math.PI*f*(i-a)/RATE;re+=y[i]*Math.cos(w);im+=y[i]*Math.sin(w);}return 20*Math.log10(2*Math.hypot(re,im)/n+1e-12);};
    const [normal]=await render('voxclean',{threshold:-40,range:12,frequency:7000},mix,1.6),[listen]=await render('voxclean',{threshold:-40,range:12,frequency:7000,listen:1},mix,1.6);
    out.listen={normal200:+band(normal,200).toFixed(1),normal7k:+band(normal,7000).toFixed(1),listen200:+band(listen,200).toFixed(1),listen7k:+band(listen,7000).toFixed(1)};}
-  // VOX DOUBLER: impulse → one echo per voice, at the expected delays; revision 5 keeps two.
+  // VOX DOUBLER: impulse → one echo per voice, at the expected delays.
   {const impulse=t=>Math.abs(t-.05)<.5/RATE?1:0;const echoes=async(voices,dspRevision=null)=>{const [L,R]=await render('voxdoubler',{voices,detune:0,delay:24,width:.7,mix:1},impulse,.3,{dspRevision});const peaks=[];for(let i=Math.round(.06*RATE);i<Math.round(.2*RATE);i++){const v=Math.abs(L[i])+Math.abs(R[i]);if(v>.05&&v>=Math.abs(L[i-1])+Math.abs(R[i-1])&&v>=Math.abs(L[i+1])+Math.abs(R[i+1])){const ms=+((i/RATE-.05)*1000).toFixed(1);if(!peaks.length||ms-peaks.at(-1)>.5)peaks.push(ms);}}return peaks;};
    out.doubler={four:await echoes(4),two:await echoes(2),legacyFour:await echoes(4,5)};
    // Detune: instantaneous pitch of a single double (mix 100 %) on a 1 kHz tone, from zero crossings.
@@ -47,7 +47,7 @@ try{
  for(const [k,v] of Object.entries(r.automation))assert.ok(v.vsHand<-60&&v.vsStatic>-40,'automation of '+k+' reaches the DSP: '+JSON.stringify(v));
  assert.ok(r.gate.offDb-r.gate.onDb>10&&Math.abs(r.gate.phraseOffDb-r.gate.phraseOnDb)<.5,'expander lowers the noise between phrases, not the phrase: '+JSON.stringify(r.gate));
  assert.ok(r.listen.listen7k>r.listen.listen200+25&&r.listen.normal200>r.listen.listen200+25,'listen: only the removed sibilance: '+JSON.stringify(r.listen));
- assert.deepEqual(r.doubler.four.length,4);assert.deepEqual(r.doubler.two.length,2);assert.deepEqual(r.doubler.legacyFour.length,2,'revision 5 keeps two lines');
+ assert.deepEqual(r.doubler.four.length,4);assert.deepEqual(r.doubler.two.length,2);
  for(const [i,expected] of [24,27,31,36].entries())assert.ok(Math.abs(r.doubler.four[i]-expected)<.2,'voice '+i+' at '+r.doubler.four[i]+' ms');
  assert.ok(Math.abs(r.doubler.detuneCents-20)<2&&Math.abs(r.doubler.detuneCentsDown-20)<2,'Detune 20 ct measured '+r.doubler.detuneCents+' / '+r.doubler.detuneCentsDown);
  console.log('PASS: VOX LEVEL, VOX CLEAN and VOX DOUBLER measured through the engine');

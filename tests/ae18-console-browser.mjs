@@ -1,7 +1,6 @@
 // AE.18 — WAR Analog Console, in Chromium:
-//  1. through the engine: the pan law of stereo tracks (balance from revision 7, Web Audio law kept for
-//     older sessions), mono tracks unchanged, centre unchanged, pan automation still drives the strip,
-//     a console color in an older session keeps its law and colors the sound;
+//  1. through the engine: stereo tracks pan by balance, mono tracks at equal power, centre at unity,
+//     pan automation drives the strip, a console color colors the sound at the same level;
 //  2. through the real UI: the console on the master strip of the mixer, saved with the session.
 import assert from 'node:assert/strict';import {mkdir,readFile,writeFile} from 'node:fs/promises';import {chromium} from 'playwright';
 const folder='artifacts/ae18-console';await mkdir(folder,{recursive:true});
@@ -26,41 +25,25 @@ try{
    return {kind,left:db(rms(l)),right:db(rms(rr)),lateLeft:db(rms(l,RATE*.35,RATE*.45)),lateRight:db(rms(rr,RATE*.35,RATE*.45)),h2:+(20*Math.log10(tone(l,2000)/tone(l,1000)+1e-12)).toFixed(1),l:Array.from(l.subarray(RATE/10,RATE/10+256)),r:Array.from(rr.subarray(RATE/10,RATE/10+256))};
   }
   const out={};
-  out.legacyStereoRight=await render({revision:6,pan:1,stereo:true});
   out.newStereoRight=await render({revision:7,pan:1,stereo:true});
   out.newStereoHalf=await render({revision:7,pan:-.5,stereo:true});
-  const oldCentre=await render({revision:6,pan:0,stereo:true}),newCentre=await render({revision:7,pan:0,stereo:true});
-  const oldMono=await render({revision:6,pan:.4,stereo:false}),newMono=await render({revision:7,pan:.4,stereo:false});
-  const diff=(a,b)=>Math.max(...a.l.map((v,i)=>Math.abs(v-b.l[i])),...a.r.map((v,i)=>Math.abs(v-b.r[i])));
-  out.centreDiff=diff(oldCentre,newCentre);out.monoDiff=diff(oldMono,newMono);out.kinds=[oldCentre.kind,newCentre.kind];
+  const newCentre=await render({revision:7,pan:0,stereo:true}),newMono=await render({revision:7,pan:.4,stereo:false});
+  out.centre=[newCentre.left,newCentre.right];out.mono=[newMono.left,newMono.right];
   out.automated=await render({revision:7,pan:0,stereo:true,automate:[0,1]});
-  out.legacyColored=await render({revision:6,pan:1,stereo:true,console:{model:1,drive:0}});
   out.newColored=await render({revision:7,pan:0,stereo:true,console:{model:1,drive:12}});
-  // Choosing a color while an older session plays: only the pan stage is swapped, the playing source goes on.
-  {const length=RATE/2,ctx=new OfflineAudioContext(2,length,RATE);await prepareStudioContext(ctx);
-   const p=emptyProject();p.dspRevision=6;p.masterVolume=0;const tr=p.tracks[0];tr.volume=0;tr.pan=.5;tr.inserts=[];
-   const engine=new AudioEngine(()=>p,()=>new Map()),graph=engine.buildGraph(ctx,{captureId:tr.id}),ch=graph.channels.get(tr.id);engine.ctx=ctx;engine.master=graph.master;
-   const buf=ctx.createBuffer(1,length,RATE),d=buf.getChannelData(0);for(let i=0;i<length;i++)d[i]=.125*Math.sin(2*Math.PI*1000*i/RATE);
-   const src=ctx.createBufferSource();src.buffer=buf;src.connect(ch.input);src.start();const input=ch.input,before=ch.pan.constructor.name;
-   ctx.suspend(.25).then(()=>{p.console={model:1,drive:0};engine.swapPanStage(ch,tr);ctx.resume();});
-   const o=await ctx.startRendering(),y=o.getChannelData(1),rms=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=y[i]*y[i];return Math.sqrt(s/(b-a));};
-   out.swap={before,after:ch.pan.consoleStrip?'console':ch.pan.constructor.name,sameInput:ch.input===input,beforeDb:+(20*Math.log10(rms(RATE*.1,RATE*.2))).toFixed(2),afterDb:+(20*Math.log10(rms(RATE*.35,RATE*.45))).toFixed(2)};
-   for(const c of graph.channels.values())engine.disposeChannel(c);}
   for(const v of Object.values(out))if(v&&typeof v==='object'){delete v.l;delete v.r;}
   out.plainH2=newCentre.h2;
   return out;
  });
  console.log(JSON.stringify(r));
  await writeFile(folder+'/measurements.json',JSON.stringify(r,null,1));
- assert.equal(r.legacyStereoRight.kind,'StereoPannerNode','sessions before revision 7 keep the Web Audio panner');
- assert.ok(Math.abs(r.legacyStereoRight.right-6.02)<.05,'old law: +6 dB on the right ('+r.legacyStereoRight.right+')');
  assert.equal(r.newStereoRight.kind,'console');assert.ok(Math.abs(r.newStereoRight.right)<.02&&r.newStereoRight.left<-100,'balance: right at unity, left silent');
  assert.ok(Math.abs(r.newStereoHalf.left)<.02&&Math.abs(r.newStereoHalf.right+3.01)<.03,'half left: right side −3 dB');
- assert.deepEqual(r.kinds,['StereoPannerNode','console']);assert.ok(r.centreDiff<1e-6,'centre unchanged ('+r.centreDiff+')');assert.ok(r.monoDiff<1e-6,'mono tracks unchanged ('+r.monoDiff+')');
+ assert.ok(Math.abs(r.centre[0])<.02&&Math.abs(r.centre[1])<.02,'stereo centre at unity');
+ // Mono at pan 0.4: equal-power law, cos/sin of (0.4+1)·π/4.
+ assert.ok(Math.abs(r.mono[0]-20*Math.log10(Math.cos(.7*Math.PI/2)))<.05&&Math.abs(r.mono[1]-20*Math.log10(Math.sin(.7*Math.PI/2)))<.05,'mono equal-power law ('+r.mono+')');
  assert.ok(Math.abs(r.automated.left)<.02&&r.automated.lateLeft<-100&&Math.abs(r.automated.lateRight)<.02,'pan automation drives the strip');
- assert.equal(r.legacyColored.kind,'console');assert.ok(Math.abs(r.legacyColored.right-6.02)<.05,'a color in an older session keeps its pan law');
  assert.ok(r.newColored.h2>-60&&r.plainH2<-120,'Britannique at +12 dB drive adds second harmonic ('+r.newColored.h2+' dB)');assert.ok(Math.abs(r.newColored.left)<.15,'level kept ('+r.newColored.left+' dB)');
- assert.deepEqual([r.swap.before,r.swap.after,r.swap.sameInput],['StereoPannerNode','console',true],'only the pan stage is swapped');assert.ok(Math.abs(r.swap.afterDb-r.swap.beforeDb)<.05,'the playing source goes on at the same level ('+r.swap.beforeDb+' → '+r.swap.afterDb+' dB)');
  // UI: the console on the master strip, saved with the session; a new session uses the balance law.
  await page.locator('[data-session-tab="create"]').click();await page.locator('#libraryNew').click();await page.locator('#modal').waitFor({state:'hidden'});
  await page.locator('[data-view="mixer"]').click();await page.locator('#mixerView .mixer-master [data-console-open]').click();const strip=page.locator('#mixerView .mixer-master [data-console]');await strip.waitFor();
@@ -75,5 +58,5 @@ try{
  await page.mouse.click(700,500);await strip.waitFor({state:'hidden'});
  await page.locator('#projectMenuBtn').click();const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#saveProject').click()]);const file=folder+'/session.chayah';await download.saveAs(file);
  const saved=JSON.parse(await readFile(file,'utf8'));assert.deepEqual(saved.project.console,{model:2,drive:6});assert.ok(saved.project.dspRevision>=7);
- assert.deepEqual(errors,[]);console.log('PASS: balance law from revision 7, older sessions unchanged, mono and centre unchanged, pan automation, console color, mixer UI saved with the session');
+ assert.deepEqual(errors,[]);console.log('PASS: balance law, equal-power mono, unity centre, pan automation, console color, mixer UI saved with the session');
 }finally{await browser.close();}

@@ -24,7 +24,7 @@ try{
  const before=await save(),undoBefore=await page.locator('#undo').isEnabled(),cursorBefore=await page.locator('#positionDisplay').textContent();
  // Observe the actual production renderer and buffer sources, while retaining its DSP.
  await page.evaluate(async()=>{
-  const {routingLatency}=await import('/studio-model.js'),{masterRackLatency}=await import('/master-rack-model.js'),{masteringSettings}=await import('/mastering.js');
+  const {DSP_REVISION}=await import('/filter-q.js'),{routingLatency}=await import('/studio-model.js'),{masterRackLatency}=await import('/master-rack-model.js'),{masteringSettings}=await import('/mastering.js');
   const {AudioEngine}=await import('/audio.js?v=0.15.12'),render=AudioEngine.prototype.renderRange,start=AudioBufferSourceNode.prototype.start;
   window.sessionPreviewQA={metrics:[],attempts:0,completed:0,sources:[],hold:false,fail:false};
   AudioEngine.prototype.renderRange=async function(options){
@@ -34,7 +34,7 @@ try{
     if(q.fail)throw Error('Source QA indisponible');
     const b=await render.call(this,options);let peak=0,energy=0;
     for(let ch=0;ch<b.numberOfChannels;ch++)for(const x of b.getChannelData(ch)){if(!Number.isFinite(x))throw Error('Invalid preview PCM');peak=Math.max(peak,Math.abs(x));energy+=x*x;}
-    q.metrics.push({name:options.project.name,startBar:options.startBar,endBar:options.endBar,seconds:b.duration,processingLatency:routingLatency(options.project.tracks,b.sampleRate)+masterRackLatency(masteringSettings(options.project.mastering),b.sampleRate),rate:b.sampleRate,channels:b.numberOfChannels,peak,rms:Math.sqrt(energy/(b.length*b.numberOfChannels))});return b;
+    q.metrics.push({name:options.project.name,startBar:options.startBar,endBar:options.endBar,seconds:b.duration,processingLatency:routingLatency(options.project.tracks,b.sampleRate,DSP_REVISION)+masterRackLatency(masteringSettings(options.project.mastering),b.sampleRate,DSP_REVISION),rate:b.sampleRate,channels:b.numberOfChannels,peak,rms:Math.sqrt(energy/(b.length*b.numberOfChannels))});return b;
    }finally{q.completed++;}
   };
   AudioBufferSourceNode.prototype.start=function(...args){

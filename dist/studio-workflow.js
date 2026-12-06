@@ -21,7 +21,7 @@ import {recordingWindow,rangePlacement} from './recording-range.js';
 import {mountRecordingRange,recordingRangeIndicator} from './recording-range-ui.js';
 import {evaluateLoopbackLatency} from './recording-loopback-analysis.js';
 import {beginRecordingJournal} from './recording-recovery.js';
-import {createRecordingGraph,recordingSettings,measureBuffer,normalisationGain,voiceLevelGain,VOICE_LEVEL_REVISION,armedRecordingTracks,captureChannelMode,extractRecordedChannel,recordingInputConstraints,validateRecordingInputChannels,inspectRecordedTake} from './recording.js?v=0.14.0';
+import {createRecordingGraph,recordingSettings,measureBuffer,normalisationGain,voiceLevelGain,armedRecordingTracks,captureChannelMode,extractRecordedChannel,recordingInputConstraints,validateRecordingInputChannels,inspectRecordedTake} from './recording.js?v=0.14.0';
 import {encodeWav} from './wav.js?v=0.14.0';
 import {zipWavBlobs} from './wav-export.js';
 import {pcmDigest,renderDifferenceDb,isReproducible,createStemSum,masterInputDestinations,masterInputProject,certificationReport,certificationText,sha256Hex} from './export-certification.js';
@@ -437,8 +437,8 @@ export function installStudioWorkflow(d){
         const buffer=looped?sliceBuffer(engine().ctx,whole,pass.from,pass.to):whole;
         const quality=inspectRecordedTake(buffer);
         const data=encodeWav(buffer,{bits:32}),levels=measureBuffer(buffer);
-        // AE.04 follow-up: sessions from revision 10 align the voice on its loudness (recording.js voiceLevelGain).
-        const gain=rec.autoLevel?((p().dspRevision||1)>=VOICE_LEVEL_REVISION?voiceLevelGain(buffer):normalisationGain(levels)):{gainDb:0};
+        // Takes are aligned on their loudness while singing (recording.js voiceLevelGain).
+        const gain=rec.autoLevel?voiceLevelGain(buffer):{gainDb:0};
         const name='Prise '+(looped?'boucle '+(pass.index+1)+'/'+passes.length+' · ':rec.series?rec.seriesIndex+'/'+rec.series.state.total+' · ':'')+new Date().toLocaleTimeString('fr-FR')+' · '+track.name;
         const placement=looped?{start:loop.start/16,sourceOffset:0,length:buffer.duration/(stepSeconds*16)}:rangePlacement(recordingPlacement(rec.start/16,buffer.duration,p().bpm,rec.options.latencyMs),rec.window,p().bpm);
         return {track,id:uid(),name,data,buffer,levels,gain,placement,quality};
