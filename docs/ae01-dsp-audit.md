@@ -127,11 +127,15 @@ AURA ne rend jamais deux fois le même signal : l'écart entre deux rendus du m�
 
 RELAY a aussi différé, de façon intermittente (−28,6 dB), dans certaines exécutions complètes de l'audit. Il est reproductible quand on le mesure seul. L'origine est à chercher dans un état partagé entre instances. Ces deux points sont mesurés mais pas bloquants dans le test.
 
+> **Corrigé pour RELAY en révision DSP 9 (AE.03, `docs/ae03-ember-relay.md`).** La cause était sa boucle de réinjection native : Chromium ajoute 128 échantillons (2,7 ms) de retard sur un ou deux des chemins de la boucle, selon l'ordre dans lequel il traite les nœuds, et cet ordre varie d'un rendu à l'autre. RELAY est désormais calculé dans un seul processeur : chaque répétition tombe exactement au temps demandé, et deux rendus sont identiques. RELAY rejoint ECHO dans le constat 3 (+0,1 dBFS : un sinus continu s'additionne à ses propres répétitions).
+
 ### 7. Repliement (aliasing) des saturations — AE.03
 
 À 7 kHz, les saturations oversamplées restent au niveau de la référence (−88 à −89 dB) : COLOR, CIRCUIT COLOR, HARDI TAPE, VOX WARM, FORGE HEAT et FORGE INFLATE.
 
 - **EMBER :** produits parasites à −70,8 dB, pour une THD de −31,7 dB. C'est le seul candidat à un suréchantillonnage plus élevé.
+
+> **Corrigé en révision DSP 9 (AE.03).** EMBER passe en suréchantillonnage 4x : produits parasites au niveau de la référence (−89,1 dB dans l'audit ; −68,6 → −133,5 dB mesuré raie par raie), caractère inchangé (3ᵉ harmonique −46,7 dB dans les deux cas). La latence déclarée et l'alignement du dry suivent (192 échantillons).
 - **FORGE CRUSH et FORGE LOFI :** le repliement fait partie de l'effet recherché.
 - **Effets de modulation :** pour RING, ORBIT, SWAY, VOX DOUBLER, ALTER DOUBLE, FORGE FLANGE et FORGE SHARDS, la mesure capte les bandes latérales de modulation. Ce n'est pas du repliement.
 
@@ -182,5 +186,5 @@ Le test compare les constats mesurés à une liste connue (`KNOWN`) :
 2. ~~Latences manquantes et alignement dry/wet (constat 2)~~ : corrigé en révision DSP 4.
 3. Plafonds (constat 3) : ~~SWAY~~ corrigé en révision DSP 8 ; FORGE FLANGE, ECHO, VOX FORMANT et AURA sont le comportement attendu de l'appareil. Calibration à niveau égal (constat 4) : corrigée pour les saturateurs (révision 5).
 4. ~~Réserve de polyphonie des instruments (constat 5)~~ : corrigé en révision DSP 8.
-5. ~~Réponse impulsionnelle d'AURA à graine fixe (constat 6)~~ : corrigé. Reste l'origine de l'écart intermittent de RELAY.
+5. ~~Réponse impulsionnelle d'AURA à graine fixe (constat 6)~~ : corrigé. ~~Écart intermittent de RELAY~~ : corrigé en révision DSP 9 (AE.03).
 6. ~~Loi de panoramique des pistes stéréo (constat 9)~~ : corrigé en révision DSP 7 (AE.18).

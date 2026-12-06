@@ -18,7 +18,8 @@ const KNOWN={
  dryPathNotDelayed:[],
  stereoFold:[],
  // SWAY pans by balance since AE.04 (revision 8); the others sum a sine with its own echoes, comb or resonance.
- hotOverFullScale:['aura','echo','forgeflange','voxformant'],
+ // RELAY joins them since AE.03: reproducible now (revision 9), it is measured like ECHO.
+ hotOverFullScale:['aura','echo','forgeflange','relay','voxformant'],
  // AE.18: the WAR Analog Console pans stereo tracks by balance from DSP revision 7.
  stereoPanSumsChannels:[],
  // Measured on pink noise since AE.04. Compressors without automatic make-up (AE.07), the denoiser, the
