@@ -4,7 +4,7 @@
 // Add every new control of an existing plug-in here.
 export const LATER_CONTROLS=new Set([
  'glue.character','circuitbus.character','vectorcomp.character','hardivocalcomp.character','press.character',
- 'circuiteq.circuit',
+ 'circuiteq.circuit','circuitcolor.circuit','voxwarm.circuit','harditape.circuit',
  'voxtune.humanize','voxtune.flex','voxtune.range','voxtune.notes','voxtune.reference',
  'voxlevel.peakAttack','voxlevel.character','voxclean.gate','voxclean.gateRange','voxclean.listen','voxdoubler.lowcut','voxdoubler.tone'
 ]);
