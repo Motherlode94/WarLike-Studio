@@ -1,3 +1,4 @@
+import {savedValueOk} from './control-compat.js';
 import {effectLatency} from './dynamics-timing.js';
 // A rack is an ordered serial graph; a split occupies one serial slot and sums
 // independent processing lanes back into that slot. No feedback or nested split.
@@ -22,7 +23,7 @@ export function normalizeRack(value,registry){
   splits[id]={kind:s.kind,enabled:s.enabled!==false,branches,frequencies};return id;
  });
  if(modern&&raw.length>12)throw Error('Maximum 12 emplacements dans la chaîne principale.');
- if(modern)for(const id of seen){const d=rackDefinition(registry,id),vstate=v[id];if(!vstate||typeof vstate.enabled!=='boolean'||d.controls.some(c=>!Number.isFinite(vstate[c.key])))throw Error('Paramètres incomplets ou invalides pour '+id);}
+ if(modern)for(const id of seen){const d=rackDefinition(registry,id),vstate=v[id];if(!vstate||typeof vstate.enabled!=='boolean'||d.controls.some(c=>!savedValueOk(id,c.key,vstate[c.key])))throw Error('Paramètres incomplets ou invalides pour '+id);}
  const result={inserts,bypass:v.bypass===true,...Object.fromEntries(Object.entries(registry).map(([id,def])=>[id,rackModuleSettings(def,v[id],seen.has(id))]))};
  for(const id of seen)if(!own(registry,id))result[id]=rackModuleSettings(rackDefinition(registry,id),v[id],true);
  if(modern){const targets=new Set();const macros=(Array.isArray(v.macros)?v.macros:[]);if(macros.length>8)throw Error('Maximum huit macros.');

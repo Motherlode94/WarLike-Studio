@@ -226,7 +226,7 @@ export class AudioEngine {
     set(ch.compressWet.gain,listen?0:e.glue.enabled?e.glue.mix:1);set(ch.compressDry.gain,listen?0:e.glue.enabled?1-e.glue.mix:0);
     if(ch.keyHP){set(ch.keyListen.gain,listen?1:0);set(ch.keyHP.frequency,(e.glue.keyHpf??20)<=20?0:e.glue.keyHpf);set(ch.keyLP.frequency,(e.glue.keyLpf??20000)>=19950?ch.input.context.sampleRate/2:e.glue.keyLpf);}
     if(ch.compressor){const setComp=(param,value)=>initial||newCompressor?param.setValueAtTime(value,now):param.setTargetAtTime(value,now,.02);
-      setComp(ch.compressor.knee,e.glue.knee);setComp(ch.compressor.threshold,e.glue.threshold);setComp(ch.compressor.ratio,e.glue.ratio);setComp(ch.compressor.attack,e.glue.attack/1000);setComp(ch.compressor.release,e.glue.release/1000);}
+      setComp(ch.compressor.knee,e.glue.knee);setComp(ch.compressor.threshold,e.glue.threshold);setComp(ch.compressor.ratio,e.glue.ratio);setComp(ch.compressor.attack,e.glue.attack/1000);setComp(ch.compressor.release,e.glue.release/1000);/* AE.08 character: a switch, never glided through the other models. */ch.compressor.model.setValueAtTime(Math.round(e.glue.character??0),ch.input.context.currentTime);}
     set(ch.makeup.gain,dbGain(e.glue.enabled?e.glue.makeup:0));
     const types=packTypes(tr),packSignature=types.join(',');
     if(ch.packSignature!==packSignature){for(const id of Object.keys(ch.pack.modules))delete ch.stages[id];ch.pack.dispose();ch.pack=createPackProcessors(ch.input.context,ch.input,ch.makeup,{detached:true,types});Object.assign(ch.stages,ch.pack.modules);ch.packSignature=packSignature;ch.routeSignature=null;}

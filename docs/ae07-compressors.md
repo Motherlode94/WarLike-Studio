@@ -29,4 +29,4 @@ Le défaut est Clean, et ce mode n'est pas modifié. Les sessions et presets exi
 - `tests/compressor-character.test.mjs` : release selon le programme, deux temps de l'optique, attaque fixe, harmoniques.
 - `tests/compressor-character-browser.mjs` et le workflow `compressor-character.yml` : les mêmes mesures à travers le moteur.
 
-Prochaine étape (AE.08) : un caractère VCA de bus et un caractère Vari-Mu pour GLUE, CIRCUIT BUS et PRESS.
+Suite : AE.08 (`docs/ae08-bus-compressors.md`) ajoute les caractères VCA de bus et Vari-Mu, et les donne aussi à GLUE, CIRCUIT BUS et PRESS.

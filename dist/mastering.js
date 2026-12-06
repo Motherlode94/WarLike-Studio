@@ -1,3 +1,4 @@
+import {savedValueOk} from './control-compat.js';
 import {butterQ} from './filter-q.js';
 import {createCompressor} from './compressor-audio.js';
 import {createVectorLimiter,syncVectorLimiter} from './vector-limit-audio.js';
@@ -16,7 +17,8 @@ export const MASTER_BASE_MODULES={
     {key:'ratio',name:'Ratio',min:1,max:6,step:.1,default:2,unit:':1'},
     {key:'attack',name:'Attack',min:1,max:100,step:1,default:30,unit:'ms'},
     {key:'release',name:'Release',min:50,max:1000,step:10,default:250,unit:'ms'},
-    {key:'makeup',name:'Make-up',min:0,max:9,step:.25,default:0,unit:'dB'}]},
+    {key:'makeup',name:'Make-up',min:0,max:9,step:.25,default:0,unit:'dB'},
+    {key:'character',name:'Character',min:0,max:4,step:1,default:0,unit:'compmodel'}]},
   peak:{name:'PEAK',subtitle:'OUTPUT LIMITER',description:'Limiteur à anticipation 6 ms et gain stéréo lié, partagé avec VECTOR LIMIT. Plafond sur les échantillons.',controls:[
     {key:'drive',name:'Input gain',min:0,max:24,step:.25,default:0,unit:'dB'},
     {key:'ceiling',name:'Ceiling',min:-12,max:-.1,step:.1,default:-1,unit:'dB'},
@@ -44,7 +46,7 @@ export function matchMasterPreset(project){const state=masteringSettings(project
 export function exportMasterRack(project){return {format:'chayah-master-rack',version:project.mastering?.rackVersion===2?2:1,mastering:masteringSettings(project.mastering)};}
 export function importMasterRack(project,data){
   if(data?.format!=='chayah-master-rack'||![1,2].includes(data.version)||!data.mastering||typeof data.mastering!=='object')throw new Error('Ce fichier n’est pas un rack de mastering CHAYAH.');
-  for(const [id,def] of Object.entries(MASTER_MODULES))if(data.mastering[id]!==undefined&&(typeof data.mastering[id]?.enabled!=='boolean'||def.controls.some(c=>!Number.isFinite(data.mastering[id]?.[c.key]))))throw new Error('Réglages de mastering invalides.');
+  for(const [id,def] of Object.entries(MASTER_MODULES))if(data.mastering[id]!==undefined&&(typeof data.mastering[id]?.enabled!=='boolean'||def.controls.some(c=>!savedValueOk(id,c.key,data.mastering[id]?.[c.key]))))throw new Error('Réglages de mastering invalides.');
   project.mastering=masteringSettings(data.mastering);
 }
 const gain=db=>10**(db/20);
@@ -64,7 +66,7 @@ export function syncMasterChain(nodes,value,now=0,initial=false){
   const firstPress=bus&&!nodes.press;
   if(firstPress){nodes.press=createCompressor(nodes.input.context);nodes.pressInput.connect(nodes.press);nodes.press.connect(nodes.makeup);}
   if(nodes.press){const setPress=(param,v)=>initial||firstPress?param.setValueAtTime(v,now):param.setTargetAtTime(v,now,.02);
-    for(const key of ['threshold','ratio','attack','release'])setPress(nodes.press[key],['attack','release'].includes(key)?state.press[key]/1000:state.press[key]);setPress(nodes.press.knee,6);}
+    for(const key of ['threshold','ratio','attack','release'])setPress(nodes.press[key],['attack','release'].includes(key)?state.press[key]/1000:state.press[key]);setPress(nodes.press.knee,6);nodes.press.model.setValueAtTime(Math.round(state.press.character??0),now);}
   set(nodes.makeup.gain,gain(bus?state.press.makeup:0));set(nodes.drive.gain,gain(peak?state.peak.drive:0));
   if(!peak&&nodes.peakProcessor){nodes.drive.disconnect(nodes.peakProcessor.input);nodes.peakProcessor.dispose();nodes.peakProcessor=null;}
   let firstPeak=initial;if(peak&&!nodes.peakProcessor){nodes.peakProcessor=createVectorLimiter(nodes.input.context);nodes.drive.connect(nodes.peakProcessor.input);nodes.peakProcessor.output.connect(nodes.scaleOut);firstPeak=true;}
