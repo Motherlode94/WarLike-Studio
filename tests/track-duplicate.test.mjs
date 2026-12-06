@@ -65,3 +65,24 @@ test('groupes de clips et automation des envois suivent les nouveaux ids',()=>{
  assert.deepEqual(Object.keys(copy.automation).sort(),['send:'+copy.sends[0].id,'volume'].sort());
  assert.ok('send:s1' in p.tracks[0].automation);
 });
+
+test('options : parties laissées de côté, ordre de plusieurs copies',()=>{
+ const p=session();p.tracks[0].inserts=['eq','glue'];p.tracks[0].effects={eq:{gain:3},glue:{threshold:-20}};
+ p.tracks[0].automation={mode:'read',curves:{volume:[{bar:0,value:-3}],'send:s1':[{bar:0,value:.2}],'glue:threshold':[{bar:0,value:-20}]}};
+ delete p.tracks[0].frozenTrack;
+ const a=duplicateTrack(p,'t1',ids(),{clips:false,sends:false});
+ assert.deepEqual(a.clips,[]);assert.ok(!('playlists' in a));assert.deepEqual(a.sends,[]);
+ assert.deepEqual(a.inserts,['eq','glue']);assert.deepEqual(Object.keys(a.automation.curves).sort(),['glue:threshold','volume']);
+ const b=duplicateTrack(p,'t1',ids(),{inserts:false,after:a.id});
+ assert.deepEqual(b.inserts,[]);assert.deepEqual(b.effects,{});assert.deepEqual(Object.keys(b.automation.curves).sort(),['send:'+b.sends[0].id,'volume'].sort());
+ assert.deepEqual(p.tracks.map(t=>t.id).slice(0,3),['t1',a.id,b.id],'the second copy lands after the first');
+ const c=duplicateTrack(p,'t1',ids(),{automation:false});
+ assert.deepEqual(c.automation,{mode:'off',curves:{}});assert.equal(c.clips.length,2);
+});
+
+test('une piste gelée est dégelée dans la copie quand une partie est retirée',()=>{
+ const p=session();p.tracks[0].frozenTrack={type:'keys',clips:[{id:'c9',notes:[]}],inserts:['eq'],effects:{eq:{}},automation:{mode:'off',curves:{}}};
+ const full=duplicateTrack(p,'t1',ids());assert.ok(full.frozenTrack,'all kept: frozen copy');
+ const part=duplicateTrack(p,'t1',ids(),{sends:false});
+ assert.ok(!part.frozenTrack);assert.equal(part.type,'keys');assert.equal(part.clips.length,1);assert.notEqual(part.clips[0].id,'c9');
+});

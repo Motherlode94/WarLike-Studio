@@ -2,8 +2,15 @@
 // output, automation, clips and take playlists. Fresh ids everywhere so the copy is independent; audio clips
 // keep pointing at the same media (nothing is copied twice). The copy goes right after the source, joins the
 // same mix groups and VCAs, and is never soloed or record-armed.
+//
+// Like Pro Tools' Duplicate dialog, the parts can be left out: clips and takes, inserts, sends, automation.
+// A part left out starts empty (inserts: the caller re-creates default plug-in state with ensurePlugins).
+// A frozen source is duplicated frozen when everything is kept; otherwise the copy is thawed first, since
+// the frozen render already contains the parts being left out.
 export const MAX_TRACKS=64;
-export function duplicateTrack(project,trackId,idFactory){
+export const DUPLICATE_PARTS=Object.freeze({clips:true,inserts:true,sends:true,automation:true});
+export function duplicateTrack(project,trackId,idFactory,options={}){
+ const keep={...DUPLICATE_PARTS};for(const k of Object.keys(keep))if(typeof options[k]==='boolean')keep[k]=options[k];
  const tracks=project?.tracks||[],index=tracks.findIndex(t=>t.id===trackId);
  if(index<0)throw Error('Piste introuvable.');
  if(tracks.length>=MAX_TRACKS)throw Error('La session est limitée à '+MAX_TRACKS+' pistes.');
@@ -22,7 +29,19 @@ export function duplicateTrack(project,trackId,idFactory){
  const base=String(source.name||'Piste').replace(/ · copie(?: \d+)?$/,'');
  let name=base+' · copie';for(let n=2;names.has(name);n++)name=base+' · copie '+n;
  Object.assign(copy,{name:name.slice(0,60),solo:false,recordArm:false});delete copy.soloSafe;
- tracks.splice(index+1,0,copy);
+ if(!Object.values(keep).every(Boolean)&&copy.frozenTrack){Object.assign(copy,copy.frozenTrack);delete copy.frozenTrack;}
+ const insertIds=new Set(copy.inserts||[]);
+ if(!keep.clips){copy.clips=[];delete copy.playlists;delete copy.activePlaylist;}
+ if(!keep.inserts){copy.inserts=[];copy.effects={};}
+ if(!keep.sends)copy.sends=[];
+ if(!keep.automation)copy.automation={mode:'off',curves:{}};
+ else for(const key of Object.keys(copy.automation?.curves||{})){
+  const owner=key.slice(0,key.indexOf(':'));
+  if(!keep.sends&&owner==='send'||!keep.inserts&&insertIds.has(owner))delete copy.automation.curves[key];
+ }
+ // Several copies in one go keep their order: each lands after the previous one.
+ const after=tracks.findIndex(t=>t.id===options.after);
+ tracks.splice((after>=0?after:index)+1,0,copy);
  for(const group of [...(project.groups||[]),...(project.vcas||[])])if(Array.isArray(group?.members)&&group.members.includes(source.id))group.members.push(copy.id);
  return copy;
 }
