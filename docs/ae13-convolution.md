@@ -4,7 +4,7 @@ EXO SPACE gagne un sixième **Type** : **Importée**. On charge un fichier audio
 
 ## Utilisation
 
-1. Ouvrir EXO SPACE (piste ou mastering).
+1. Ouvrir EXO SPACE (piste, mastering, ou instance supplémentaire du rack Master).
 2. Banque **04 / RÉPONSE IMPORTÉE** : bouton **Importer une réponse impulsionnelle…**. Le type passe automatiquement sur Importée.
 3. La ligne d'état affiche le nom, la durée et les canaux (`hall.wav · 2.40 s · stéréo`).
 
@@ -24,6 +24,8 @@ Pre-delay, Damping et Mix s'appliquent aussi au type Importée. Decay et Width n
 - Mono, stéréo et 4 canaux (true stereo) sont acceptés ; au-delà, les deux premiers canaux sont gardés.
 - Durée utile limitée à 10 s ; un fichier de plus de 30 s ou de plus de 50 Mo est refusé.
 - La normalisation du ConvolverNode reste active : le niveau ne saute pas d'une IR à l'autre.
+- Chaque moteur associe sa propre recherche de médias à son contexte audio : un export, qui travaille sur une copie des médias, ne change pas ce que joue la session.
+- La queue des exports couvre la réponse importée (durée utile + pre-delay, 12 s au plus).
 - La réponse préparée est mise en cache (fichier, start, length, reverse, fréquence) : bouger un autre réglage ne recalcule rien.
 
 ## Projets et compatibilité
@@ -36,5 +38,5 @@ Pre-delay, Damping et Mix s'appliquent aussi au type Importée. Decay et Width n
 ## Tests
 
 - `tests/ae13-convolution.test.mjs` : préparation (rééchantillonnage, coupe, fondu, inversion), description, liste des médias, compatibilité des réglages.
-- `tests/ae13-convolution-browser.mjs` : rendu à travers le moteur avec une IR à deux impulsions (positions des échos, coupe, inversion), repli sans fichier, import dans l'interface, sauvegarde de la session avec l'IR.
+- `tests/ae13-convolution-browser.mjs` : rendu à travers le moteur avec une IR à deux impulsions (positions des échos, coupe, inversion), repli sans fichier, import dans l'interface, sauvegarde de la session avec l'IR, import sur une instance supplémentaire du rack, isolation export/session et longueur de la queue d'export.
 - Workflow : `.github/workflows/ae13-convolution.yml`.

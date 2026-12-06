@@ -18,7 +18,8 @@ import {loadRecordedDrumKit,playRecordedDrum} from './recorded-drum-kits.js';
 import {instrumentVoice} from './instrument-voices.js';
 import {prepareStudioContext} from './studio-pack-audio.js?v=0.14.0';
 import {createReverbStage,syncAlgoReverb,disposeReverbStage} from './reverb-audio.js';
-import {setImpulseResolver} from './exo-audio.js?v=0.14.0';
+import {bindImpulseResolver} from './exo-audio.js?v=0.14.0';
+import {impulseTailSeconds} from './impulse-file.js';
 import {samplerVoice} from './sampler.js?v=0.14.0';
 import {ACOUSTIC_INSTRUMENTS} from './acoustic.js?v=0.14.0';
 import {loadAcousticBank,acousticVoice} from './acoustic-audio.js?v=0.14.0';
@@ -59,8 +60,6 @@ export class AudioEngine {
   set masterVolume(value){this.getProject().masterVolume=value;}
   constructor(getProject,getAssets) {
     this.getProject=getProject; this.getAssets=getAssets; this.ctx=null; this.playing=false;
-    // AE.13: imported impulse responses are project media, found by asset id.
-    setImpulseResolver(id=>this.getAssets?.()?.get(id)?.buffer||null);
     this.position=0; this.loop=true; this.metronome=false; if(!Number.isFinite(this.getProject().masterVolume))this.masterVolume=-2; this.channels=new Map(); this.voices=new Set();this.audioLevels=new Map(); this.scheduledStep=0;
     this.sessionPreview=new SessionPreview({
       now:()=>this.sessionPreviewContext?.currentTime||0,
@@ -114,7 +113,7 @@ export class AudioEngine {
       // Audio buffer like Pro Tools' H/W Buffer Size: small while recording/monitoring (latency), large for
       // playback and mixing (stability: no dropouts/crackles with many channels and plug-ins).
       const hint=this.wantedLatency||this.latencyNeed?.()||'interactive';this.wantedLatency=null;
-      this.ctx=new AudioContext({latencyHint:hint});this.ctxLatencyHint=hint;
+      this.ctx=new AudioContext({latencyHint:hint});this.ctxLatencyHint=hint;this.bindImpulses(this.ctx);
       // Playback engine output device (I/O Setup > Output), kept per browser like Pro Tools' Playback Engine.
       const sink=this.outputDevice?.();if(sink&&typeof this.ctx.setSinkId==='function')this.ctx.setSinkId(sink).catch(()=>{});
       try{await prepareStudioContext(this.ctx);this.graph=this.buildGraph(this.ctx);}catch(error){await this.ctx.close().catch(()=>{});this.ctx=null;this.graph=null;throw error;}
@@ -564,17 +563,19 @@ export class AudioEngine {
   async previewPreset(type,params){this.stopPreview();const request=this.previewRequest;await this.init();if(ACOUSTIC_INSTRUMENTS[type])await this.prepareBank(this.ctx,type);if(type==='drums'&&isRecordedDrumKit(params?.kit||0))this.recordedDrums=await loadRecordedDrumKit(this.ctx);
    if(request!==this.previewRequest)return;this.capturePreview(()=>{const t=this.ctx.currentTime+.03;if(ACOUSTIC_INSTRUMENTS[type]){const sustained=['violin','cello'].includes(type),melody=['flute','trumpet'].includes(type),notes=melody?[72,74,76,79]:[48,60,64,67];notes.forEach((midi,i)=>this.synth(this.ctx,this.master,type,midi,t+(sustained?0:i*.18),sustained?1.6:melody?.35:.8,true,params,[.45,.65,.8,.95][i]));}else if(type==='exo'){const sd=60/this.getProject().bpm/4,notes=exoArpeggiate([57,60,64].map(midi=>({midi,step:0,len:16,velocity:.8})),16,params);for(const n of notes)this.synth(this.ctx,this.master,'exo',n.midi,t+n.step*sd,n.len*sd,true,params,n.velocity);}else if(type==='drums'){const pattern=DRUM_GROOVES[0].pattern,sd=60/120/4;for(let i=0;i<16;i++)for(const [voice,steps] of Object.entries(pattern))if(steps[i])this.drum(this.ctx,this.master,voice,t+i*sd,true,params);}else{const notes=type==='bass'?[33]:type==='lead'?[69]:type==='pluck'?[69,72,76]:[57,60,64];notes.forEach((midi,i)=>this.synth(this.ctx,this.master,type,midi,t+(type==='pluck'?i*.15:0),type==='pad'?1.4:.55,true,params));}});}
   async previewGroove(groove){this.stopPreview();const request=this.previewRequest;await this.init();if(request!==this.previewRequest)return;this.capturePreview(()=>{const t=this.ctx.currentTime+.03,sd=60/groove.bpm/4;for(let i=0;i<16;i++)for(const [voice,steps] of Object.entries(groove.pattern))if(steps[i])this.drum(this.ctx,this.master,voice,t+i*sd,true);});}
+  // AE.13: imported impulse responses are project media, found by asset id in this engine's assets.
+  bindImpulses(ctx){bindImpulseResolver(ctx,id=>this.getAssets?.()?.get(id)?.buffer||null);}
   async renderDrumWav(voice,params={}){if(!Object.hasOwn(DRUM_VOICES,voice))throw new Error('Percussion inconnue.');const ctx=new OfflineAudioContext(1,44100,44100);if(isRecordedDrumKit(params.kit||0))this.recordedDrums=await loadRecordedDrumKit(ctx);this.drum(ctx,ctx.destination,voice,.01,false,params);return bufferToWav(await ctx.startRendering());}
   async renderRange({sampleRate=44100,startBar=0,endBar=this.getProject().bars,tail=true,captureId=null,preFader=false,clean=false,project=null,assets=null,signal}={}){
     signal?.throwIfAborted();
     const p=structuredClone(project||this.getProject());if(clean){for(const t of p.tracks)for(const e of Object.values(t.effects||{}))e.enabled=false;p.mastering={bypass:true};}
-    const getAssets=assets?()=>assets:this.getAssets,renderer=new AudioEngine(()=>p,getAssets),sd=60/p.bpm/4,start=startBar*16,end=endBar*16,mapped=hasTempoMap(p),at=step=>mapped?.01+spanSeconds(p,start,step):.01+(step-start)*sd,duration=(mapped?spanSeconds(p,start,end):(end-start)*sd)+(tail?packTail(p):0)+.01+routingLatency(p.tracks,sampleRate,p.dspRevision)+masterRackLatency(masteringSettings(p.mastering),sampleRate,p.dspRevision);
+    const getAssets=assets?()=>assets:this.getAssets,renderer=new AudioEngine(()=>p,getAssets),sd=60/p.bpm/4,start=startBar*16,end=endBar*16,mapped=hasTempoMap(p),at=step=>mapped?.01+spanSeconds(p,start,step):.01+(step-start)*sd,duration=(mapped?spanSeconds(p,start,end):(end-start)*sd)+(tail?packTail(p,e=>impulseTailSeconds(e,getAssets()?.get(e.irAssetId)?.buffer?.duration)):0)+.01+routingLatency(p.tracks,sampleRate,p.dspRevision)+masterRackLatency(masteringSettings(p.mastering),sampleRate,p.dspRevision);
     if(![44100,48000,96000].includes(sampleRate)||![startBar,endBar,duration].every(Number.isFinite)||startBar<0||end<=start||duration<=0)throw Error('Plage ou fréquence de rendu invalide.');
     if(duration*sampleRate*2*8>768*1024*1024)throw Error('Rendu trop volumineux : exporte une plage plus courte ou choisis une fréquence plus basse.');
     for(const tr of p.tracks)for(const clip of tr.clips)if(clip.audioId&&!clip.muted&&clip.start<endBar&&clip.start+clip.length>startBar&&!getAssets().get(clip.audioId)?.buffer)throw Error('Un fichier audio est manquant : '+(clip.name||tr.name||clip.audioId)+'. Réimporte-le avant l’export.');
     // Exports and prints always use the rendered Elastic Audio, never the Varispeed preview.
     renderer.elasticCache=this.elasticCache??=new Map();await renderer.prepareElastic(p,getAssets());signal?.throwIfAborted();
-    const ctx=new OfflineAudioContext(2,Math.ceil(duration*sampleRate),sampleRate);await renderer.prepareInstruments(ctx,p);await prepareStudioContext(ctx);const graph=renderer.buildGraph(ctx,{captureId,preFader});
+    const ctx=new OfflineAudioContext(2,Math.ceil(duration*sampleRate),sampleRate);renderer.bindImpulses(ctx);await renderer.prepareInstruments(ctx,p);await prepareStudioContext(ctx);const graph=renderer.buildGraph(ctx,{captureId,preFader});
     for(const tr of p.tracks)for(const clip of tr.clips)if(clip.audioId&&!clip.muted&&clip.start*16<start&&(clip.start+clip.length)*16>start){const a=getAssets().get(clip.audioId);if(a){const v=renderer.clipVoice(tr,clip,a);const stop=Math.min((clip.start+clip.length)*16,end);renderer.audioVoice(ctx,graph.channels.get(tr.id).input,v.buffer,.01,v.offset(clip.sourceOffset||0,renderer.stepSpan(clip.start*16,start,(start-clip.start*16)*sd)),renderer.stepSpan(start,stop,Math.min((clip.start+clip.length)*16-start,end-start)*sd),false,clip.gainDb,clip.id,{...clip,total:renderer.stepSpan(clip.start*16,(clip.start+clip.length)*16,clip.length*16*sd),elapsed:renderer.stepSpan(clip.start*16,start,(start-clip.start*16)*sd),rate:v.rate});}}
     if(mapped){
       // Automation is laid out tempo segment by tempo segment, each with its own seconds per bar.
