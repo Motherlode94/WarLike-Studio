@@ -43,3 +43,10 @@ test('held notes do not excite isolated resonances, and the level does not climb
   const db=20*Math.log10(worst/Math.SQRT2/n6);assert.ok(db<18,'type '+t+' held sine vs noise at a 6 s decay: '+db.toFixed(1)+' dB');
  }
 });
+test('every delay buffer holds its longest modulated read, at any sample rate',()=>{
+ for(const rate of [44100,48000,88200,96000,192000])for(const t of [1,2,3]){
+  const r=new AlgorithmicReverb(rate,t);
+  for(let i=0;i<8;i++){const longest=r.len[i]+(i<r.modRate.length&&r.modRate[i]>0?r.modDepth:0)+1;assert.ok(longest<r.lines[i].buf.length,`${rate} Hz type ${t} line ${i}: ${longest} in ${r.lines[i].buf.length}`)}
+  for(const ap of r.loopAp)assert.ok(ap.n<ap.d.buf.length);
+ }
+});

@@ -37,11 +37,12 @@ const SPLIT_LOW=300,SPLIT_HIGH=3000;
 export const REVERB_TRIM={1:1,2:1,3:1,4:1};
 // Decay calibration: the three-band absorption and the diffusion shorten the measured RT60 a little;
 // these factors make the RT60 measured at 1 kHz match the Decay control (Chromium, engine path).
-export const DECAY_CAL={1:1.05,2:1.15,3:1.01,4:1.39};
+export const DECAY_CAL={1:1.02,2:1.03,3:1,4:1.39};
 
 class Delay{
  constructor(n){this.buf=new Float64Array(Math.max(2,n|0));this.i=0}
  read(d){let k=this.i-d;while(k<0)k+=this.buf.length;return this.buf[k|0]}
+ // d must stay below the buffer length − 1 (the caller sizes every buffer for its longest read).
  readFrac(d){let p=this.i-d;while(p<0)p+=this.buf.length;const k=Math.floor(p),f=p-k,a=this.buf[k],b=this.buf[(k+1)%this.buf.length];return a+(b-a)*f}
  write(x){this.buf[this.i]=x;this.i=this.i+1===this.buf.length?0:this.i+1}
 }
@@ -52,7 +53,10 @@ export class AlgorithmicReverb{
   this.rate=rate;this.type=reverbType(type);this.decay=-1;
   if(this.type===4){this.initSpring();return}
   const t=TYPES[this.type],ms=v=>Math.max(2,Math.round(v*rate/1000));
-  this.len=t.lines.map(ms);this.lines=this.len.map(n=>new Delay(n+16));
+  this.len=t.lines.map(ms);
+  // Room for the modulation (0.6 ms at any sample rate) plus interpolation: a too-short buffer wrapped
+  // modulated reads onto a few-sample delay (Codex review).
+  this.modDepth=Math.round(.0006*rate);this.lines=this.len.map(n=>new Delay(n+this.modDepth+4));
   // In-loop allpass on every line (Dattorro-style tank): many more modes for the same delay, so held notes
   // do not excite isolated sharp resonances. Lengths are a fixed fraction of each line, mutually different.
   this.loopAp=this.len.map((n,i)=>{const m=Math.max(3,Math.round(n*(.19+.023*i)));return {d:new Delay(m+1),n:m}});this.loopApGain=.6;
@@ -60,7 +64,7 @@ export class AlgorithmicReverb{
   this.aLow=1-Math.exp(-2*Math.PI*SPLIT_LOW/rate);this.aHigh=1-Math.exp(-2*Math.PI*SPLIT_HIGH/rate);
   this.diffGain=t.diffusion;this.diff=DIFFUSERS.slice(0,t.diffusion.length).map(v=>({d:new Delay(ms(v)+1),n:ms(v)}));
   const erMax=t.er.length?Math.max(...t.er.map(e=>e[0])):0;this.er=new Delay(ms(erMax)+2);this.taps=t.er.map(([m,l,r])=>[ms(m),l,r]);this.erGain=t.erGain;
-  this.modDepth=Math.round(.0006*rate);this.modRate=t.mod;this.phase=t.mod.map((_,k)=>k*Math.PI/2);
+  this.modRate=t.mod;this.phase=t.mod.map((_,k)=>k*Math.PI/2);
   // Output taps: two sign patterns for decorrelated left and right.
   this.cl=[1,-1,1,-1,1,1,-1,-1];this.cr=[1,1,-1,-1,1,-1,1,-1];
   // Tank input high-pass (60 Hz): the longest low-frequency modes of a small network otherwise build up.

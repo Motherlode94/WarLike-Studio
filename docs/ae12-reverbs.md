@@ -24,9 +24,9 @@ Ce sont des **modèles de comportement**, pas des simulations physiques d'un app
 
 | Type | RT60 à 250 Hz | à 1 kHz | à 4 kHz | Niveau vs Classique | Corrélation G/D |
 |---|---|---|---|---|---|
-| Salle | 2,20 s | 1,79 s | 1,16 s | 0,0 à +0,1 dB | −0,11 |
-| Chambre | 2,00 s | 1,78 s | 1,42 s | 0,0 à +0,3 dB | −0,07 |
-| Plaque | 1,91 s | 1,79 s | 1,59 s | 0,0 à +0,4 dB | 0,05 |
+| Salle | 2,15 s | 1,82 s | 1,22 s | 0,0 à +0,1 dB | 0,00 |
+| Chambre | 1,97 s | 1,78 s | 1,42 s | −0,2 à +0,3 dB | 0,02 |
+| Plaque | 1,90 s | 1,80 s | 1,62 s | −0,1 à +0,4 dB | 0,04 |
 | Ressort | 1,66 s | 1,77 s | 1,11 s | +0,1 à +0,3 dB | −0,02 |
 
 Sur le DSP seul (`tests/ae12-reverbs.test.mjs`) :
