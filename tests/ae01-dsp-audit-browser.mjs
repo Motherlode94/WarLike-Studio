@@ -13,7 +13,8 @@ const browser=await chromium.launch({headless:true,...(process.env.STUDIO_TEST_C
 const only=(process.env.AE01_ONLY||'').split(',').filter(Boolean);
 // Known findings measured on 5 December 2026 (see docs/ae01-dsp-audit.md).
 const KNOWN={
- undeclaredLatency:['voxshift'],
+ // VOX SHIFT is measured at 0 semitones since AE.03: its declared 5400 samples are exact (see the audit doc).
+ undeclaredLatency:[],
  dryWetMisaligned:[],
  dryPathNotDelayed:[],
  stereoFold:[],
@@ -107,7 +108,10 @@ try{
     const quiet=await fx({signal:signals.silence(),seconds:1});row.noiseFloorDb=stats(quiet.out,Math.round(.2*RATE)).rmsDb;
     const tail=await fx({signal:signals.burst(),seconds:6});row.tailEndDb=stats(tail.out,Math.round(5.5*RATE)).rmsDb;
     // Latency: first output sample reaching 10 % of the response peak after an impulse at 100 ms.
-    const imp=await fx({signal:signals.impulse(),seconds:1}),m=mono(imp.out);let mx=0;for(const x of m)mx=Math.max(mx,Math.abs(x));let onset=-1;for(let i=0;i<m.length;i++)if(Math.abs(m[i])>=.1*mx){onset=i;break;}
+    // A pitch shifter's delay sweeps around its grain centre while it transposes (VOX SHIFT +4 st: 5010 to
+    // 5867 samples, centroid 5334); its latency is the delay at no transposition, where it is a single value.
+    const LATENCY_NEUTRAL={voxshift:{semitones:0}};
+    const imp=await renderEffect(id,{signal:signals.impulse(),seconds:1,values:{...values,...LATENCY_NEUTRAL[id]}}),m=mono(imp.out);let mx=0;for(const x of m)mx=Math.max(mx,Math.abs(x));let onset=-1;for(let i=0;i<m.length;i++)if(Math.abs(m[i])>=.1*mx){onset=i;break;}
     row.latencySamples=onset<0?null:onset-Math.round(.1*RATE);
     // A dry path summed with an oversampled (late) wet path: two arrivals 128 or 192 samples apart (comb filter).
     {const at=Math.round(.1*RATE)+Math.max(0,row.latencySamples??0),near=k=>{let v=0;for(let i=k-2;i<=k+2;i++)v=Math.max(v,Math.abs(m[i]||0));return v;};const first=near(at);
