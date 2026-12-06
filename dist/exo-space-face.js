@@ -25,8 +25,15 @@ function paint(face){const e=active.get(face),s=e?.state();if(!s)return;const ha
  face.querySelector('[data-space-envelope]').setAttribute('d',d);face.querySelector('[data-space-pre]').setAttribute('d','M'+x(v.preMs,end)+' 18V122');face.querySelector('[data-space-end]').setAttribute('d','M'+x(v.endMs,end)+' 18V122');face.querySelector('[data-space-axis]').textContent=(end/1000).toFixed(2)+' s';
  {const t=Math.round(s.type??0);face.querySelector('[data-space-time]').textContent=t>0?SPACE_TYPES[t]+' · PRE '+s.predelay+' ms · RT60 '+s.decay.toFixed(1)+' s':'PRE '+s.predelay+' ms · IR '+s.decay.toFixed(1)+' s';}face.querySelector('[data-space-damping]').textContent='DAMP '+(s.damping/1000).toFixed(1)+' kHz';face.querySelector('[data-space-width]').textContent='WIDTH '+Math.round(s.width*100)+'%';face.querySelector('[data-space-mix]').textContent='DRY '+Math.round(v.dry*100)+'% / WET '+Math.round(v.wet*100)+'%';face.querySelector('[data-space-status]').textContent=s.enabled===false?'BYPASS':s.mix===0?'DRY':'ACTIVE';
  // AE.13: what the imported response is, or why the computed one plays instead.
- {const ir=face.querySelector('[data-space-ir]'),t=Math.round(s.type??0),named=typeof s.irName==='string'&&s.irName;
-  ir.textContent=!s.irAssetId?(t===5?'Aucune réponse importée : la réponse calculée est utilisée.':'Aucune réponse importée.'):!has?'Fichier '+(named||'importé')+' introuvable dans ce projet : la réponse calculée est utilisée.':(named||'Réponse importée')+(s.irInfo?' · '+s.irInfo:'')+(t===5?'':' (choisis le type Importée pour l’écouter)');
-  ir.dataset.state=!s.irAssetId?'none':!has?'missing':t===5?'active':'idle';}
+ {const ir=face.querySelector('[data-space-ir]');
+  const status=impulseStatus(s,has);ir.textContent=status.text;ir.dataset.state=status.state;}
 }
 export function updateExoSpaceFaces(root=document){root.querySelectorAll('.exo-space-hardware').forEach(paint);}
+
+// AE.13: what the imported response is, or why the computed one plays instead. Shared with the rack's
+// additional EXO SPACE instances.
+export function impulseStatus(s,has){
+ const t=Math.round(s.type??0),named=typeof s.irName==='string'&&s.irName;
+ return {text:!s.irAssetId?(t===5?'Aucune réponse importée : la réponse calculée est utilisée.':'Aucune réponse importée.'):!has?'Fichier '+(named||'importé')+' introuvable dans ce projet : la réponse calculée est utilisée.':(named||'Réponse importée')+(s.irInfo?' · '+s.irInfo:'')+(t===5?'':' (choisis le type Importée pour l’écouter)'),
+  state:!s.irAssetId?'none':!has?'missing':t===5?'active':'idle'};
+}

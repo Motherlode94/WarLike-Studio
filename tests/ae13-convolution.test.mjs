@@ -41,3 +41,14 @@ test('an imported IR travels with the project, never blocks it when missing, and
  assert.equal(tr.effects.exospace.irAssetId,'ir1');
  const long=masteringSettings({...p.mastering,exospace:{...p.mastering.exospace,irName:'x'.repeat(500)}});assert.equal(long.exospace.irName,undefined,'bounded strings only');
 });
+
+test('export tails cover imported responses (start, length, predelay)', async()=>{
+ const {impulseTailSeconds}=await import('../dist/impulse-file.js');const {packTail}=await import('../dist/packs.js');
+ assert.equal(impulseTailSeconds({},8),8);assert.equal(impulseTailSeconds({irStart:500},8),7.5);assert.equal(impulseTailSeconds({irLength:2},8),2);
+ assert.equal(impulseTailSeconds({},25),10,'capped like the prepared response');assert.equal(impulseTailSeconds({irStart:900},.5),0);
+ const fx={enabled:true,mix:1,decay:1,predelay:200,type:5,irAssetId:'a'};const p={bpm:120,tracks:[{effects:{exospace:fx}}],mastering:{}};
+ assert.equal(packTail(p),4.5,'without a resolvable file the computed tail stands');
+ assert.ok(Math.abs(packTail(p,()=>8)-8.3)<1e-9,'IR length plus predelay');
+ assert.equal(packTail({...p,tracks:[{effects:{exospace:{...fx,type:0}}}]},()=>8),4.5,'only the Importée type uses the file');
+ const rack={bpm:120,tracks:[],mastering:{exospace__x1:{...fx}}};assert.ok(packTail(rack,()=>6)>6,'additional rack instances too');
+});
