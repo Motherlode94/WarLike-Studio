@@ -54,7 +54,7 @@ C'est le défaut le plus grave pour un studio : une égalisation neutre ne doit 
 >
 > EMBER, aligné, ajoute +4,6 dB, au lieu de +0,8 dB annulés en partie par le peigne. Il entre donc dans le constat 4.
 >
-> Les sessions antérieures gardent leur son et leur compensation. Le test le vérifie sur CIRCUIT COLOR en révision 3. Reste VOX SHIFT (5010 mesurés contre 5400 déclarés), à vérifier.
+> Les sessions antérieures gardent leur son et leur compensation. Le test le vérifie sur CIRCUIT COLOR en révision 3. VOX SHIFT a été vérifié ensuite : sa latence déclarée est exacte (voir plus bas).
 
 | Effet | Mesurée | Déclarée |
 |---|---|---|
@@ -69,6 +69,8 @@ Les quatre premiers utilisent le suréchantillonnage natif du `WaveShaperNode` (
 EMBER est oversamplé en 2x et mélange un dry direct avec un wet retardé, d'où le même risque de peigne.
 
 Pour VOX SHIFT, l'écart de 390 échantillons est à vérifier. La mesure à 10 % peut détecter la montée de la fenêtre avant l'arrivée du signal.
+
+> **Vérifié : pas de défaut.** Sans transposition (0 demi-ton), la réponse de VOX SHIFT est un seul pic à **5400 échantillons**, exactement la latence déclarée (centre de la fenêtre de grains). Le pic d'une impulsion, le centre d'énergie et la corrélation croisée sur bruit donnent tous 5400. Pendant une transposition, le retard d'un pitch shifter à grains balaie la fenêtre autour de ce centre : à +4 demi-tons, le réglage par défaut, de 5010 à 5867 échantillons, centre d'énergie 5334. Le seuil à 10 % de l'audit captait le début de ce balayage. L'audit mesure désormais la latence de VOX SHIFT à 0 demi-ton.
 
 ### 3. Dépassement de 0 dBFS créé par l'insert — AE.04
 
