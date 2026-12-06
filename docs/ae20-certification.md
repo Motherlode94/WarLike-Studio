@@ -19,7 +19,7 @@ Le null test vérifie que le routage ne perd rien et ne compte rien deux fois. U
 ## Le certificat
 
 - **Stems et bus :** `<projet>_certificat.json` et `<projet>_certificat.txt` sont ajoutés dans le ZIP.
-- **Mix ou piste :** un lien **Certificat · certifié / non certifié** apparaît à côté du lien du WAV.
+- **Mix ou piste :** un lien **Certificat · certifié / non certifié** apparaît à côté du lien du WAV. Le WAV et son certificat sont publiés ensemble, une fois l'export réussi. Un export non certifié retire le certificat précédent ; un export annulé ou en échec laisse la paire précédente intacte.
 - **Contenu :**
   - le projet, la révision DSP et la version de Studio ;
   - tous les réglages d'export ;
@@ -30,7 +30,7 @@ Le certificat atteste des contrôles automatiques sur ce rendu. Il ne remplace n
 
 ## Dither à graine fixe
 
-Le dither TPDF des exports 16 et 24 bits tirait son bruit avec `Math.random()`, donc deux exports identiques ne donnaient jamais les mêmes octets. Il vient maintenant d'une source à graine fixe (xorshift). La distribution est la même (triangulaire, ±1 LSB), mais un même rendu donne exactement le même fichier.
+Le dither TPDF des exports 16 et 24 bits tirait son bruit avec `Math.random()`, donc deux exports identiques ne donnaient jamais les mêmes octets. Il vient maintenant d'une source à graine fixe (xorshift). La distribution est la même (triangulaire, ±1 LSB), mais le bruit ajouté est désormais le même à chaque export. Deux exports d'un même projet ne diffèrent plus que par les arrondis du moteur : quelques pas de 24 bits au plus, sous −120 dBFS (4 pas mesurés en CI).
 
 Pendant un export en blocs, une seule source sert tout le fichier : le bruit ne se répète pas d'un bloc à l'autre.
 
@@ -48,6 +48,7 @@ Certifier fait rendre chaque fichier deux fois, et ajoute un rendu pour le null 
 - `tests/ae20-certification-browser.mjs`, par la vraie fenêtre d'export, sur une session avec instruments, un bus alimenté par une sortie et par un envoi, et une chaîne master :
   - stems certifiés, avec le certificat dans le ZIP ;
   - SHA-256 conforme aux octets ;
-  - réexport identique à un pas de 24 bits près ;
+  - réexport identique à −120 dBFS près ;
+  - un export non certifié après un export certifié n'affiche plus l'ancien certificat ;
   - mix certifié.
 - Workflow : `.github/workflows/ae20-certification.yml`.

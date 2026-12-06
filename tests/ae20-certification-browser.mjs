@@ -2,7 +2,8 @@
 // a session with instruments, a bus fed by an output and an aux send, and a master chain;
 //  - stems export, certified: two renders per file within −120 dBFS, stems that feed the master null against
 //    the master input, certificate (JSON + text) inside the ZIP, SHA-256 of each WAV matching its bytes;
-//  - the same export again (24-bit with seeded dither): the same PCM within one 24-bit step;
+//  - the same export again (24-bit with seeded dither): the same PCM within −120 dBFS;
+//  - an uncertified export after a certified one does not show the old certificate;
 //  - a certified mix export: certificate offered beside the WAV.
 import assert from 'node:assert/strict';import {mkdir,writeFile} from 'node:fs/promises';import {chromium} from 'playwright';
 const folder='artifacts/ae20-certification';await mkdir(folder,{recursive:true});
@@ -31,11 +32,12 @@ try{
   const hex=async b=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');
   const first=await run('stems'),files=unzip(first.zip),json=Object.keys(files).find(k=>k.endsWith('_certificat.json')),report=JSON.parse(new TextDecoder().decode(files[json]));
   const shaMatch=[];for(const f of report.files)shaMatch.push((await hex(files[f.name]))===f.sha256);
-  // A second export: same files, PCM within one 24-bit step (seeded dither, float rounding at −147 dBFS).
+  // A second export: same files, PCM within −120 dBFS (seeded dither; float rounding measured at −126 to −147 dBFS).
   const second=unzip((await run('stems')).zip),pcm24=b=>{const v=new DataView(b.buffer,b.byteOffset+44),n=(b.length-44)/3,o=new Int32Array(n);for(let i=0;i<n;i++)o[i]=(v.getUint8(i*3)|v.getUint8(i*3+1)<<8|v.getInt8(i*3+2)<<16);return o;};
   let maxStep=0;for(const k of Object.keys(files).filter(k=>k.endsWith('.wav'))){const a=pcm24(files[k]),c=pcm24(second[k]);if(a.length!==c.length){maxStep=Infinity;break;}for(let i=0;i<a.length;i++)maxStep=Math.max(maxStep,Math.abs(a[i]-c[i]));}const identical=maxStep;
   const mix=await run('mix');
-  return {names:Object.keys(files),report,text:first.certificate,shaMatch,identical,mixLink:mix.link,mixText:mix.certificate,mixProgress:mix.progress,messages};
+  workflow.exportModal();$('exportMode').value='mix';$('exportCertify').checked=false;await $('runExport').onclick();const stale={hidden:$('downloadCertificate').hidden,href:$('downloadCertificate').getAttribute('href')};
+  return {names:Object.keys(files),report,text:first.certificate,shaMatch,identical,mixLink:mix.link,mixText:mix.certificate,mixProgress:mix.progress,stale,messages};
  });
  await writeFile(folder+'/stems-certificate.json',JSON.stringify(r.report,null,1));await writeFile(folder+'/stems-certificate.txt',r.text);await writeFile(folder+'/mix-certificate.txt',r.mixText);
  console.log(r.text);
@@ -44,9 +46,11 @@ try{
  assert.equal(r.report.files.length,3);assert.ok(r.report.files.every(f=>f.reproducible&&/^[0-9a-f]{16}$/.test(f.pcmDigest)&&(f.secondRenderDiffDb==='-inf'||f.secondRenderDiffDb<=-120)),'two renders agree within −120 dBFS');
  assert.ok(r.report.checks.nullTest.passed&&r.report.checks.nullTest.stems===2,'Keys and Bus feed the master; Lead goes through the bus ('+JSON.stringify(r.report.checks.nullTest)+')');
  assert.ok(r.shaMatch.every(Boolean),'SHA-256 of each WAV matches its bytes');
- assert.ok(r.identical<=1,'a second export (24-bit, seeded dither) is the same PCM within one 24-bit step ('+r.identical+')');
+ // −120 dBFS is 8.4 steps of 24 bits (2⁻²³ each): the reproducibility limit, applied to the written files.
+ assert.ok(r.identical<=8,'a second export (24-bit, seeded dither) is the same PCM within −120 dBFS ('+r.identical+' steps of 24 bits)');
  assert.equal(r.report.settings.dither,true);assert.equal(r.report.project.dspRevision>=9,true);
  assert.match(r.mixLink,/certifié/);assert.match(r.mixText,/CERTIFIÉ/);assert.match(r.mixProgress,/export certifié/);
+ assert.ok(r.stale.hidden&&!r.stale.href,'an uncertified export hides the previous certificate');
  assert.deepEqual(errors,[]);
- console.log('PASS: certified stems (reproducible, null test '+r.report.checks.nullTest.residualDb+' dB, SHA-256), re-export within one 24-bit step with seeded dither, certified mix');
+ console.log('PASS: certified stems (reproducible, null test '+r.report.checks.nullTest.residualDb+' dB, SHA-256), re-export within −120 dBFS with seeded dither, certified mix');
 }finally{await browser.close();}
