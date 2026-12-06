@@ -21,6 +21,7 @@ import {createReverbStage,syncAlgoReverb,disposeReverbStage} from './reverb-audi
 import {bindImpulseResolver} from './exo-audio.js?v=0.14.0';
 import {usesConsoleStrip,consoleLaw} from './console-dsp.js';
 import {instrumentTrimGain,instrumentTrimDb} from './instrument-levels.js';
+import {upgradeProject} from './project-upgrade.js';
 import {createConsoleStrip,syncConsoleStrip,disposeConsoleStrip} from './console-audio.js';
 import {impulseTailSeconds} from './impulse-file.js';
 import {samplerVoice} from './sampler.js?v=0.14.0';
@@ -129,19 +130,10 @@ export class AudioEngine {
   // AE.18: a track's pan stage. From DSP revision 7, or once a console color is chosen, it is the WAR Analog
   // Console strip (balance law for stereo signals, optional analog color); otherwise the StereoPannerNode.
   // Master-rack and insert-instance channels (no master) keep the plain panner: they never pan.
-  wantsConsoleStrip(ctx,master){return !!(master&&ctx.audioWorklet&&usesConsoleStrip(ctx.__dspRevision||this.getProject().dspRevision,this.getProject().console));}
+  wantsConsoleStrip(ctx,master){return !!(master&&ctx.audioWorklet&&usesConsoleStrip(DSP_REVISION,this.getProject().console));}
   panStage(ctx,tr,master){
-    if(this.wantsConsoleStrip(ctx,master))try{return createConsoleStrip(ctx,{pan:tr.pan,revision:ctx.__dspRevision||this.getProject().dspRevision,settings:this.getProject().console});}catch{}
+    if(this.wantsConsoleStrip(ctx,master))try{return createConsoleStrip(ctx,{pan:tr.pan,revision:DSP_REVISION,settings:this.getProject().console});}catch{}
     return ctx.createStereoPanner();
-  }
-  // Only the pan stage is replaced: the channel input, its inserts and every playing source stay connected.
-  swapPanStage(ch,tr){
-    const old=ch.pan,next=this.panStage(this.ctx,tr,this.master);if(!!next.consoleStrip===!!old.consoleStrip)return;
-    next.pan.value=old.pan.value;
-    if(ch.effectsOutput){try{ch.effectsOutput.disconnect(old);}catch{}ch.effectsOutput.connect(next);}
-    try{old.disconnect();}catch{}next.connect(ch.trim);
-    for(const send of ch.sendNodes?.values()||[])if(send.source===old){send.source=next;next.connect(send.gain);}
-    ch.pan=next;disposeConsoleStrip(old);
   }
   disposeChannel(ch){
     disposeConsoleStrip(ch.pan);
@@ -153,7 +145,8 @@ export class AudioEngine {
   resetSession(){this.clearDirectMonitoring();this.stop();this.stopPreview();this.patternMode=null;this.clipPreview=null;this.takePreview=null;this.exoPatternCache?.clear();if(this.graph){for(const ch of this.channels.values())this.disposeChannel(ch);this.channels.clear();const master=this.graph.mastering;if(master?.press){master.pressInput.disconnect(master.press);master.press.dispose();master.press=null;}if(master?.peakProcessor){master.drive.disconnect(master.peakProcessor.input);master.peakProcessor.dispose();master.peakProcessor=null;}this.graph.routeSignature=null;}}
   voiceScope(ctx){const nodes=[],sources=[];let remaining=0;return {node(kind){const node=ctx[kind]();nodes.push(node);return node;},watch(source){if(sources.includes(source))return;sources.push(source);remaining++;source.addEventListener('ended',()=>{if(--remaining===0)for(const node of nodes)try{node.disconnect();}catch{}});}};}
   buildGraph(ctx,{captureId=null,preFader=false}={}) {
-    ctx.__dspRevision=this.getProject().dspRevision||1;
+    // One engine: every session runs the current DSP (older sessions are upgraded when opened, project-upgrade.js).
+    ctx.__dspRevision=DSP_REVISION;
     normaliseRouting(this.getProject());
     const master=ctx.createGain(), analyser=ctx.createAnalyser(),mastering=createMasterChain(ctx,master,{createEffect:(id,state)=>{const tr={id:'master'+id,type:'bus',volume:0,pan:0,clips:[],inserts:[id],effects:{[id]:state}},channel=this.makeChannel(ctx,tr,null),stage=channel.stages[id];stage.output.disconnect();return {...stage,channel,update:value=>{tr.effects[id]=value;this.syncEffects(channel,tr,ctx.currentTime);},dispose:()=>this.disposeChannel(channel)};}});
     master.gain.value=dbGain(this.masterVolume); analyser.fftSize=256;
@@ -292,7 +285,7 @@ export class AudioEngine {
       const want=Math.max(-24,Math.min(24,20*Math.log10(pre/post)));m.db+=(want-m.db)*.15;m.gain.gain.setTargetAtTime(10**(m.db/20),m.gain.context.currentTime,.08);}}
   audible(tr) {return !tr.mute&&audibleIds(this.getProject().tracks).has(tr.id);}
   routeGraph(ctx,graph,initial=false){
-    const p=this.getProject(),delays=compensationDelays(p.tracks,ctx.sampleRate,p.dspRevision),signature=JSON.stringify(p.tracks.map(t=>[t.id,t.output,(t.sends||[]).map(s=>[s.id,s.target,s.pre])]).sort((a,b)=>a[0].localeCompare(b[0])));
+    const p=this.getProject(),delays=compensationDelays(p.tracks,ctx.sampleRate,DSP_REVISION),signature=JSON.stringify(p.tracks.map(t=>[t.id,t.output,(t.sends||[]).map(s=>[s.id,s.target,s.pre])]).sort((a,b)=>a[0].localeCompare(b[0])));
     for(const tr of p.tracks){const ch=graph.channels.get(tr.id);if(!ch)continue;
       const required=p.delayCompensation===false?0:delays.get(tr.id)||0;
       if(required>ch.routeDelay.delayTime.maxValue){ch.analyser.disconnect();ch.routeDelay.disconnect();ch.routeDelay=ctx.createDelay(required+.001);graph.routeSignature=null;}
@@ -335,11 +328,9 @@ export class AudioEngine {
     const now=this.ctx.currentTime;this.clearAutomation(this.graph,now);normaliseRouting(this.getProject());
     // DSP revision (filter-q.js): channels built from now on follow the open session; the master balance
     // low-cut, built once per context, is updated in place when another session is opened.
-    const rev=this.getProject().dspRevision||1;if(this.ctx.__dspRevision!==rev){this.ctx.__dspRevision=rev;const cut=this.graph.mastering?.stages?.balance?.input;if(cut?.Q)cut.Q.value=butterQ(this.ctx,.5);}
+    const rev=DSP_REVISION;
     const active=new Set(this.getProject().tracks.map(track=>track.id));for(const [id,channel] of this.channels)if(!active.has(id)){this.disposeChannel(channel);this.channels.delete(id);this.graph.routeSignature=null;}
     for(const tr of this.getProject().tracks) {
-      // AE.18: choosing a console color in an older session swaps the pan stage for the console strip.
-      {const old=this.channels.get(tr.id);if(old&&!!old.pan.consoleStrip!==this.wantsConsoleStrip(this.ctx,this.master))this.swapPanStage(old,tr);}
       if(!this.channels.has(tr.id))this.channels.set(tr.id,this.makeChannel(this.ctx,tr,this.master));
       const ch=this.channels.get(tr.id);
       if(ch.pan.consoleStrip){syncConsoleStrip(ch.pan,this.getProject().console,now);ch.pan.parameters.get('law').setValueAtTime(consoleLaw(rev),now);}
@@ -594,7 +585,7 @@ export class AudioEngine {
   // AE.04: auditions that bypass a track still hear the instrument's trim (revision 8), like playback does.
   // One gain per instrument type, kept for the context; a preview through a track is trimmed by its channel.
   previewOutput(type){
-    const db=instrumentTrimDb(type,this.getProject().dspRevision);if(!db||!this.ctx||!this.master)return this.master;
+    const db=instrumentTrimDb(type,DSP_REVISION);if(!db||!this.ctx||!this.master)return this.master;
     const cache=this.previewTrims?.master===this.master?this.previewTrims:(this.previewTrims={master:this.master,nodes:new Map()});
     let node=cache.nodes.get(type);if(!node){node=this.ctx.createGain();node.connect(this.master);cache.nodes.set(type,node);}
     node.gain.value=10**(db/20);return node;
@@ -608,8 +599,8 @@ export class AudioEngine {
   async renderDrumWav(voice,params={}){if(!Object.hasOwn(DRUM_VOICES,voice))throw new Error('Percussion inconnue.');const ctx=new OfflineAudioContext(1,44100,44100);if(isRecordedDrumKit(params.kit||0))this.recordedDrums=await loadRecordedDrumKit(ctx);this.drum(ctx,ctx.destination,voice,.01,false,params);return bufferToWav(await ctx.startRendering());}
   async renderRange({sampleRate=44100,startBar=0,endBar=this.getProject().bars,tail=true,captureId=null,preFader=false,clean=false,project=null,assets=null,signal}={}){
     signal?.throwIfAborted();
-    const p=structuredClone(project||this.getProject());if(clean){for(const t of p.tracks)for(const e of Object.values(t.effects||{}))e.enabled=false;p.mastering={bypass:true};}
-    const getAssets=assets?()=>assets:this.getAssets,renderer=new AudioEngine(()=>p,getAssets),sd=60/p.bpm/4,start=startBar*16,end=endBar*16,mapped=hasTempoMap(p),at=step=>mapped?.01+spanSeconds(p,start,step):.01+(step-start)*sd,duration=(mapped?spanSeconds(p,start,end):(end-start)*sd)+(tail?packTail(p,e=>impulseTailSeconds(e,getAssets()?.get(e.irAssetId)?.buffer?.duration)):0)+.01+routingLatency(p.tracks,sampleRate,p.dspRevision)+masterRackLatency(masteringSettings(p.mastering),sampleRate,p.dspRevision);
+    const p=structuredClone(project||this.getProject());upgradeProject(p,assets||this.getAssets?.()||new Map());if(clean){for(const t of p.tracks)for(const e of Object.values(t.effects||{}))e.enabled=false;p.mastering={bypass:true};}
+    const getAssets=assets?()=>assets:this.getAssets,renderer=new AudioEngine(()=>p,getAssets),sd=60/p.bpm/4,start=startBar*16,end=endBar*16,mapped=hasTempoMap(p),at=step=>mapped?.01+spanSeconds(p,start,step):.01+(step-start)*sd,duration=(mapped?spanSeconds(p,start,end):(end-start)*sd)+(tail?packTail(p,e=>impulseTailSeconds(e,getAssets()?.get(e.irAssetId)?.buffer?.duration)):0)+.01+routingLatency(p.tracks,sampleRate,DSP_REVISION)+masterRackLatency(masteringSettings(p.mastering),sampleRate,DSP_REVISION);
     if(![44100,48000,96000].includes(sampleRate)||![startBar,endBar,duration].every(Number.isFinite)||startBar<0||end<=start||duration<=0)throw Error('Plage ou fréquence de rendu invalide.');
     if(duration*sampleRate*2*8>768*1024*1024)throw Error('Rendu trop volumineux : exporte une plage plus courte ou choisis une fréquence plus basse.');
     for(const tr of p.tracks)for(const clip of tr.clips)if(clip.audioId&&!clip.muted&&clip.start<endBar&&clip.start+clip.length>startBar&&!getAssets().get(clip.audioId)?.buffer)throw Error('Un fichier audio est manquant : '+(clip.name||tr.name||clip.audioId)+'. Réimporte-le avant l’export.');

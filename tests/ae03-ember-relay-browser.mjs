@@ -20,12 +20,12 @@ try{
   const relay=rev=>fx('relay',rev,{values:{mix:1,feedback:.5,tone:16000,beats:.5},seconds:3,fill:impulse});
   const first=await relay(9);res.relayKind=first.kind;res.relayPeaks=peaks(first.out);
   const diffs=[];for(let k=0;k<6;k++){await fx(['echo','orbit','aura','slap'][k%4],9,{fill:impulse});const again=await relay(9);let d=0;for(let c=0;c<2;c++){const a=again.out.getChannelData(c),b=first.out.getChannelData(c);for(let i=0;i<a.length;i++)d=Math.max(d,Math.abs(a[i]-b[i]));}diffs.push(d);}
-  res.relayMaxDiff=Math.max(...diffs);res.relayLegacyKind=(await relay(8)).kind;
+  res.relayMaxDiff=Math.max(...diffs);
   // EMBER: a 7 kHz tone at −6 dBFS. Every product of the shaper lands on a multiple of 1 kHz; all but the
   // real harmonics (7, 14, 21 kHz) were folded back (aliasing).
   const tone=b=>{for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=.5*Math.sin(2*Math.PI*7000*i/RATE);}};
   const level=(x,f,from)=>{let re=0,im=0;for(let i=from;i<from+RATE;i++){re+=x[i]*Math.cos(2*Math.PI*f*i/RATE);im+=x[i]*Math.sin(2*Math.PI*f*i/RATE);}return 2*Math.hypot(re,im)/RATE;};
-  for(const rev of [8,9]){const {out,kind}=await fx('ember',rev,{values:{mix:1},seconds:1.3,fill:tone}),x=out.getChannelData(0),from=RATE/4,fund=level(x,7000,from);
+  for(const rev of [9]){const {out,kind}=await fx('ember',rev,{values:{mix:1},seconds:1.3,fill:tone}),x=out.getChannelData(0),from=RATE/4,fund=level(x,7000,from);
    const alias=Math.max(...Array.from({length:23},(_,k)=>(k+1)*1000).filter(f=>f%7000).map(f=>level(x,f,from)));res['ember'+rev]={kind,aliasDb:+(20*Math.log10(alias/fund)).toFixed(1),h3Db:+(20*Math.log10(level(x,21000,from)/fund)).toFixed(1)};}
   // EMBER dry/wet stays aligned at 4x (no comb filter): an impulse at mix 50 % gives one peak.
   {const {out}=await fx('ember',9,{values:{mix:.5,drive:0,character:0},seconds:.2,fill:b=>{b.getChannelData(0)[2000]=.25;b.getChannelData(1)[2000]=.25;}}),x=out.getChannelData(0);
@@ -34,14 +34,15 @@ try{
  });
  await writeFile(folder+'/measurements.json',JSON.stringify(r,null,1));console.log(JSON.stringify(r));
  const T=.5*60/120*48000;
- assert.equal(r.relayKind,'worklet');assert.equal(r.relayLegacyKind,'native','sessions before revision 9 keep the native circuit');
+ assert.equal(r.relayKind,'worklet');
  const want=[[0,1000+T],[1,1000+T+1.5*T],[0,1000+2*T+1.5*T]];
  for(const [c,at] of want)assert.ok(r.relayPeaks.some(([pc,i])=>pc===c&&Math.abs(i-at)<=2),'repeat on '+(c?'right':'left')+' at '+at+' ('+JSON.stringify(r.relayPeaks)+')');
  assert.equal(r.relayMaxDiff,0,'six renders, between other effects, are identical');
- assert.equal(r.ember8.kind,'2x');assert.equal(r.ember9.kind,'4x');
- assert.ok(r.ember9.aliasDb<r.ember8.aliasDb-10,'4x folds back less ('+r.ember8.aliasDb+' → '+r.ember9.aliasDb+' dB)');
- assert.ok(Math.abs(r.ember9.h3Db-r.ember8.h3Db)<1,'same saturation character (3rd harmonic '+r.ember8.h3Db+' / '+r.ember9.h3Db+' dB)');
+ assert.equal(r.ember9.kind,'4x');
+ // 2x folded back at -68.6 dB (measured before the change); 4x stays near the analysis floor.
+ assert.ok(r.ember9.aliasDb<-100,'4x aliasing '+r.ember9.aliasDb+' dB');
+ assert.ok(Math.abs(r.ember9.h3Db+46.7)<1,'saturation character kept (3rd harmonic '+r.ember9.h3Db+' dB)');
  assert.equal(r.emberPeaks.length,1,'dry and wet aligned at 4x ('+r.emberPeaks+')');
  assert.deepEqual(errors,[]);
- console.log('PASS: RELAY repeats on time and identical render after render; EMBER 4x aliasing '+r.ember8.aliasDb+' → '+r.ember9.aliasDb+' dB, dry/wet aligned; older sessions unchanged');
+ console.log('PASS: RELAY repeats on time and identical render after render; EMBER 4x aliasing '+r.ember9.aliasDb+' dB, dry/wet aligned');
 }finally{await browser.close();}

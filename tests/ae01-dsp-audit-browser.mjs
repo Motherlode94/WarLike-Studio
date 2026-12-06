@@ -156,8 +156,7 @@ try{
     {const again=await renderInstrument(type,[48,55,60,64,67,71,74,79].map(m=>note(m,0,16,1)));let diff=0;for(let c=0;c<2;c++){const x=again.out.getChannelData(c),y=chord.out.getChannelData(c);for(let i=0;i<x.length;i++)diff=Math.max(diff,Math.abs(x[i]-y[i]));}row.renderDiffDb=round(db(diff));}
     // A flat studio EQ must change neither the image nor the level of any instrument (DSP revision 3).
     {const chordNotes=[48,55,60,64,67,71,74,79].map(m=>note(m,0,16,1)),eq=await renderInstrument(type,chordNotes,{insert:'vectoreq'});
-     row.sideToMidDb=sideToMid(chord.out);row.sideToMidWithVectorEqDb=sideToMid(eq.out);row.vectorEqLevelDeltaDb=round(stats(eq.out).rmsDb-c.rmsDb,2);
-     if(type==='pad'){const legacy=await renderInstrument(type,chordNotes,{insert:'vectoreq',dspRevision:2});row.legacyRevision2SideToMidWithVectorEqDb=sideToMid(legacy.out);}}
+     row.sideToMidDb=sideToMid(chord.out);row.sideToMidWithVectorEqDb=sideToMid(eq.out);row.vectorEqLevelDeltaDb=round(stats(eq.out).rmsDb-c.rmsDb,2);}
    }catch(error){row.error=String(error.message||error);}
    return row;
   }
@@ -165,15 +164,14 @@ try{
   for(const id of Object.keys(EFFECTS))if(!only.length||only.includes(id))effects.push(await auditEffect(id));
   for(const type of Object.keys(INSTRUMENTS))if(type!=='sampler'&&(!only.length||only.includes(type)))instruments.push(await auditInstrument(type));
   // Compatibility: a revision-3 session keeps CIRCUIT COLOR's former dry/wet offset (its sound must not move).
-  let legacyCircuitColorSecondArrival=null;if(!only.length){const imp=await renderEffect('circuitcolor',{signal:signals.impulse(),seconds:.5,dspRevision:3}),m=mono(imp.out),at=Math.round(.1*RATE);legacyCircuitColorSecondArrival=Math.abs(m[at+128])>.1*Math.abs(m[at]);}
+  // One engine since the session upgrade: the former per-revision checks (revisions 2 to 4) are gone.
   // Track pan law on a stereo track (new session): StereoPannerNode added the left channel into the right one
   // when panned right (+6 dB on a correlated signal). Since AE.18 the console strip pans by balance (0 dB).
   let stereoPanHardRightGainDb=null;{const len=RATE/2,ctx=new OfflineAudioContext(2,len,RATE);await prepareStudioContext(ctx);const p=emptyProject();p.masterVolume=0;const tr=p.tracks[0];tr.volume=0;tr.pan=1;tr.exoInputChannels=2;
    const engine=new AudioEngine(()=>p,()=>new Map()),graph=engine.buildGraph(ctx,{captureId:tr.id}),buf=ctx.createBuffer(2,len,RATE);for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=.5*Math.sin(2*Math.PI*440*i/RATE);}
    const src=ctx.createBufferSource();src.buffer=buf;src.connect(graph.channels.get(tr.id).input);src.start();const out=await ctx.startRendering();let peak=0;for(const x of out.getChannelData(1))peak=Math.max(peak,Math.abs(x));stereoPanHardRightGainDb=round(db(peak/.5));}
   // Compatibility: a revision-4 session keeps COLOR's former, uncalibrated level (+7.6 dB at its default).
-  let legacyColorInsertDeltaDb=null;if(!only.length){const on=await renderEffect('color',{signal:signals.pink(),seconds:2,dspRevision:4}),off=await renderEffect('color',{signal:signals.pink(),seconds:2,enabled:false,dspRevision:4}),start=Math.round(.5*RATE);legacyColorInsertDeltaDb=round(stats(on.out,start).rmsDb-stats(off.out,start).rmsDb);}
-  return {sampleRate:RATE,legacyColorInsertDeltaDb,stereoPanHardRightGainDb,legacyCircuitColorSecondArrival,effects,instruments,skipped:['sampler (needs a user sample)']};
+  return {sampleRate:RATE,stereoPanHardRightGainDb,effects,instruments,skipped:['sampler (needs a user sample)']};
  },only);
  report.pageErrors=pageErrors;report.date=new Date().toISOString();
  await writeFile(path.join(folder,'report.json'),JSON.stringify(report,null,1));
@@ -203,8 +201,5 @@ try{
  // Reproducibility is reported, not gated: RELAY differs only sometimes, in full runs (see the audit).
  const gated=Object.fromEntries(Object.entries(findings).filter(([key])=>!/NonReproducible|nonReproducible/.test(key)));
  // Compatibility: a session saved before DSP revision 3 keeps its former (folded) sound.
- if(!only.length)assert.ok(report.legacyColorInsertDeltaDb>6,'revision 4 sessions keep their former COLOR level: '+report.legacyColorInsertDeltaDb);
- if(!only.length)assert.equal(report.legacyCircuitColorSecondArrival,true,'revision 3 sessions keep their former CIRCUIT COLOR');
- if(!only.length)assert.equal(I.find(i=>i.type==='pad').legacyRevision2SideToMidWithVectorEqDb,-200,'revision 2 sessions must not move');
  if(!only.length)assert.deepEqual(gated,KNOWN,'AE.01 ledger changed — update docs/ae01-dsp-audit.md and KNOWN');
 }finally{await browser.close();server.close();}

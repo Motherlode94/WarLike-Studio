@@ -23,8 +23,7 @@ Les plugins voix reçoivent ainsi un niveau pour lequel leurs réglages sont pr�
 
 ## Compatibilité
 
-- **Sessions de révision ≤ 9 :** elles gardent l'ancienne règle, et leurs prises gardent leur gain.
-- **Nouvelles sessions :** elles sont en révision 10.
+- **Toutes les sessions :** elles utilisent cette règle. À l'ouverture, une session plus ancienne voit ses prises réalignées, en gardant le gain ajouté à la main (`docs/one-engine.md`).
 - **« Normaliser le clip » :** il reste une normalisation de crête explicite.
 - **Désactiver le réglage :** c'est l'option « niveau automatique » de l'enregistrement. Le gain reste ensuite modifiable sur le clip.
 

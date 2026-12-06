@@ -101,6 +101,7 @@ import {ACOUSTIC_INSTRUMENTS} from './acoustic.js?v=0.14.0';
 import {mountAcousticBrowser} from './acoustic-ui.js?v=0.14.0';
 import {mountExoBrowser} from './exo-ui.js?v=0.14.0';
 import {mountExoSpace,updateExoSpaceFaces,impulseStatus} from './exo-space-face.js';
+import {upgradeProject} from './project-upgrade.js';
 import {CONSOLE_MODELS,CONSOLE_DRIVE_MAX,consoleSettings,CONSOLE_REVISION} from './console-dsp.js';
 import {describeImpulse} from './impulse-file.js';
 import {mountExoFocus,updateExoFocusFaces} from './exo-focus-face.js';
@@ -414,7 +415,13 @@ async function restore(){
  }
 }
 
+// Sessions saved by an older Studio run the current engine; their mix is migrated once (project-upgrade.js).
+function upgradeOpenProject(){
+  const report=upgradeProject(project,assets);if(!report)return;
+  save();toast('Session mise à jour vers le moteur actuel'+(report.faders?' · '+report.faders+' fader(s) d’instrument recalé(s)':'')+(report.takes?' · '+report.takes+' prise(s) voix réalignée(s)':'')+'.');
+}
 function render(){
+  upgradeOpenProject();
   // Expose only non-sensitive device routing to the Recording Pro input tester.
   if($('recordWorkspaceBar')){ $('recordWorkspaceBar').dataset.deviceId=project.audioSetup?.deviceId||''; $('recordWorkspaceBar').dataset.channel=project.audioSetup?.channel||'1'; }
   project.recording=recordingSettings(project.recording);project.mastering=masteringSettings(project.mastering);
@@ -521,7 +528,7 @@ function renderEditor(){
 // AE.18 WAR Analog Console: model and drive of every channel strip, set on the master strip.
 let consolePanelOpen=false;
 function consoleStripHTML(){
-  const c=consoleSettings(project.console),law=(project.dspRevision||1)>=CONSOLE_REVISION?'Pan stéréo : balance':'Pan stéréo : loi d’origine (session antérieure)';
+  const c=consoleSettings(project.console),law='Pan stéréo : balance';
   return `<button type="button" class="vox-rack-mini war-console-open" data-console-open aria-expanded="${consolePanelOpen}" title="WAR ANALOG CONSOLE · ${law}">Console · <b data-console-name>${CONSOLE_MODELS[c.model].name}</b></button><div class="war-console" data-console title="${law}"${consolePanelOpen?'':' hidden'}><div class="strip-label">WAR ANALOG CONSOLE</div><label><span>Modèle</span><select data-console-model aria-label="Modèle de console">${CONSOLE_MODELS.map((m,i)=>`<option value="${i}"${i===c.model?' selected':''}>${m.name}</option>`).join('')}</select></label><label><span>Drive <output data-console-drive-value>+${c.drive.toFixed(1)} dB</output></span><input type="range" min="0" max="${CONSOLE_DRIVE_MAX}" step=".5" value="${c.drive}" data-console-drive aria-label="Drive de la console"${c.model?'':' disabled'}></label><small>${law}</small></div>`;
 }
 function setConsole(patch,commit=true){
