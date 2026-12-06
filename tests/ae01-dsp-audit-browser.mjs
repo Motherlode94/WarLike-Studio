@@ -18,7 +18,8 @@ const KNOWN={
  dryPathNotDelayed:[],
  stereoFold:[],
  hotOverFullScale:['aura','echo','forgeflange','sway','voxformant'],
- stereoPanSumsChannels:['track pan'],
+ // AE.18: the WAR Analog Console pans stereo tracks by balance from DSP revision 7.
+ stereoPanSumsChannels:[],
  // Measured on pink noise since AE.04. Compressors without automatic make-up (AE.07), the denoiser, the
  // vocal rider and FORGE CRUSH's built-in make-up change the level by design.
  insertLevelJump:['circuitbus','exostrip','forgeclean','forgecrush','forgeride','hardivocalcomp','vectorcomp'],
@@ -158,8 +159,8 @@ try{
   for(const type of Object.keys(INSTRUMENTS))if(type!=='sampler'&&(!only.length||only.includes(type)))instruments.push(await auditInstrument(type));
   // Compatibility: a revision-3 session keeps CIRCUIT COLOR's former dry/wet offset (its sound must not move).
   let legacyCircuitColorSecondArrival=null;if(!only.length){const imp=await renderEffect('circuitcolor',{signal:signals.impulse(),seconds:.5,dspRevision:3}),m=mono(imp.out),at=Math.round(.1*RATE);legacyCircuitColorSecondArrival=Math.abs(m[at+128])>.1*Math.abs(m[at]);}
-  // Track pan law on a stereo track: StereoPannerNode adds the left channel into the right one when panned
-  // right, so a correlated stereo signal panned hard right gains +6 dB on that side.
+  // Track pan law on a stereo track (new session): StereoPannerNode added the left channel into the right one
+  // when panned right (+6 dB on a correlated signal). Since AE.18 the console strip pans by balance (0 dB).
   let stereoPanHardRightGainDb=null;{const len=RATE/2,ctx=new OfflineAudioContext(2,len,RATE);await prepareStudioContext(ctx);const p=emptyProject();p.masterVolume=0;const tr=p.tracks[0];tr.volume=0;tr.pan=1;tr.exoInputChannels=2;
    const engine=new AudioEngine(()=>p,()=>new Map()),graph=engine.buildGraph(ctx,{captureId:tr.id}),buf=ctx.createBuffer(2,len,RATE);for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=.5*Math.sin(2*Math.PI*440*i/RATE);}
    const src=ctx.createBufferSource();src.buffer=buf;src.connect(graph.channels.get(tr.id).input);src.start();const out=await ctx.startRendering();let peak=0;for(const x of out.getChannelData(1))peak=Math.max(peak,Math.abs(x));stereoPanHardRightGainDb=round(db(peak/.5));}

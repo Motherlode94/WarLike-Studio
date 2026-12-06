@@ -9,5 +9,6 @@ export const BUTTERWORTH_Q_DB=20*Math.log10(Math.SQRT1_2);
 // Revision 4: WaveShaper oversampling delay declared and applied to the dry paths (oversampling-latency.js).
 // Revision 5: saturators calibrated at 0 VU (analog-calibration.js).
 // Revision 6: VOX DOUBLER with real voices, detune in cents and filtered doubles (vox-doubler-model.js).
-export const DSP_REVISION=6;
+// Revision 7: WAR Analog Console strip, balance pan law for stereo tracks (console-dsp.js).
+export const DSP_REVISION=7;
 export const butterQ=(ctx,legacy)=>(ctx?.__dspRevision||1)>=2?BUTTERWORTH_Q_DB:legacy;

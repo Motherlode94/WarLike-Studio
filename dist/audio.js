@@ -19,6 +19,8 @@ import {instrumentVoice} from './instrument-voices.js';
 import {prepareStudioContext} from './studio-pack-audio.js?v=0.14.0';
 import {createReverbStage,syncAlgoReverb,disposeReverbStage} from './reverb-audio.js';
 import {bindImpulseResolver} from './exo-audio.js?v=0.14.0';
+import {usesConsoleStrip,consoleLaw} from './console-dsp.js';
+import {createConsoleStrip,syncConsoleStrip,disposeConsoleStrip} from './console-audio.js';
 import {impulseTailSeconds} from './impulse-file.js';
 import {samplerVoice} from './sampler.js?v=0.14.0';
 import {ACOUSTIC_INSTRUMENTS} from './acoustic.js?v=0.14.0';
@@ -122,7 +124,16 @@ export class AudioEngine {
     if(this.ctx.state==='suspended') await this.ctx.resume();
     this.sync(); return this.ctx;
   }
+  // AE.18: a track's pan stage. From DSP revision 7, or once a console color is chosen, it is the WAR Analog
+  // Console strip (balance law for stereo signals, optional analog color); otherwise the StereoPannerNode.
+  // Master-rack and insert-instance channels (no master) keep the plain panner: they never pan.
+  wantsConsoleStrip(ctx,master){return !!(master&&ctx.audioWorklet&&usesConsoleStrip(ctx.__dspRevision||this.getProject().dspRevision,this.getProject().console));}
+  panStage(ctx,tr,master){
+    if(this.wantsConsoleStrip(ctx,master))try{return createConsoleStrip(ctx,{pan:tr.pan,revision:ctx.__dspRevision||this.getProject().dspRevision,settings:this.getProject().console});}catch{}
+    return ctx.createStereoPanner();
+  }
   disposeChannel(ch){
+    disposeConsoleStrip(ch.pan);
     ch.compressor?.dispose();ch.pack?.dispose();disposeReverbStage(ch.auraAlgo);ch.auraAlgo=null;for(const child of ch.instanceChannels?.values()||[])this.disposeChannel(child);
     for(const stage of Object.values(ch.stages||{}))for(const node of [stage.input,stage.output])try{node.disconnect();}catch{}
     for(const send of ch.sendNodes?.values()||[])for(const node of [send.gain,send.delay])try{node.disconnect();}catch{}
@@ -142,7 +153,7 @@ export class AudioEngine {
   }
   makeChannel(ctx,tr,master) {
     ensurePlugins(tr);
-    const input=ctx.createGain(),filter=ctx.createBiquadFilter(),pan=ctx.createStereoPanner(),gain=ctx.createGain(),analyser=ctx.createAnalyser();
+    const input=ctx.createGain(),filter=ctx.createBiquadFilter(),pan=this.panStage(ctx,tr,master),gain=ctx.createGain(),analyser=ctx.createAnalyser();
     const delay=ctx.createDelay(2),send=ctx.createGain(),feedback=ctx.createGain();
     const colorDry=ctx.createGain(),colorWet=ctx.createGain(),colorOut=ctx.createGain(),drive=ctx.createWaveShaper(),highpass=ctx.createBiquadFilter(),reverb=ctx.createConvolver(),space=ctx.createGain();
     const eqLow=ctx.createBiquadFilter(),eqMid=ctx.createBiquadFilter(),eqHigh=ctx.createBiquadFilter(),compressor=null,compressDry=ctx.createGain(),compressWet=ctx.createGain(),compressDelay=ctx.createDelay(.1),makeup=ctx.createGain();
@@ -164,7 +175,7 @@ export class AudioEngine {
     const meterSplitter=master&&!(ctx instanceof OfflineAudioContext)?ctx.createChannelSplitter(2):null;
     const meterLeft=meterSplitter?ctx.createAnalyser():null,meterRight=meterSplitter?ctx.createAnalyser():null;
     if(meterSplitter){gain.connect(meterSplitter);meterLeft.fftSize=meterRight.fftSize=256;meterSplitter.connect(meterLeft,0);meterSplitter.connect(meterRight,1);}
-    gain.gain.value=this.audible(tr)?dbGain(tr.volume):0; pan.pan.value=tr.pan;
+    gain.gain.value=this.audible(tr)?dbGain(tr.volume):0; pan.pan.value=Math.max(-1,Math.min(1,tr.pan||0));
     echoInput.connect(echoOutput);echoInput.connect(send);send.connect(delay);delay.connect(echoTone);echoTone.connect(feedback);feedback.connect(delay);echoTone.connect(echoOutput);
     auraInput.connect(auraOutput);auraInput.connect(space);space.connect(auraPreDelay);auraPreDelay.connect(reverb);reverb.connect(auraClassic);auraClassic.connect(auraTone);auraTone.connect(auraOutput);
     delay.delayTime.value=60/this.getProject().bpm*(tr.effects?.echo?.division??.75); send.gain.value=tr.delay||0; feedback.gain.value=.3; analyser.fftSize=128;
@@ -316,12 +327,15 @@ export class AudioEngine {
     const rev=this.getProject().dspRevision||1;if(this.ctx.__dspRevision!==rev){this.ctx.__dspRevision=rev;const cut=this.graph.mastering?.stages?.balance?.input;if(cut?.Q)cut.Q.value=butterQ(this.ctx,.5);}
     const active=new Set(this.getProject().tracks.map(track=>track.id));for(const [id,channel] of this.channels)if(!active.has(id)){this.disposeChannel(channel);this.channels.delete(id);this.graph.routeSignature=null;}
     for(const tr of this.getProject().tracks) {
+      // AE.18: choosing a console color in an older session swaps the pan stage for the console strip.
+      {const old=this.channels.get(tr.id);if(old&&!!old.pan.consoleStrip!==this.wantsConsoleStrip(this.ctx,this.master)){this.disposeChannel(old);try{old.input.disconnect();old.gain.disconnect();old.analyser.disconnect();old.routeDelay?.disconnect();}catch{}this.channels.delete(tr.id);this.graph.routeSignature=null;}}
       if(!this.channels.has(tr.id))this.channels.set(tr.id,this.makeChannel(this.ctx,tr,this.master));
       const ch=this.channels.get(tr.id);
+      if(ch.pan.consoleStrip){syncConsoleStrip(ch.pan,this.getProject().console,now);ch.pan.parameters.get('law').setValueAtTime(consoleLaw(rev),now);}
       ch.gain.gain.setTargetAtTime(this.audible(tr)?dbGain(tr.volume):0,now,.015);
       ch.trim?.gain.setTargetAtTime(trackOffsetGain(this.getProject(),tr),now,.015);
       ch.input.gain.setTargetAtTime(tr.polarity===true?-1:1,now,.005);
-      ch.pan.pan.setTargetAtTime(tr.pan,now,.015);this.syncEffects(ch,tr,now);ch.delay.delayTime.setTargetAtTime(Math.min(2,60/this.getProject().bpm*(tr.effects?.echo?.division??.75)),now,.02);
+      ch.pan.pan.setTargetAtTime(Math.max(-1,Math.min(1,tr.pan||0)),now,.015);this.syncEffects(ch,tr,now);ch.delay.delayTime.setTargetAtTime(Math.min(2,60/this.getProject().bpm*(tr.effects?.echo?.division??.75)),now,.02);
     }
     this.routeGraph(this.ctx,this.graph);
     if(this.playing)this.scheduleAutomation(this.ctx,this.graph,this.getPosition()/16,this.getProject().bars,Math.max(now,this.playStartAt||now));
