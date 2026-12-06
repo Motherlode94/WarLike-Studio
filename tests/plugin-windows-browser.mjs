@@ -71,7 +71,7 @@ try{
  const reopened=await a.boundingBox();assert.ok(Math.abs(reopened.width-sized.width)<2,'each plugin retains its geometry');
  assert.equal(await value(b),'-28','closing a view keeps the other track untouched');
  // Automatic fitting on a smaller desktop viewport must not replace the user's saved geometry.
- const geometry=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('warlike.window.geometry.v1')).pt['plugin:'+JSON.stringify(['windowtrack0','glue'])]);
+ const geometry=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('warlike.window.geometry.v1')).pt['plugin:compact:'+JSON.stringify(['windowtrack0','glue'])]);
  const saved=await geometry();
  await page.setViewportSize({width:800,height:960});
  await page.waitForFunction(()=>document.querySelector('#pluginFloat').getBoundingClientRect().width<=784);

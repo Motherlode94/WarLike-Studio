@@ -859,7 +859,7 @@ function renderMastering(){
   <div class="mastering-tools"><button class="outline-btn" type="button" data-template-master>Templates Master</button><label>EXTENSION INSTALLÉE<select id="extensionMasterPreset" aria-label="Préréglage de mastering téléchargé"><option value="">Choisir une extension…</option>${extensionMasterPresets().map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}</select></label><label>PRESET DE CHAÎNE<select id="masterPreset" aria-label="Preset de mastering"><option value="-1">Personnalisé</option>${MASTER_PRESETS.map((p,i)=>`<option value="${i}" ${i===selected?'selected':''}>${p.name}</option>`).join('')}</select></label><span>${esc(MASTER_PRESETS[selected]?.description||'Réglages personnalisés sur la sortie stéréo du morceau.')}</span><div class="master-rack-actions"><button class="text-btn" data-master-import>Charger</button><button class="outline-btn" data-master-export>Sauver le rack</button></div></div>
   <div class="master-meter-panel"><div class="master-stereo-bars"><div><b>L</b><div><span data-master-meter="0"></span></div><strong data-master-level="0">−∞</strong></div><div><b>R</b><div><span data-master-meter="1"></span></div><strong data-master-level="1">−∞</strong></div></div><div class="master-number"><span>CRÊTE / dBFS</span><strong data-master-peak>−∞</strong></div><div class="master-number"><span>RMS COURT / dBFS</span><strong data-master-rms>−∞</strong></div><button class="master-number peak-hold-reset" data-master-meter-reset title="Réinitialiser la crête mémorisée"><span>PEAK HOLD / dBFS ↺</span><strong data-master-hold>−∞</strong></button><div class="master-input-gain"><label>GAIN AVANT CHAÎNE <strong data-master-db>${engine.masterVolume.toFixed(1)} dB</strong></label><input type="range" min="-48" max="3" step=".5" value="${engine.masterVolume}" data-master aria-label="Gain avant mastering"></div></div>
   <div class="mastering-tools"><button class="outline-btn" id="certifyAudio">Analyser le rendu audio</button><button class="outline-btn" id="certifyTrackAudio">Diagnostiquer la piste sélectionnée</button><output id="audioCertification" aria-live="polite">Analyse hors ligne · Peak / RMS / LUFS / True Peak estimé / WAV float</output></div>
-  <div class="master-insert-rack"><div class="master-rack-toolbar"><strong>CHAÎNE MASTER · 12 INSERTS</strong><button type="button" class="outline-btn" data-add-insert-track="master">+ Ajouter un plugin Master</button></div>${insertSlotsHTML(null,true)}</div><div class="master-module-grid ${state.bypass?'chain-bypassed':''}">${legacyLeaves.map((id,i)=>{const def=MASTER_MODULES[id];return `<article class="master-module ${state[id].enabled?'':'module-bypassed'}"><div class="master-module-top"><span>MASTER / 0${i+1}</span><button class="power ${state[id].enabled?'':'off'}" data-master-power="${id}" aria-label="Activer ${def.name} sur le master" aria-pressed="${state[id].enabled}">${icon('power')}</button></div><h3>${def.name}</h3><small>${def.subtitle}</small><p>${def.description}</p><div class="master-module-params">${def.controls.map(c=>paramHTML(c,state[id][c.key],id).replace('data-param=','data-master-param=')).join('')}</div><div class="master-module-foot">${['press','peak','circuitbus','vectorcomp','voxlevel','vectorlimit'].includes(id)?`<span>RÉDUCTION DE GAIN</span><strong data-master-gr="${id}">0.0 dB</strong>`:'<span>STÉRÉO · INSERT MASTER</span>'}</div></article>`;}).join('')||'<p class="empty-master-rack">Aucun plugin inséré. Clique sur un insert vide pour commencer.</p>'}</div>
+  <div class="master-insert-rack"><div class="master-rack-toolbar"><strong>CHAÎNE MASTER · 12 INSERTS</strong><button type="button" class="outline-btn" data-add-insert-track="master">+ Ajouter un plugin Master</button></div>${insertSlotsHTML(null,true)}</div><div class="master-module-grid ${state.bypass?'chain-bypassed':''}">${legacyLeaves.map((id,i)=>{const def=MASTER_MODULES[id];return `<article class="master-module ${state[id].enabled?'':'module-bypassed'}"><div class="master-module-top"><span>MASTER / 0${i+1}</span><button class="power ${state[id].enabled?'':'off'}" data-master-power="${id}" aria-label="Activer ${def.name} sur le master" aria-pressed="${state[id].enabled}">${icon('power')}</button></div><h3>${def.name}</h3><small>${def.subtitle}</small>${def.description?`<p>${def.description}</p>`:''}<div class="master-module-params">${def.controls.map(c=>paramHTML(c,state[id][c.key],id).replace('data-param=','data-master-param=')).join('')}</div><div class="master-module-foot">${['press','peak','circuitbus','vectorcomp','voxlevel','vectorlimit'].includes(id)?`<span>RÉDUCTION DE GAIN</span><strong data-master-gr="${id}">0.0 dB</strong>`:'<span>STÉRÉO · INSERT MASTER</span>'}</div></article>`;}).join('')||'<p class="empty-master-rack">Aucun plugin inséré. Clique sur un insert vide pour commencer.</p>'}</div>
   <div class="mastering-bottom"><span>Réglages conservés dans le projet et appliqués à l’export WAV. Les inserts sont vides dans une nouvelle session.</span><button class="text-btn" data-master-reset>Réinitialiser la chaîne</button></div>`;
   divinityUI.mountMaster($('masteringView'));
   $('extensionMasterPreset').onchange=event=>{if(event.target.value!=='')applyExtensionMaster(Number(event.target.value))};
@@ -1669,7 +1669,7 @@ function openPluginWindow(id,trackId=selectedTrack){
   const instance=pluginInstances.acquire(tr.id,id),existing=pluginWindows.entries.find(e=>e.instance===instance);
   const entry=pluginWindows.open(instance,createPluginView);
   if(!existing)renderPluginView(instance);
-  entry.view.controller.show();entry.view.root.focus({preventScroll:true});
+  entry.view.controller.show();fitPluginWindow(entry.view.root);entry.view.root.focus({preventScroll:true});
 }
 function syncPluginWindowFocus(){
   pluginWindow=pluginWindows.active;
@@ -1680,7 +1680,8 @@ function createPluginView(instance){
   root.id=uid;root.dataset.pluginKey=instance.key;root.dataset.pluginTrack=instance.trackId;
   const header=root.querySelector('.floating-plugin-header'),title=header.querySelector('h2'),body=root.querySelector('.floating-plugin-body');
   const win={root,header,title,body,uid};document.body.append(root);icons(root);
-  win.controller=installFloatingWindow(root,header,{key:'plugin:'+instance.key,offset:Math.min(6,pluginWindows.size)*24,onClose:()=>closePluginWindow(instance),onFocus:()=>{pluginWindows.focus(instance);syncPluginWindowFocus();}});
+  // Compact plug-in windows (plugin-compact.css): sizes saved by the former large layout are not reused.
+  win.controller=installFloatingWindow(root,header,{key:'plugin:compact:'+instance.key,offset:Math.min(6,pluginWindows.size)*24,onClose:()=>closePluginWindow(instance),onFocus:()=>{pluginWindows.focus(instance);syncPluginWindowFocus();}});
   const annotate=document.createElement('button');annotate.type='button';annotate.className='text-btn annotation-window-launch';annotate.textContent='✎ Annoter';annotate.setAttribute('aria-label','Annoter cette fenêtre');annotate.onclick=()=>$('annotateScreen')?.click();header.querySelector('.floating-window-actions').prepend(annotate);
   win.observer=new MutationObserver(()=>scopePluginWindowIds(root,uid,pluginWindows.active===instance));
   win.observer.observe(root,{childList:true,subtree:true});
@@ -1739,6 +1740,25 @@ function undoPluginEdit(instance,redo=false){
   checkpoint();if(!applyPluginEdit(tr,instance.id,def,snapshot))return;
   changed(true);toast((redo?'Modification rétablie':'Modification annulée')+' · '+def.name+' · '+tr.name);
 }
+// The window takes the width of its face (fit-content), then keeps it: a fixed window does not change size
+// when it is dragged towards an edge. A size the user chose (inline width) is left alone.
+function fitPluginWindow(root){
+  if(!root||root.hidden||root.style.width||innerWidth<=760)return;
+  // Hardware faces (a "…-hardware" front panel) are drawn for a fixed width, like a plug-in's GUI; knob faces
+  // take the width of their knob row.
+  const hardware=root.querySelector('.plugin-command-surface .suite-processor>section[class*="-hardware"]');
+  let width=PLUGIN_HARDWARE_WIDTH;
+  if(!hardware){
+    root.style.width='max-content';width=Math.ceil(root.getBoundingClientRect().width);
+    // A custom face without a natural width (it shrinks and overflows) gets the hardware width.
+    const surface=root.querySelector('.plugin-command-surface');root.style.width=Math.max(PLUGIN_MIN_WIDTH,width)+'px';
+    if(surface){const edge=surface.getBoundingClientRect().right+2;if([...surface.querySelectorAll('*')].some(n=>{const r=n.getBoundingClientRect();return r.width>0&&r.right>edge;}))width=Math.max(width,PLUGIN_HARDWARE_WIDTH);}
+  }
+  root.style.width=Math.max(PLUGIN_MIN_WIDTH,Math.min(innerWidth-16,width))+'px';
+  // Keep the fitted window on screen (it was placed with its former width).
+  const r=root.getBoundingClientRect();if(r.right>innerWidth-8)root.style.left=Math.max(8,innerWidth-8-r.width)+'px';if(r.bottom>innerHeight-8&&r.top>8)root.style.top=Math.max(8,innerHeight-8-r.height)+'px';
+}
+const PLUGIN_HARDWARE_WIDTH=820,PLUGIN_MIN_WIDTH=420;
 function renderPluginView(instance){
   const win=pluginWindows.entries.find(e=>e.instance===instance)?.view;if(!win)return;const {id,trackId}=instance,tr=project.tracks.find(t=>t.id===trackId),def=id==='instrument'?instrumentDefinition(tr?.type):effectDefinition(id);
   if(!tr||!def||id!=='instrument'&&!tr.inserts.includes(id)){closePluginWindow(instance);return;}ensurePlugins(tr);const state=id==='instrument'?tr.instrument:tr.effects[id];
@@ -1826,6 +1846,7 @@ function renderPluginView(instance){
     levelMatch:id==='instrument'?null:{get:()=>engine.levelMatchState(tr.id,id),set:on=>engine.setLevelMatch(tr.id,id,on)}});
   scopePluginWindowIds(root,win.uid,pluginWindows.active===instance);
   if(id==='prism'){panel.querySelector('.plugin-window-params').insertAdjacentHTML('beforebegin','<canvas id="prismResponse" class="prism-response" aria-label="Réponse en fréquence de PRISM"></canvas>');requestAnimationFrame(()=>drawPrismResponse(tr,panel));}
+  fitPluginWindow(root);
 }
 const KEY_NAMES=['Do','Do♯','Ré','Ré♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'];
 function renderTune(){

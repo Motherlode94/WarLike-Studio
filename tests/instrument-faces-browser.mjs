@@ -33,7 +33,8 @@ try{
   assert.equal(await root.locator('.instrument-hardware-plate strong').textContent(),identity.engraving);
   assert.equal(await root.locator('.instrument-hardware-trim i').count(),identity.notches);
   const badgeWidth=await root.locator('.instrument-hardware-plate').evaluate(n=>({plate:n.getBoundingClientRect().width,owner:n.closest('[data-instrument-face]').getBoundingClientRect().width}));
-  assert(badgeWidth.plate>0&&badgeWidth.plate<=badgeWidth.owner+2,id+' faceplate overflow');
+  // Hidden by the compact plug-in window (plugin-compact.css); when shown it must fit.
+  assert(badgeWidth.plate<=badgeWidth.owner+2,id+' faceplate overflow');
   const keys=await root.locator('[data-param^="instrument."],[data-exo-control]').evaluateAll(nodes=>nodes.map(n=>n.dataset.exoControl||n.dataset.param.replace('instrument.','')));
   assert.deepEqual(keys.sort(),def.controls.map(c=>c.key).sort(),id+' lost or duplicate native controls');
   // The dedicated deck physically relocates the original parameter nodes;

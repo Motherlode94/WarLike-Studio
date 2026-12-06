@@ -1,0 +1,99 @@
+/* Plugin windows, compact "pro plug-in" layout (FabFilter / UAD / Waves style):
+   a slim title bar, one command row (track, preset, A/B, bypass, undo), then the face and nothing else.
+   No showcase header, no value cards repeating the knobs, no help text: the window fits its face.
+   Loaded last; scoped to the floating plug-in windows (effects and instruments) and the master-rack module window. */
+html[data-warlike-app=warlike-studio] .floating-plugin{width:fit-content;min-width:min(340px,calc(100vw - 16px));height:auto;min-height:0}
+/* Title bar: name · insert · track on one slim line. */
+html[data-warlike-app=warlike-studio] .floating-plugin .floating-plugin-header{min-height:0;padding:5px 8px 5px 12px;gap:8px;align-items:center}
+html[data-warlike-app=warlike-studio] .floating-plugin .floating-plugin-header .eyebrow{display:none}
+html[data-warlike-app=warlike-studio] .floating-plugin .floating-plugin-header>div:first-child{min-width:90px;flex:1 1 auto}
+html[data-warlike-app=warlike-studio] .floating-plugin .floating-plugin-header h2{font-size:13px;line-height:1.2;letter-spacing:.02em;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-warlike-app=warlike-studio] .floating-plugin .floating-window-actions{gap:4px}
+html[data-warlike-app=warlike-studio] .floating-plugin .floating-window-actions .icon-btn,html[data-warlike-app=warlike-studio] .floating-plugin .floating-window-actions .outline-btn,html[data-warlike-app=warlike-studio] .floating-plugin .floating-window-actions .text-btn{min-height:24px;height:24px;min-width:24px;padding:0 6px;font-size:11px}
+html[data-warlike-app=warlike-studio] .floating-plugin .floating-window-actions svg{width:14px;height:14px}
+/* Command row: everything the pro host bar has, on one wrapping line. */
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar{padding:6px 10px;gap:6px;display:flex;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line,#3a4a40)}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar .plugin-command-owner{display:none}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar .plugin-command-primary,html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar .plugin-command-actions{display:contents}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar .suite-preset-bar{flex:1 1 300px;min-width:0;gap:6px;order:1}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar .suite-preset-bar label{font-size:0;letter-spacing:0;gap:0;display:flex;flex:1;min-width:0}
+html[data-warlike-app=warlike-studio] .floating-plugin .studio-setting-bar label{font-size:0;letter-spacing:0;gap:0}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar .suite-preset-bar select{min-height:24px;height:24px;padding:2px 6px;font-size:11px}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-actions>*{order:2}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar button,html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar summary{min-height:24px;height:24px;padding:0 7px;font-size:11px;line-height:22px}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar .plugin-preset-browser{order:2;flex:0 0 auto;margin:0}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar .plugin-command-more{order:4}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar .studio-setting-bar{order:5;flex:1 1 100%;padding:0;border:0;background:none;display:flex;align-items:center;flex-wrap:wrap}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar .plugin-preset-browser>summary{display:inline-flex;align-items:center;border:1px solid var(--line,#4b5b50);border-radius:4px;list-style:none;cursor:pointer}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar .plugin-preset-browser>summary::-webkit-details-marker{display:none}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar .plugin-preset-browser[open]{flex:1 1 100%}
+/* Studio setting / key detection: one compact row, no explanation paragraph. */
+html[data-warlike-app=warlike-studio] .floating-plugin .studio-setting-bar{padding:4px 10px;gap:6px;margin:0;font-size:11px}
+html[data-warlike-app=warlike-studio] .floating-plugin .studio-setting-bar small{display:none}
+html[data-warlike-app=warlike-studio] .floating-plugin .studio-setting-bar select,html[data-warlike-app=warlike-studio] .floating-plugin .studio-setting-bar button{min-height:24px;height:24px;padding:0 7px;font-size:11px}
+/* Face: a nameplate instead of the showcase header; no repeated values, category line or help text. */
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-surface{width:auto}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-surface>.suite-processor{width:auto;padding:10px 12px 8px;gap:8px}
+html[data-warlike-app=warlike-studio] .floating-plugin .effect-face-heading,html[data-warlike-app=warlike-studio] .floating-plugin .instrument-face-heading{display:none!important}
+.floating-plugin .effect-face-heading>svg,.floating-plugin .instrument-face-heading>svg,.floating-plugin .effect-face-heading .effect-face-readouts,.floating-plugin .instrument-config-readout,
+.floating-plugin .effect-face-identity>small,.floating-plugin .effect-face-identity>p,.floating-plugin .instrument-face-title>small,.floating-plugin .instrument-face-title>p,
+html[data-warlike-app=warlike-studio] .floating-plugin .instrument-hardware-plate,html[data-warlike-app=warlike-studio] .floating-plugin .effect-hardware-plate>small{display:none}
+html[data-warlike-app=warlike-studio] .floating-plugin .effect-face-identity,html[data-warlike-app=warlike-studio] .floating-plugin .instrument-face-title{display:flex;align-items:baseline;gap:10px;min-width:0}
+html[data-warlike-app=warlike-studio] .floating-plugin .effect-face-identity h2,html[data-warlike-app=warlike-studio] .floating-plugin .instrument-face-title h2{font-size:15px;letter-spacing:.14em;margin:0;line-height:1.2}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-window-meta{display:none}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-mouse-guide,html[data-warlike-app=warlike-studio] .floating-plugin .plugin-window-footer{display:none}
+html[data-warlike-app=warlike-studio] .floating-plugin .effect-control-group,html[data-warlike-app=warlike-studio] .floating-plugin .instrument-control-group{width:auto;padding:8px 10px;gap:10px}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-window-params{gap:8px;justify-content:flex-start}
+/* Secondary tools stay one click away, on one small line. */
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-preset-library{margin:0;padding:0;border:0}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-preset-library>summary{font-size:11px;padding:4px 2px;opacity:.75}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-preset-library[open]>summary{opacity:1}
+/* Master rack: the module window fits its module. */
+html[data-warlike-app=warlike-studio] .master-rack-module-window{width:fit-content;max-width:calc(100vw - 16px)}
+html[data-warlike-app=warlike-studio] .master-rack-module-window .master-rack-window-header{padding:5px 8px 5px 12px}
+html[data-warlike-app=warlike-studio] .master-rack-module-window .master-rack-window-header strong{font-size:13px}
+/* The command row and the closed tool drawers do not set the window width: the face does. */
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar,html[data-warlike-app=warlike-studio] .floating-plugin .plugin-preset-library{contain:inline-size}
+/* Knob faces laid out like a plug-in panel: sections side by side, each a compact block of knobs
+   (one row up to four knobs, two rows beyond), instead of full-width rows stacked down the window. */
+html[data-warlike-app=warlike-studio] .floating-plugin .suite-processor .plugin-window-params{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;padding:0}
+html[data-warlike-app=warlike-studio] .floating-plugin .suite-processor .plugin-window-params>.effect-control-group{display:grid;grid-template-columns:repeat(4,max-content);grid-auto-rows:auto;justify-content:start;align-content:start;column-gap:4px;row-gap:6px;padding:8px 10px;margin:0;flex:0 1 auto}
+html[data-warlike-app=warlike-studio] .floating-plugin .suite-processor .plugin-window-params>.effect-control-group:not(:has(>.param:nth-of-type(4))){grid-template-columns:repeat(3,max-content)}
+html[data-warlike-app=warlike-studio] .floating-plugin .suite-processor .plugin-window-params>.effect-control-group:not(:has(>.param:nth-of-type(3))){grid-template-columns:repeat(2,max-content)}
+html[data-warlike-app=warlike-studio] .floating-plugin .suite-processor .plugin-window-params>.effect-control-group:has(>.param:nth-of-type(5)):not(:has(>.param:nth-of-type(7))){grid-template-columns:repeat(3,max-content)}
+html[data-warlike-app=warlike-studio] .floating-plugin .suite-processor .plugin-window-params>.effect-control-group>h3{grid-column:1/-1;margin:0 0 2px}
+html[data-warlike-app=warlike-studio] .floating-plugin .suite-processor .plugin-window-params>.effect-control-group>.param{width:86px;min-width:0;padding:2px 0}
+/* Short notes inside faces (side-chain help…) are tooltips in a pro host, not paragraphs. */
+html[data-warlike-app=warlike-studio] .floating-plugin .sidechain-panel>small{display:none}
+/* Instrument decks: the same panel layout (banks side by side, knobs in compact blocks). */
+html[data-warlike-app=warlike-studio] .floating-plugin .suite-processor .plugin-window-params.instrument-control-banks{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
+html[data-warlike-app=warlike-studio] .floating-plugin .suite-processor .instrument-control-banks>.instrument-control-bank{display:grid;grid-template-columns:repeat(4,max-content);justify-content:start;align-content:start;column-gap:4px;row-gap:6px;padding:8px 10px;margin:0;flex:0 1 auto;width:auto;min-width:0}
+html[data-warlike-app=warlike-studio] .floating-plugin .suite-processor .instrument-control-banks>.instrument-control-bank:not(:has(>.param:nth-of-type(4))){grid-template-columns:repeat(3,max-content)}
+html[data-warlike-app=warlike-studio] .floating-plugin .suite-processor .instrument-control-banks>.instrument-control-bank:not(:has(>.param:nth-of-type(3))){grid-template-columns:repeat(2,max-content)}
+html[data-warlike-app=warlike-studio] .floating-plugin .suite-processor .instrument-control-banks>.instrument-control-bank:has(>.param:nth-of-type(5)):not(:has(>.param:nth-of-type(7))){grid-template-columns:repeat(3,max-content)}
+html[data-warlike-app=warlike-studio] .floating-plugin .suite-processor .instrument-control-banks>.instrument-control-bank>h4{grid-column:1/-1;margin:0 0 2px}
+html[data-warlike-app=warlike-studio] .floating-plugin .suite-processor .instrument-control-banks>.instrument-control-bank>.param{width:86px;min-width:0}
+/* Tighter surface and the preset browser on the command row. */
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-surface>.suite-processor{padding:8px 10px 6px}
+html[data-warlike-app=warlike-studio] .floating-plugin .plugin-command-bar .plugin-preset-browser>summary{padding:0 8px}
+/* CHAYAH Suite (bottom panel): one compact strip per plug-in, like a host's insert rack — name, power, the
+   first controls. No brand line, subtitle or model footer; the launchers are small buttons. */
+html[data-warlike-app=warlike-studio] #pluginsContent .plugin-card .plugin-brand,html[data-warlike-app=warlike-studio] #pluginsContent .plugin-card .plugin-subtitle,html[data-warlike-app=warlike-studio] #pluginsContent .plugin-card .plugin-bottom{display:none}
+html[data-warlike-app=warlike-studio] #pluginsContent .plugin-card{padding:8px 10px;gap:6px}
+html[data-warlike-app=warlike-studio] #pluginsContent .plugin-card .plugin-heading h3{font-size:15px;letter-spacing:.12em;line-height:1.15;margin:0}
+html[data-warlike-app=warlike-studio] #pluginsContent .plugin-card .plugin-heading h3 button{font-size:inherit;letter-spacing:inherit}
+html[data-warlike-app=warlike-studio] #pluginsContent .mix-master-template-launch,html[data-warlike-app=warlike-studio] #pluginsContent .vox-rack-launch{padding:8px;gap:6px;min-width:0;width:auto;flex:0 0 auto}
+html[data-warlike-app=warlike-studio] #pluginsContent .mix-master-template-launch>span,html[data-warlike-app=warlike-studio] #pluginsContent .vox-rack-launch small{display:none}
+html[data-warlike-app=warlike-studio] #pluginsContent .mix-master-template-launch strong,html[data-warlike-app=warlike-studio] #pluginsContent .vox-rack-launch strong{font-size:11px;letter-spacing:.08em}
+html[data-warlike-app=warlike-studio] #pluginsContent .mix-master-template-launch,html[data-warlike-app=warlike-studio] #pluginsContent .vox-rack-launch{display:flex;flex-direction:column;justify-content:center;align-items:stretch;width:128px;max-width:128px;text-align:center}
+html[data-warlike-app=warlike-studio] #pluginsContent .mix-master-template-launch button,html[data-warlike-app=warlike-studio] #pluginsContent .vox-rack-launch button{min-height:26px;padding:3px 6px;font-size:11px;white-space:normal}
+/* Master-rack module window: the module alone, sized to it (knob modules), or at the hardware width. */
+html[data-warlike-app=warlike-studio] .master-rack-module-window{min-width:360px}
+html[data-warlike-app=warlike-studio] .master-rack-module-window:not(:has(.master-rack-module-body [class*="-hardware"])){height:auto;max-height:min(760px,calc(100dvh - 16px))}
+html[data-warlike-app=warlike-studio] .master-rack-module-window>.master-rack-module-body{overflow:auto;min-height:0}
+html[data-warlike-app=warlike-studio] .master-rack-module-window:has(.master-rack-module-body [class*="-hardware"]){width:min(820px,calc(100vw - 16px))}
+html[data-warlike-app=warlike-studio] .master-rack-module-window .master-module>small,html[data-warlike-app=warlike-studio] .master-rack-module-window .master-module>p,html[data-warlike-app=warlike-studio] .master-rack-module-window .master-module-top>span,html[data-warlike-app=warlike-studio] .master-rack-module-window .master-module-foot:not(:has([data-master-gr])){display:none}
+html[data-warlike-app=warlike-studio] .master-rack-module-window .master-module>h3{font-size:15px;letter-spacing:.14em;margin:0}
+html[data-warlike-app=warlike-studio] .master-rack-module-window .master-module{padding:8px 10px;gap:6px}
+html[data-warlike-app=warlike-studio] .master-rack-module-window .master-module-params{display:grid;grid-template-columns:repeat(4,86px);gap:6px 4px;justify-content:start}
+html[data-warlike-app=warlike-studio] .master-rack-module-window .master-module-params:not(:has(>:nth-child(4))){grid-template-columns:repeat(3,86px)}
