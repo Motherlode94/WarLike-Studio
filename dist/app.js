@@ -102,7 +102,7 @@ import {mountAcousticBrowser} from './acoustic-ui.js?v=0.14.0';
 import {mountExoBrowser} from './exo-ui.js?v=0.14.0';
 import {mountExoSpace,updateExoSpaceFaces,impulseStatus} from './exo-space-face.js';
 import {upgradeProject} from './project-upgrade.js';
-import {duplicateTrack,MAX_TRACKS} from './track-duplicate.js';
+import {duplicateTrack,DUPLICATE_PARTS,MAX_TRACKS} from './track-duplicate.js';
 import {initialTrackVolume} from './track-volume.js';
 import {CONSOLE_MODELS,CONSOLE_DRIVE_MAX,consoleSettings,CONSOLE_REVISION} from './console-dsp.js';
 import {describeImpulse} from './impulse-file.js';
@@ -1043,11 +1043,31 @@ function loadFactorySession(id){const template=SESSION_TEMPLATES.find(t=>t.id===
 async function restorePreviousSession(){if(recording||recordFinalizing){toast('Termine ta prise avant de changer de session.');return;}if(!db)return;try{const snapshot=await new Promise((resolve,reject)=>{const request=db.transaction('sessions').objectStore('sessions').get(scopedKey('beforeTemplate'));request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});if(!snapshot){toast('Aucune session précédente sauvegardée.');return;}const previous=clone(snapshot.project);validateProject(previous);await storeSessionBackup();checkpoint();engine.resetSession();project=previous;engine.masterVolume=snapshot.masterVolume??-2;selectedTrack=project.tracks[0].id;selectedClip=project.tracks[0].clips[0]?.id;closeAllPluginWindows();setView('arrange');changed(true);toast('Session précédente restaurée.');}catch(error){toast('Restauration impossible : '+error.message);}}
 function fitTimeline(){const label=parseInt(getComputedStyle(document.body).getPropertyValue('--track-label')),available=$('timelineScroll').clientWidth-label;timelineZoom=1;render();}
 // Track > Duplicate (Alt+Maj+D): the copy goes right after the source and becomes the selected track.
+// Track > Duplicate… : what to copy and how many copies, remembered for the next time.
+const DUPLICATE_TRACK_PREFS='warlike.studio.duplicate-track.v1';
+function duplicateTrackPrefs(){try{const saved=JSON.parse(localStorage.getItem(DUPLICATE_TRACK_PREFS)||'{}');return Object.fromEntries(Object.entries(DUPLICATE_PARTS).map(([k,v])=>[k,typeof saved?.[k]==='boolean'?saved[k]:v]));}catch{return {...DUPLICATE_PARTS};}}
 function duplicateTrackAction(id=selectedTrack){
   if(recording||recordFinalizing||micPending)return toast('Termine la prise avant de dupliquer une piste.');
   const source=project.tracks.find(t=>t.id===id);if(!source)return;
-  try{checkpoint();const copy=duplicateTrack(project,id,uid);changed(true);selectTrack(copy.id,copy.clips[0]?.id||null);toast(source.name+' dupliquée : '+copy.name+'.');}
-  catch(error){toast(error.message);}
+  const free=MAX_TRACKS-project.tracks.length;if(free<1)return toast('La session est limitée à '+MAX_TRACKS+' pistes.');
+  const prefs=duplicateTrackPrefs(),parts=[['clips','Clips et prises'],['inserts','Inserts et leurs réglages'],['sends','Envois'],['automation','Automation']];
+  modal('Dupliquer « '+source.name+' »',`<form id="duplicateTrackForm" class="duplicate-track-form"><fieldset><legend>Copier</legend>${parts.map(([k,label])=>`<label><input type="checkbox" name="${k}"${prefs[k]?' checked':''}> ${label}</label>`).join('')}</fieldset><label class="duplicate-track-count">Nombre de copies <input type="number" name="count" min="1" max="${Math.min(16,free)}" value="1" required></label><p class="modal-note">Le volume, le panoramique, la sortie, l’instrument et les groupes sont toujours copiés. L’audio est partagé, pas recopié.</p><div class="modal-actions"><button type="button" class="outline-btn" id="cancelDuplicateTrack">Annuler</button><button type="submit" class="primary-btn" id="confirmDuplicateTrack">Dupliquer</button></div></form>`,'PISTE');
+  const form=$('duplicateTrackForm');$('cancelDuplicateTrack').onclick=()=>$('modal').close();
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const keep=Object.fromEntries(Object.keys(DUPLICATE_PARTS).map(k=>[k,form.elements[k].checked])),count=Math.max(1,Math.min(16,MAX_TRACKS-project.tracks.length,Math.round(Number(form.elements.count.value)||1)));
+    try{localStorage.setItem(DUPLICATE_TRACK_PREFS,JSON.stringify(keep));}catch{}
+    $('modal').close();
+    if(recording||recordFinalizing||micPending)return toast('Termine la prise avant de dupliquer une piste.');
+    if(!project.tracks.some(t=>t.id===id))return;
+    try{
+      checkpoint();const copies=[];let after=id;
+      for(let n=0;n<count&&project.tracks.length<MAX_TRACKS;n++){const copy=duplicateTrack(project,id,uid,{...keep,after});if(!keep.inserts)ensurePlugins(copy);copies.push(copy);after=copy.id;}
+      changed(true);selectTrack(copies[0].id,copies[0].clips[0]?.id||null);
+      toast(source.name+(copies.length>1?' dupliquée '+copies.length+' fois.':' dupliquée : '+copies[0].name+'.'));
+    }catch(error){toast(error.message);}
+  };
+  $('confirmDuplicateTrack').focus();
 }
 function addTrack(type,recordCheckpoint=true){
   if(recordCheckpoint)checkpoint();const colors={...Object.fromEntries(Object.entries(INSTRUMENTS).map(([key,def])=>[key,def.color])),audio:'#ca909a',bus:'#a78bc7',instrument:'#a5b3c1'};
@@ -2213,7 +2233,7 @@ document.addEventListener('contextmenu',e=>{
    A('lane-paste','Coller ici',()=>{selectTrack(tr.id,null);engine.seek(at*16);pasteClip();},!clipClipboard||(!clipClipboard.group&&clipClipboard.type!==tr.type)),
    A('lane-import','Importer audio…',()=>{selectTrack(tr.id);$('audioInput').click();}),
    A('lane-fit','Ajuster la timeline',fitTimeline),
-   A('lane-duplicate-track','Dupliquer la piste',()=>duplicateTrackAction(tr.id),project.tracks.length>=MAX_TRACKS)
+   A('lane-duplicate-track','Dupliquer la piste…',()=>duplicateTrackAction(tr.id),project.tracks.length>=MAX_TRACKS)
   ],lane);return;
  }
  const trackNode=e.target.closest('[data-select-track],[data-track-drag],.track-head,[data-mixer-track]');
@@ -2224,7 +2244,7 @@ document.addEventListener('contextmenu',e=>{
    A('track-properties','Propriétés / renommer…',()=>{if(currentTrack()?.id!==id)selectTrack(id);trackSettings(id);}),
    G('track-mix','Mixage',[A('track-mute',tr.mute?'Réactiver la piste':'Mute',()=>{checkpoint();tr.mute=!tr.mute;changed(true);}),A('track-solo',tr.solo?'Désactiver Solo':'Solo',()=>{checkpoint();tr.solo=!tr.solo;changed(true);}),A('track-solo-safe',tr.soloSafe?'Retirer Solo Safe':'Solo Safe',()=>toggleSoloSafe(tr),false,'Ctrl+clic S'),A('track-volume','Volume initial ('+formatDb(initialTrackVolume(tr))+')',()=>resetTrackVolume(id),tr.volume===initialTrackVolume(tr)),A('track-volume-zero','Volume à 0 dB',()=>setTrackVolume(id,0,true),tr.volume===0),A('track-pan','Panoramique au centre',()=>{checkpoint();setTrackPan(id,0);},tr.pan===0)]),
    A('track-instrument','Ouvrir l’instrument',()=>{if(currentTrack()?.id!==id)selectTrack(id);openPluginWindow('instrument',id);},!instrumentDefinition(tr.type)),
-   A('track-duplicate','Dupliquer la piste',()=>duplicateTrackAction(id),project.tracks.length>=MAX_TRACKS),
+   A('track-duplicate','Dupliquer la piste…',()=>duplicateTrackAction(id),project.tracks.length>=MAX_TRACKS),
    A('track-delete','Supprimer la piste…',()=>deleteTrackWithConfirmation(id),project.tracks.length<=1)
   ],trackNode);return;
  }
