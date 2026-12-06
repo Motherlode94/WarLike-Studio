@@ -26,5 +26,10 @@ try{
  assert.equal(new Set(ids).size,ids.length,'clip ids are unique');assert.ok(ids.length>clips);
  await page.locator('#undo').click();await page.locator('#undo').click();
  assert.equal(await heads.count(),before,'undo removes the copies');
+ // From the timeline lane too (empty area of a track, where a right-click lands most often).
+ const lane=page.locator('#trackRows [data-lane]').first(),box=await lane.boundingBox();
+ await page.mouse.click(box.x+box.width-4,box.y+box.height/2,{button:'right'});await page.locator('[data-context-action="lane-duplicate-track"]').click();
+ await page.waitForFunction(n=>document.querySelectorAll('#trackRows [data-select-track]').length===n,before+1);
+ await page.locator('#undo').click();assert.equal(await heads.count(),before);
  assert.deepEqual(errors,[]);console.log('PASS: track duplicated from the menu and Alt+Shift+D, undone cleanly');
 }finally{await browser.close();}

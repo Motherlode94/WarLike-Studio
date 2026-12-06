@@ -2212,7 +2212,8 @@ document.addEventListener('contextmenu',e=>{
    A('lane-seek','Placer le curseur ici',()=>{engine.seek(at*16);updateTransport();}),
    A('lane-paste','Coller ici',()=>{selectTrack(tr.id,null);engine.seek(at*16);pasteClip();},!clipClipboard||(!clipClipboard.group&&clipClipboard.type!==tr.type)),
    A('lane-import','Importer audio…',()=>{selectTrack(tr.id);$('audioInput').click();}),
-   A('lane-fit','Ajuster la timeline',fitTimeline)
+   A('lane-fit','Ajuster la timeline',fitTimeline),
+   A('lane-duplicate-track','Dupliquer la piste',()=>duplicateTrackAction(tr.id),project.tracks.length>=MAX_TRACKS)
   ],lane);return;
  }
  const trackNode=e.target.closest('[data-select-track],[data-track-drag],.track-head,[data-mixer-track]');
