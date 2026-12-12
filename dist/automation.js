@@ -65,3 +65,21 @@ Object.assign(AUTOMATION_CONTROLS,{
  eliananest:'size feedback tone mix'.split(' ')
 });
 export const isAutomatableControl=(type,key)=>!!AUTOMATION_CONTROLS[type]?.includes(key);
+
+// PLUG-S.02: instrument automation. Instrument voices are built per note, so a lane is read when
+// each note (or drum hit) starts: the note plays with the curve value at its start, like the
+// note-on sampling of hardware synths. Choices (wave, mode, kit, arp settings…) stay manual.
+export const INSTRUMENT_KEY='instrument:';
+const INSTRUMENT_CHOICE_UNITS=new Set(['index','mode','wave','step','oct','kit']);
+export const isAutomatableInstrumentControl=c=>Number.isFinite(c?.min)&&Number.isFinite(c?.max)&&!INSTRUMENT_CHOICE_UNITS.has(c.unit);
+export function instrumentParamsAt(track,bar,held=null){
+  const params=track.instrument,curves=track.automation?.curves,mode=track.automation?.mode;
+  if(!params||!curves||!mode||mode==='off'||!Number.isFinite(bar))return params;
+  let out=params;
+  for(const [key,points] of Object.entries(curves)){
+    if(!key.startsWith(INSTRUMENT_KEY)||!points?.length||held?.has(track.id+'|'+key))continue;
+    const name=key.slice(INSTRUMENT_KEY.length);if(!(name in params))continue;
+    if(out===params)out={...params};out[name]=pointValue(points,bar,params[name]);
+  }
+  return out;
+}

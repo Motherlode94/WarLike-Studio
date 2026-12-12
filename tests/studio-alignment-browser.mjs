@@ -44,6 +44,17 @@ try{const page=await browser.newPage({viewport:{width:1440,height:960}});await p
    if(!['hardideess','elianaguard'].includes(id)){tr.effects[id].mix=1;Object.assign(tr.effects[id],{threshold:0,ratio:1,body:0,presence:0,air:0,highpass:20});tr.automation.curves[control.key]=[{bar:0,value:0},{bar:1,value:-12}];}
    const out=await new AudioEngine(()=>q,()=>asset).renderRange({sampleRate:48000,tail:false});if(!['hardideess','elianaguard','exostrip'].includes(id)){let before=0,after=0;for(let i=8000;i<12000;i++)before+=out.getChannelData(0)[i]**2;for(let i=40000;i<44000;i++)after+=out.getChannelData(0)[i]**2;check(id+' UI target drives exported PCM',after<before*.7,{ratio:after/before});}
   }
+  // PLUG-S.02: instrument lanes. A curve on the instrument's Output (or first amount) changes the notes that start after it moves.
+  for(const type of ['lead','pad','bass','keys','pluck','drums','exo','origins','wlabyss','wlmatrix','hardistrings','hardibrass','wlcrunch','wlnylon']){
+   const render=async move=>{const q=emptyProject();q.bpm=240;q.bars=2;q.masterVolume=0;const tr=q.tracks[0];tr.type=type;tr.volume=0;tr.inserts=[];tr.effects={};delete tr.instrument;ensurePlugins(tr);
+    tr.clips=[type==='drums'?{id:'c',start:0,length:2,pattern:{kick:Array.from({length:32},(_,i)=>i%4?0:1),snare:Array.from({length:32},(_,i)=>i%8===4?1:0)}}:{id:'c',start:0,length:2,notes:Array.from({length:8},(_,i)=>({id:'n'+i,midi:57+(i%3)*4,step:i*4,len:12,velocity:.9}))}];
+    const lanes=automationParameters(tr).filter(r=>r.key.startsWith('instrument:')),row=lanes.find(r=>r.key==='instrument:output')||lanes.find(r=>/tone|cutoff|drive/.test(r.key))||lanes[0];check(type+' instrument lane offered',!!row,{lanes:lanes.length});
+    tr.automation={mode:'read',curves:move?{[row.key]:[{bar:0,value:row.value},{bar:1,value:row.value},{bar:1.01,value:row.key==='instrument:output'?row.value-18:(row.value-row.min>row.max-row.value?row.min:row.max)}]}:{}};
+    return {key:row.key,data:(await new AudioEngine(()=>q,()=>new Map()).renderRange({sampleRate:48000,tail:false})).getChannelData(0)};};
+   const plain=await render(false),moved=await render(true),half=48000;
+   let early=0,late=0,ref=0;for(let i=0;i<half-2000;i++)early=Math.max(early,Math.abs(plain.data[i]-moved.data[i]));for(let i=half+500;i<2*half-500;i++){late+=(plain.data[i]-moved.data[i])**2;ref+=plain.data[i]**2;}
+   check(type+' '+plain.key+' curve drives exported notes',early<1e-3&&ref>0&&late>ref*1e-3,{early,lateChange:late/Math.max(ref,1e-12)});
+  }
   for(const master of [false,true]){
    const q=emptyProject();q.bpm=240;q.bars=1;q.masterVolume=0;q.tracks[0].volume=0;q.tracks[0].type='audio';q.tracks[0].inserts=[];if(master)q.mastering={inserts:['voxshift'],voxshift:{enabled:true,semitones:0,mix:0}};else{placeInsert(q.tracks[0],0,'voxshift');q.tracks[0].effects.voxshift.mix=0;}
    const fixture=new OfflineAudioContext(1,48000,48000).createBuffer(1,48000,48000);fixture.getChannelData(0)[47900]=.25;q.tracks[0].clips=[{id:'end',audioId:'end',start:0,length:1,fadeIn:0,fadeOut:0}];

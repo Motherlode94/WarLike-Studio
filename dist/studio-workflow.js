@@ -6,8 +6,8 @@ import {mountTakeLanes} from './take-lanes.js?v=0.14.0';
 import {prepareComp,compContext,commitComp,canContinueComp,auditCompSeams} from './comp-preview.js';
 import {measureStudioCompRender} from './audio-certification.js';
 import {MAX_BARS,fitSession,routeAllowed,addAuxSend,normaliseRouting,ensurePlaylists,saveActivePlaylist,switchPlaylist,newPlaylist,recordTake,compPlaylist,applyCrossfade,audioAssetIds} from './studio-model.js?v=0.14.0';
-import {EFFECTS,effectDefinition,effectType,ensurePlugins} from './plugins.js?v=0.14.0';
-import {normaliseCurve,putPoint,pointValue,isAutomatableControl} from './automation.js?v=0.14.0';
+import {EFFECTS,effectDefinition,effectType,ensurePlugins,instrumentDefinition} from './plugins.js?v=0.14.0';
+import {normaliseCurve,putPoint,pointValue,isAutomatableControl,isAutomatableInstrumentControl,INSTRUMENT_KEY} from './automation.js?v=0.14.0';
 import {createPcmCapture,recordingPlacement} from './pcm-capture.js?v=0.14.0';
 import {emitRecordingTelemetry} from './recording-telemetry.js';
 import {createRecordingSignalDiagnostics} from './recording-signal-diagnostics.js';
@@ -26,7 +26,7 @@ import {encodeWav} from './wav.js?v=0.14.0';
 import {zipWavBlobs} from './wav-export.js';
 import {pcmDigest,renderDifferenceDb,isReproducible,createStemSum,masterInputDestinations,masterInputProject,certificationReport,certificationText,sha256Hex} from './export-certification.js';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),clone=v=>structuredClone(v),safe=s=>String(s).replace(/[^\p{L}\p{N}_-]/gu,'_').slice(0,70),uid=()=>Math.random().toString(36).slice(2,11);
-export function automationParameters(track){const list=[{key:'volume',name:'Volume',min:-48,max:12,value:track.volume},{key:'pan',name:'Panoramique',min:-1,max:1,value:track.pan}];for(const s of track.sends||[])list.push({key:'send:'+s.id,name:'Envoi '+s.target,min:-60,max:12,value:s.level});for(const id of track.inserts||[])if(id){const d=effectDefinition(id);for(const c of d.controls)if(isAutomatableControl(effectType(id),c.key))list.push({key:id+':'+c.key,name:d.name+' · '+c.name,min:c.min,max:c.max,value:track.effects[id][c.key]});}return list;}
+export function automationParameters(track){const list=[{key:'volume',name:'Volume',min:-48,max:12,value:track.volume},{key:'pan',name:'Panoramique',min:-1,max:1,value:track.pan}];for(const s of track.sends||[])list.push({key:'send:'+s.id,name:'Envoi '+s.target,min:-60,max:12,value:s.level});for(const id of track.inserts||[])if(id){const d=effectDefinition(id);for(const c of d.controls)if(isAutomatableControl(effectType(id),c.key))list.push({key:id+':'+c.key,name:d.name+' · '+c.name,min:c.min,max:c.max,value:track.effects[id][c.key]});}const inst=instrumentDefinition(track.type);if(inst&&track.instrument)for(const c of inst.controls||[])if(isAutomatableInstrumentControl(c)&&Number.isFinite(track.instrument[c.key]))list.push({key:INSTRUMENT_KEY+c.key,name:inst.name+' · '+c.name,min:c.min,max:c.max,value:track.instrument[c.key]});return list;}
 export function installStudioWorkflow(d){
   let pendingRecord=null,recordingSeries=null,takeLanesDispose=null;
   function cancelRecordingSeries(){recordingSeries?.cancel();}
@@ -139,7 +139,7 @@ export function installStudioWorkflow(d){
   }
   // Resolve which track parameter a control drives (volume, pan, send or plugin parameter).
   function automationTarget(el){let t,key,value=Number(el?.value);if(!el||!Number.isFinite(value))return null;
-    if(el.dataset.volume||el.dataset.volumeNumber){t=p().tracks.find(t=>t.id===(el.dataset.volume||el.dataset.volumeNumber));key='volume';}else if(el.dataset.pan||el.dataset.panNumber){t=p().tracks.find(t=>t.id===(el.dataset.pan||el.dataset.panNumber));key='pan';if(el.dataset.panNumber){if(!String(el.value).trim())return null;value=Math.max(-100,Math.min(100,value))/100;}}else if(el.dataset.sendLevel){const [id,sid]=el.dataset.sendLevel.split(':');t=p().tracks.find(t=>t.id===id);key='send:'+sid;}else if(el.dataset.param){const [target,param]=el.dataset.param.split('.');if(target==='instrument')return null;const owner=el.closest('[data-plugin-track]');t=owner?p().tracks.find(t=>t.id===owner.dataset.pluginTrack):track();key=target+':'+param;}
+    if(el.dataset.volume||el.dataset.volumeNumber){t=p().tracks.find(t=>t.id===(el.dataset.volume||el.dataset.volumeNumber));key='volume';}else if(el.dataset.pan||el.dataset.panNumber){t=p().tracks.find(t=>t.id===(el.dataset.pan||el.dataset.panNumber));key='pan';if(el.dataset.panNumber){if(!String(el.value).trim())return null;value=Math.max(-100,Math.min(100,value))/100;}}else if(el.dataset.sendLevel){const [id,sid]=el.dataset.sendLevel.split(':');t=p().tracks.find(t=>t.id===id);key='send:'+sid;}else if(el.dataset.param){const [target,param]=el.dataset.param.split('.');const owner=el.closest('[data-plugin-track]');t=owner?p().tracks.find(t=>t.id===owner.dataset.pluginTrack):track();key=target+':'+param;}
     if(!t||!key)return null;const def=automationParameters(t).find(a=>a.key===key);return def?{t,key,value,def}:null;}
   // Pro Tools write passes: Write (always while playing), Touch (while held, then back to the
   // curve), Latch (from first touch until the transport stops).
