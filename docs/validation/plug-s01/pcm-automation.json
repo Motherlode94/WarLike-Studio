@@ -1,0 +1,233 @@
+[
+ {
+  "name": "phase.mix lane offered"
+ },
+ {
+  "name": "phase.mix lane offered"
+ },
+ {
+  "name": "phase.mix curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.018091396278678604
+ },
+ {
+  "name": "ring.mix lane offered"
+ },
+ {
+  "name": "ring.mix lane offered"
+ },
+ {
+  "name": "ring.mix curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.8468371520817067
+ },
+ {
+  "name": "tilteq.output lane offered"
+ },
+ {
+  "name": "tilteq.output lane offered"
+ },
+ {
+  "name": "tilteq.output curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.4288414148416454
+ },
+ {
+  "name": "notch.frequency lane offered"
+ },
+ {
+  "name": "notch.frequency lane offered"
+ },
+ {
+  "name": "notch.frequency curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.04215034439470112
+ },
+ {
+  "name": "slap.mix lane offered"
+ },
+ {
+  "name": "slap.mix lane offered"
+ },
+ {
+  "name": "slap.mix curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.729271079859801
+ },
+ {
+  "name": "forgepunch.output lane offered"
+ },
+ {
+  "name": "forgepunch.output lane offered"
+ },
+ {
+  "name": "forgepunch.output curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.4288414148416454
+ },
+ {
+  "name": "forgecrush.output lane offered"
+ },
+ {
+  "name": "forgecrush.output lane offered"
+ },
+ {
+  "name": "forgecrush.output curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.4288225133725276
+ },
+ {
+  "name": "forgetremor.output lane offered"
+ },
+ {
+  "name": "forgetremor.output lane offered"
+ },
+ {
+  "name": "forgetremor.output curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.4217323163542987
+ },
+ {
+  "name": "forgeclip.output lane offered"
+ },
+ {
+  "name": "forgeclip.output lane offered"
+ },
+ {
+  "name": "forgeclip.output curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.42880157418880854
+ },
+ {
+  "name": "forgeinflate.output lane offered"
+ },
+ {
+  "name": "forgeinflate.output lane offered"
+ },
+ {
+  "name": "forgeinflate.output curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.4288015735596948
+ },
+ {
+  "name": "forgeclean.output lane offered"
+ },
+ {
+  "name": "forgeclean.output lane offered"
+ },
+ {
+  "name": "forgeclean.output curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.4290268279932421
+ },
+ {
+  "name": "forgelofi.output lane offered"
+ },
+ {
+  "name": "forgelofi.output lane offered"
+ },
+ {
+  "name": "forgelofi.output curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.42870018758639256
+ },
+ {
+  "name": "forgeflange.output lane offered"
+ },
+ {
+  "name": "forgeflange.output lane offered"
+ },
+ {
+  "name": "forgeflange.output curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.437576351620068
+ },
+ {
+  "name": "forgeott.output lane offered"
+ },
+ {
+  "name": "forgeott.output lane offered"
+ },
+ {
+  "name": "forgeott.output curve drives exported PCM",
+  "early": 1.4901161193847656e-8,
+  "lateChange": 0.018853045054534168
+ },
+ {
+  "name": "forgealter.output lane offered"
+ },
+ {
+  "name": "forgealter.output lane offered"
+ },
+ {
+  "name": "forgealter.output curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.4288390166287219
+ },
+ {
+  "name": "forgetune.output lane offered"
+ },
+ {
+  "name": "forgetune.output lane offered"
+ },
+ {
+  "name": "forgetune.output curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.4285864954375434
+ },
+ {
+  "name": "forgeride.output lane offered"
+ },
+ {
+  "name": "forgeride.output lane offered"
+ },
+ {
+  "name": "forgeride.output curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.4288216938131725
+ },
+ {
+  "name": "forgelow.output lane offered"
+ },
+ {
+  "name": "forgelow.output lane offered"
+ },
+ {
+  "name": "forgelow.output curve drives exported PCM",
+  "early": 1.4901161193847656e-8,
+  "lateChange": 0.4290256488663427
+ },
+ {
+  "name": "forgeshards.output lane offered"
+ },
+ {
+  "name": "forgeshards.output lane offered"
+ },
+ {
+  "name": "forgeshards.output curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.4309186645673775
+ },
+ {
+  "name": "forgeheat.output lane offered"
+ },
+ {
+  "name": "forgeheat.output lane offered"
+ },
+ {
+  "name": "forgeheat.output curve drives exported PCM",
+  "early": 0,
+  "lateChange": 0.4286234090413322
+ },
+ {
+  "name": "forgebands.output lane offered"
+ },
+ {
+  "name": "forgebands.output lane offered"
+ },
+ {
+  "name": "forgebands.output curve drives exported PCM",
+  "early": 1.4901161193847656e-8,
+  "lateChange": 0.42881856037738286
+ }
+]
