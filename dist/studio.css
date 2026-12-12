@@ -211,3 +211,11 @@ body.demo-mode .warlike-update-notice{display:none}
 .tap-tempo:hover{background:#4b5666}.tap-tempo.flash{animation:tapFlash .18s ease-out}
 @keyframes tapFlash{from{background:#9fbbe0;color:#10151c}to{background:#3c4552}}
 @media(max-width:760px){.tap-tempo{display:none}}
+/* PLUG-S.03: an insert in bypass must be impossible to miss (it does not touch the sound). */
+.insert-slot.insert-bypassed{border-color:#9a7a33;background:repeating-linear-gradient(135deg,#2b2a27 0 6px,#25241f 6px 12px)}
+.insert-slot.insert-bypassed>button:first-of-type{color:#9ca1a8!important;text-decoration:line-through;background:transparent}
+.insert-slot .insert-bypass[aria-pressed=true]{color:#1a1608!important;background:#e2a93b!important;font-size:8px!important;font-weight:700;letter-spacing:.04em;padding:0 3px!important;min-width:26px}
+.bypass-notice{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);z-index:9000;display:flex;align-items:center;gap:10px;max-width:min(760px,calc(100vw - 24px));padding:10px 12px;border:1px solid #e2a93b;border-radius:6px;background:#221d12;color:#f1e3c2;box-shadow:0 8px 28px #0009;font-size:13px}
+.bypass-notice strong{color:#e2a93b;white-space:nowrap}.bypass-notice span{flex:1}
+.bypass-notice button{border:1px solid #6b5a33;border-radius:4px;background:#2d2618;color:inherit;padding:6px 10px;cursor:pointer;white-space:nowrap}
+.bypass-notice button.primary{background:#e2a93b;color:#1a1608;border-color:#e2a93b;font-weight:700}

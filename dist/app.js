@@ -122,6 +122,7 @@ function musicalPosition(bar){if(!hasMeterMap(project))return plainPosition(bar)
 import {EFFECT_PACKS,PACK_EFFECTS,relayTimes} from './packs.js?v=0.14.0';
 import {createDivinityUI} from './divinity-ui.js';
 import {AudioEngine,emptyProject,uid,noteName,bufferToWav} from './audio.js?v=0.15.12';
+import {bypassedInserts,enableBypassedInserts,bypassSummary} from './bypass-report.js';
 import {personalEffectPresets,saveEffectPreset,applyPersonalEffectPreset,nextPresetIndex,compareInsert,copyInsertComparison,INSTRUMENTS,EFFECTS,DRUM_VOICES,ensurePlugins,formatParam,placeInsert,moveInsert,INSERT_COUNT,effectDefinition,effectType,copyInsert,changeInstrument,instrumentDefinition} from './plugins.js?v=0.14.0';
 import {recordingSettings,createRecordingGraph,measureBuffer,normalisationGain,clampClipGain} from './recording.js?v=0.14.0';
 import {installKnobControls} from './controls.js?v=0.15.13';
@@ -242,8 +243,18 @@ async function chooseProject(id){return exclusive(async()=>{
   const state=await readLocalProject(db,id);if(!state)throw Error('Projet absent.');
   const next=clone(state.project);validateProject(next);
   const media=new Map(),context=new AudioContext();try{for(const a of state.assets||[])media.set(a.id,{...a,buffer:await context.decodeAudioData(a.data.slice(0))});}finally{await context.close();}
-  engine.resetSession();project=next;assets=media;activeProjectId=id;engine.masterVolume=state.masterVolume??0;selectedTrack=next.tracks[0].id;selectedClip=next.tracks[0].clips[0]?.id;history=[];future=[];closeAllPluginWindows();render();updateUndo();$('saveStatus').textContent='Enregistré sur cet appareil';$('modal').close();
+  engine.resetSession();project=next;assets=media;activeProjectId=id;engine.masterVolume=state.masterVolume??0;selectedTrack=next.tracks[0].id;selectedClip=next.tracks[0].clips[0]?.id;history=[];future=[];closeAllPluginWindows();render();updateUndo();$('saveStatus').textContent='Enregistré sur cet appareil';$('modal').close();showBypassNotice();
 });}
+// PLUG-S.03: a session that opens with plug-ins in bypass says so, and offers to switch them on.
+function showBypassNotice(){
+  document.getElementById('bypassNotice')?.remove();const report=bypassedInserts(project);if(!report.count&&!report.master.bypass&&!report.master.inserts.length)return;
+  const box=document.createElement('div');box.id='bypassNotice';box.className='bypass-notice';box.setAttribute('role','alert');
+  const total=report.count+report.master.inserts.length;
+  box.innerHTML=`<strong>Plugins coupés</strong><span>${esc(bypassSummary(report))} : ils n’agissent pas sur le son.</span><button type="button" class="primary" data-bypass-enable>Activer ${total?total+' plugin'+(total>1?'s':''):'le master'}</button><button type="button" data-bypass-keep>Garder en bypass</button>`;
+  box.querySelector('[data-bypass-enable]').onclick=()=>{checkpoint();const n=enableBypassedInserts(project);box.remove();changed(true);render();toast(n+' plugin'+(n>1?'s':'')+' activé'+(n>1?'s':'')+(report.master.bypass?' · master actif':'')+'.');};
+  box.querySelector('[data-bypass-keep]').onclick=()=>box.remove();
+  document.body.append(box);
+}
 async function createProjectLocal(name='Nouveau morceau',source=null,media=[]){
   if(recording||recordFinalizing||micPending)throw Error('Termine la prise en cours.');
   await flushCurrent();
@@ -591,7 +602,7 @@ function installPtMixSections(root){
 }
 function insertSlotsHTML(track,master=false,limit=null){
   const slots=master?masteringSettings(project.mastering).inserts:track.inserts,registry=master?MASTER_MODULES:EFFECTS,owner=master?'master':track.id,state=master?masteringSettings(project.mastering):track.effects;
-  return `<div class="insert-slots ${limit?'compact-inserts':''}">${slots.slice(0,limit||slots.length).map((id,i)=>{const letter=String.fromCharCode(65+i),name=id?(master?(rackIsSplit(id)?{name:'Division '+(state.splits[id].kind==='bands'?'par bandes':'parallèle')}:rackDefinition(registry,id)):effectDefinition(id)).name:'Aucun insert',on=id&&(rackIsSplit(id)?state.splits[id].enabled:state[id].enabled),attrs=`data-insert-track="${owner}" data-insert-master="${master}"`;return `<div class="insert-slot ${id?'occupied':'empty'} ${id&&!on?'insert-bypassed':''}"><span>${letter}</span><button ${id?`data-insert-open="${id}"`:`data-insert-slot="${i}"`} ${attrs} aria-label="${id?'Ouvrir '+name:'Choisir le plugin de l’insert '+letter} sur ${master?'MASTER':esc(track.name)}" title="${name}${id&&!on?' · Bypass':''}">${id?name:'—'}</button>${id?`<button class="insert-bypass" data-insert-bypass="${id}" ${attrs} aria-label="Bypass ${name} sur ${master?'MASTER':esc(track.name)}" aria-pressed="${!on}" title="${on?'Bypasser':'Réactiver'}">●</button><button class="insert-options" data-insert-slot="${i}" ${attrs} aria-label="Options de l’insert ${letter} sur ${master?'MASTER':esc(track.name)}" title="Remplacer, bypasser, déplacer, retirer">⋯</button>`:''}</div>`;}).join('')}</div>`;
+  return `<div class="insert-slots ${limit?'compact-inserts':''}">${slots.slice(0,limit||slots.length).map((id,i)=>{const letter=String.fromCharCode(65+i),name=id?(master?(rackIsSplit(id)?{name:'Division '+(state.splits[id].kind==='bands'?'par bandes':'parallèle')}:rackDefinition(registry,id)):effectDefinition(id)).name:'Aucun insert',on=id&&(rackIsSplit(id)?state.splits[id].enabled:state[id].enabled),attrs=`data-insert-track="${owner}" data-insert-master="${master}"`;return `<div class="insert-slot ${id?'occupied':'empty'} ${id&&!on?'insert-bypassed':''}"><span>${letter}</span><button ${id?`data-insert-open="${id}"`:`data-insert-slot="${i}"`} ${attrs} aria-label="${id?'Ouvrir '+name:'Choisir le plugin de l’insert '+letter} sur ${master?'MASTER':esc(track.name)}" title="${name}${id&&!on?' · Bypass':''}">${id?name:'—'}</button>${id?`<button class="insert-bypass" data-insert-bypass="${id}" ${attrs} aria-label="Bypass ${name} sur ${master?'MASTER':esc(track.name)}" aria-pressed="${!on}" title="${on?'Bypasser':'Réactiver — ce plugin est coupé'}">${on?'●':'BYP'}</button><button class="insert-options" data-insert-slot="${i}" ${attrs} aria-label="Options de l’insert ${letter} sur ${master?'MASTER':esc(track.name)}" title="Remplacer, bypasser, déplacer, retirer">⋯</button>`:''}</div>`;}).join('')}</div>`;
 }
 function openInsertMenu(trackId,index,master=false,preferred=null){
   if(master)return openMasterRackInsert({index},preferred);
