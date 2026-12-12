@@ -44,6 +44,18 @@ try{const page=await browser.newPage({viewport:{width:1440,height:960}});await p
    if(!['hardideess','elianaguard'].includes(id)){tr.effects[id].mix=1;Object.assign(tr.effects[id],{threshold:0,ratio:1,body:0,presence:0,air:0,highpass:20});tr.automation.curves[control.key]=[{bar:0,value:0},{bar:1,value:-12}];}
    const out=await new AudioEngine(()=>q,()=>asset).renderRange({sampleRate:48000,tail:false});if(!['hardideess','elianaguard','exostrip'].includes(id)){let before=0,after=0;for(let i=8000;i<12000;i++)before+=out.getChannelData(0)[i]**2;for(let i=40000;i<44000;i++)after+=out.getChannelData(0)[i]**2;check(id+' UI target drives exported PCM',after<before*.7,{ratio:after/before});}
   }
+  // PLUG-S.01: the effects that had no automation (FORGE, PHASE, RING, TILT EQ, NOTCH, SLAP). For each one, a curve
+  // on one of its lanes must change the exported PCM after the curve moves, and leave it unchanged before.
+  {const {FORGE_AUTOMATION}=await import('/forge-audio.js'),fixture=new OfflineAudioContext(1,48000,48000).createBuffer(1,48000,48000);for(let i=0;i<48000;i++)fixture.getChannelData(0)[i]=.2*Math.sin(2*Math.PI*440*i/48000);const asset=new Map([['tone',{buffer:fixture}]]);
+   const lanes={phase:'mix',ring:'mix',tilteq:'output',notch:'frequency',slap:'mix',...Object.fromEntries(Object.entries(FORGE_AUTOMATION).map(([k,v])=>[k,v.split(' ').includes('output')?'output':v.split(' ')[0]]))};
+   for(const [id,key] of Object.entries(lanes)){
+    const render=async curve=>{const q=emptyProject();q.bpm=240;q.bars=1;q.masterVolume=0;const tr=q.tracks[0];tr.type='audio';tr.volume=0;tr.inserts=[];placeInsert(tr,0,id);if('mix' in tr.effects[id]&&key!=='mix')tr.effects[id].mix=1;tr.clips=[{id:'fixture',audioId:'tone',start:0,length:1,fadeIn:0,fadeOut:0}];
+     const row=automationParameters(tr).find(r=>r.key===id+':'+key);check(id+'.'+key+' lane offered',!!row);tr.automation={mode:'read',curves:curve?{[row.key]:[{bar:0,value:row.value},{bar:.5,value:row.value},{bar:1,value:curve(row)}]}:{}};
+     return (await new AudioEngine(()=>q,()=>asset).renderRange({sampleRate:48000,tail:false})).getChannelData(0);};
+    const plain=await render(null),moved=await render(r=>key==='output'?r.value-12:id==='notch'?440:key==='mix'?(r.value>.5?0:1):(r.value-r.min>r.max-r.value?r.min:r.max));
+    let early=0,late=0,ref=0;for(let i=4000;i<20000;i++)early=Math.max(early,Math.abs(plain[i]-moved[i]));for(let i=40000;i<46000;i++){late+=(plain[i]-moved[i])**2;ref+=plain[i]**2;}
+    check(id+'.'+key+' curve drives exported PCM',early<1e-4&&late>ref*.01,{early,lateChange:late/Math.max(ref,1e-12)});
+   }}
   for(const master of [false,true]){
    const q=emptyProject();q.bpm=240;q.bars=1;q.masterVolume=0;q.tracks[0].volume=0;q.tracks[0].type='audio';q.tracks[0].inserts=[];if(master)q.mastering={inserts:['voxshift'],voxshift:{enabled:true,semitones:0,mix:0}};else{placeInsert(q.tracks[0],0,'voxshift');q.tracks[0].effects.voxshift.mix=0;}
    const fixture=new OfflineAudioContext(1,48000,48000).createBuffer(1,48000,48000);fixture.getChannelData(0)[47900]=.25;q.tracks[0].clips=[{id:'end',audioId:'end',start:0,length:1,fadeIn:0,fadeOut:0}];

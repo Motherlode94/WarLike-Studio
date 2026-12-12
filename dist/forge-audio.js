@@ -139,3 +139,44 @@ export function syncForgeEffect(id,m,s,bpm,now=0,initial=false,session=null){
     for(const band of ['low','mid','high']){const {comp,gain}=m.bands[band];set(comp.threshold,s[band+'Threshold']);set(comp.ratio,s[band+'Ratio']);set(comp.attack,s.attack/1000);set(comp.release,s.release/1000);set(comp.knee,6);set(gain.gain,db(s[band+'Gain']));}
   }
 }
+
+// Timeline automation (PLUG-S.01): the AudioParams each FORGE control drives, with the same mapping as
+// syncForgeEffect so a curve and the knob give the same sound. Controls that swap a curve or a mode
+// (Style, Shape, Rate division, Bits, Key…) and the crossover filters, which are not AudioParams, are left out.
+export function forgeBindings(id,m,s){
+  const p=name=>m.proc?.parameters?.get(name),sr=m.input?.context?.sampleRate||48000,params=(...keys)=>Object.fromEntries(keys.map(k=>[k,[p(k)]]));
+  const mix={mix:[[m.wet.gain,x=>x],[m.dry.gain,x=>1-x]]},output={output:[[m.trim.gain,db,true]]},both={...mix,...output};
+  switch(id){
+    case 'forgepunch':return {...params('attack','sustain'),...both};
+    case 'forgecrush':return {...params('crush','crunch'),darkness:[[m.dark.frequency,x=>Math.min(18000*(900/18000)**x,sr*.45),true]],...both};
+    case 'forgetremor':return {...params('depth','groove','feel','accent','width'),...output};
+    case 'forgeclip':return {drive:[[m.pre.gain,x=>db(x)/db(s.ceiling)/CLIP_SPAN,true]],ceiling:[[m.pre.gain,x=>db(s.drive)/db(x)/CLIP_SPAN,true],[m.post.gain,x=>CLIP_SPAN*db(x),true]],...both};
+    case 'forgeinflate':return {input:[[m.pre.gain,x=>db(x)/INFLATE_SPAN,true]],...output};
+    case 'forgeclean':return {...params('reduction','sensitivity','smooth'),...output};
+    case 'forgelofi':return {...params('noise','crackle','wobble','distort'),tone:[[m.tone.frequency,x=>Math.min(x,sr*.45),true]],...both};
+    case 'forgeflange':return {...params('rate','depth','delay','feedback','spread'),...both};
+    case 'forgeott':return {...Object.fromEntries(['time','upward','downward'].map(k=>[k,['low','mid','high'].map(b=>m.bands[b].proc.parameters.get(k))])),
+      ...Object.fromEntries(['low','mid','high'].map(b=>[b+'Gain',[[m.bands[b].gain.gain,db,true]]])),
+      depth:[[m.wet.gain,x=>x],[m.dry.gain,x=>(1-x)*db(s.input)]],input:[[m.in.gain,db,true],[m.dry.gain,x=>(1-s.depth)*db(x)]],...output};
+    case 'forgealter':return {...params('pitch','formant'),...both};
+    case 'forgetune':return {...params('speed','amount'),...both};
+    case 'forgeride':return {...params('target','rangeUp','rangeDown','sensitivity','speed'),...output};
+    case 'forgelow':return {character:[p('character')],original:[[m.original.gain,db,true]],harmonics:[[m.harm.gain,db,true]],...output};
+    case 'forgeshards':return {...params('pitch','splice','delay','recycle'),...both};
+    case 'forgeheat':return {presence:[m.presence.gain],...Object.fromEntries(['low','high'].flatMap(b=>{const band=m.bands[b];return [
+      [b+'Drive',[[band.pre.gain,x=>db(x)/HEAT_SPAN,true],[band.post.gain,x=>HEAT_SPAN/db(x),true]]],[b+'Level',[[band.level.gain,db,true]]]];})),...both};
+    case 'forgebands':return {...Object.fromEntries(['low','mid','high'].flatMap(b=>{const {comp,gain}=m.bands[b];return [[b+'Threshold',[comp.threshold]],[b+'Ratio',[comp.ratio]],[b+'Gain',[[gain.gain,db,true]]]];})),
+      attack:['low','mid','high'].map(b=>[m.bands[b].comp.attack,x=>x/1000]),release:['low','mid','high'].map(b=>[m.bands[b].comp.release,x=>x/1000]),...both};
+  }
+  return {};
+}
+// Which FORGE controls forgeBindings drives (the list the automation lane offers).
+export const FORGE_AUTOMATION={
+  forgepunch:'attack sustain mix output',forgecrush:'crush crunch darkness mix output',forgetremor:'depth groove feel accent width output',
+  forgeclip:'drive ceiling mix output',forgeinflate:'input output',forgeclean:'reduction sensitivity smooth output',
+  forgelofi:'noise crackle wobble distort tone mix output',forgeflange:'rate depth delay feedback spread mix output',
+  forgeott:'depth time upward downward lowGain midGain highGain input output',forgealter:'pitch formant mix output',forgetune:'speed amount mix output',
+  forgeride:'target rangeUp rangeDown sensitivity speed output',forgelow:'character original harmonics output',forgeshards:'pitch splice delay recycle mix output',
+  forgeheat:'presence lowDrive lowLevel highDrive highLevel mix output',
+  forgebands:'lowThreshold lowRatio lowGain midThreshold midRatio midGain highThreshold highRatio highGain attack release mix output'
+};
