@@ -32,6 +32,9 @@ import {exoArpeggiate,exoChannelMap} from './exo.js?v=0.14.0';
 import {resolvePatternClip,patternPlaybackProject} from './piano-model.js?v=0.14.0';
 import {normaliseRouting,audibleIds,compensationDelays,routingLatency,fadeValue} from './studio-model.js?v=0.14.0';
 import {bindings,automateParam,instrumentParamsAt} from './automation.js?v=0.14.0';
+import {HARDI_SAMPLE_BANKS,hardiSampleParams} from './hardi-samples.js';
+// Recorded bank a track type plays from: its own (GRAND, HARP…) or the one a HARDI instrument uses.
+const sampledBank=type=>ACOUSTIC_INSTRUMENTS[type]?type:HARDI_SAMPLE_BANKS[type]||null;
 import {READS_CURVES,holdKey} from './automation-modes.js';
 import {trackOffsetGain} from './trim-vca.js';
 import {voicePlan,needsRender,clipStretch,elasticMode,elasticKey} from './elastic-audio.js';
@@ -89,9 +92,9 @@ export class AudioEngine {
     return this.sessionPreviewContext;
   }
   previewSession(id){this.pause();return this.sessionPreview.preview(id);}
-  async prepareInstrument(type,onProgress=()=>{}){if(!ACOUSTIC_INSTRUMENTS[type])return;await this.init();return this.prepareBank(this.ctx,type,onProgress);}
+  async prepareInstrument(type,onProgress=()=>{}){const bank=sampledBank(type);if(!bank)return;await this.init();return this.prepareBank(this.ctx,bank,onProgress);}
   async prepareBank(ctx,type,onProgress=()=>{}){this.instrumentBanks??=new Map();const bank=await loadAcousticBank(ctx,type,(done,total)=>{onProgress(done,total);if(done===0||done===total)this.onSampleStatus?.({type,done,total});});this.instrumentBanks.set(type,bank);return bank;}
-  async prepareInstruments(ctx,project){for(const t of project.tracks)if(t.type==='sampler'&&!t.mute&&t.clips?.some(c=>c.notes?.length)&&(!t.sampler?.assetId||!this.getAssets().has(t.sampler.assetId)))throw Error('Charge un sample dans EXO Slice sur '+t.name+'.');const types=[...new Set(project.tracks.filter(t=>!t.mute&&t.clips?.length&&ACOUSTIC_INSTRUMENTS[t.type]).map(t=>t.type))];for(const type of types)await this.prepareBank(ctx,type);
+  async prepareInstruments(ctx,project){for(const t of project.tracks)if(t.type==='sampler'&&!t.mute&&t.clips?.some(c=>c.notes?.length)&&(!t.sampler?.assetId||!this.getAssets().has(t.sampler.assetId)))throw Error('Charge un sample dans EXO Slice sur '+t.name+'.');const types=[...new Set(project.tracks.filter(t=>!t.mute&&t.clips?.length&&sampledBank(t.type)).map(t=>sampledBank(t.type)))];for(const type of types)await this.prepareBank(ctx,type);
     const acousticDrums=project.tracks.some(t=>t.type==='drums'&&!t.mute&&t.clips?.length&&isRecordedDrumKit(t.instrument?.kit||0));
     if(acousticDrums){
       this.recordedDrums=await loadRecordedDrumKit(ctx,{onProgress:(done,total)=>{if(done===total)this.onSampleStatus?.({type:'drums',done,total});}});
@@ -254,7 +257,7 @@ export class AudioEngine {
     const types=packTypes(tr),packSignature=types.join(',');
     if(ch.packSignature!==packSignature){for(const id of Object.keys(ch.pack.modules))delete ch.stages[id];ch.pack.dispose();ch.pack=createPackProcessors(ch.input.context,ch.input,ch.makeup,{detached:true,types});Object.assign(ch.stages,ch.pack.modules);ch.packSignature=packSignature;ch.routeSignature=null;}
     for(const [id,child] of ch.instanceChannels)if(!tr.inserts.includes(id)){this.disposeChannel(child);ch.instanceChannels.delete(id);delete ch.stages[id];ch.routeSignature=null;}
-    ch.pack.inputChannels=tr.exoInputChannels||(tr.type==='bus'||tr.type==='exo'||ACOUSTIC_INSTRUMENTS[tr.type]||instrumentTrackIsStereo(tr,ch.input.context.__dspRevision)||tr.id===this.recordingTrackId&&this.getProject().audioSetup?.channel==='stereo'||tr.clips?.some(c=>c.audioId&&this.getAssets().get(c.audioId)?.buffer.numberOfChannels>1)?2:1);ch.pack.inputChannelsByType=exoChannelMap(tr,ch.pack.inputChannels);
+    ch.pack.inputChannels=tr.exoInputChannels||(tr.type==='bus'||tr.type==='exo'||sampledBank(tr.type)||instrumentTrackIsStereo(tr,ch.input.context.__dspRevision)||tr.id===this.recordingTrackId&&this.getProject().audioSetup?.channel==='stereo'||tr.clips?.some(c=>c.audioId&&this.getAssets().get(c.audioId)?.buffer.numberOfChannels>1)?2:1);ch.pack.inputChannelsByType=exoChannelMap(tr,ch.pack.inputChannels);
     syncPackProcessors(ch.pack,e,this.getProject().bpm,now,initial,{key:this.getProject().pianoKey??9,scale:this.getProject().pianoScale||'minor'});
     for(const id of tr.inserts.filter(id=>id&&id.includes('__'))){const type=effectType(id);let child=ch.instanceChannels.get(id);const sub={...tr,id:tr.id+'_'+id,exoInputChannels:ch.pack.inputChannelsByType[id]||ch.pack.inputChannels,inserts:[type],effects:{...pluginDefaults(tr.type).effects,[type]:e[id]},sends:[],automation:{mode:'off',curves:{}}};
       if(!child){child=this.makeChannel(ch.input.context,sub,null);child.stages[type].output.disconnect();ch.instanceChannels.set(id,child);ch.stages[id]=child.stages[type];}else this.syncEffects(child,sub,now,initial);
@@ -516,6 +519,7 @@ export class AudioEngine {
     if(type==='instrument')return;
     if(type==='sampler')return samplerVoice(ctx,out,this.getAssets().get(sampler?.assetId)?.buffer,midi,t,duration,sampler||{},params,velocity,remember);
     if(ACOUSTIC_INSTRUMENTS[type]){if(velocity<=0)return;return acousticVoice(ctx,out,type,midi,t,duration,params,velocity,this.instrumentBanks?.get(type),remember);}
+    if(HARDI_SAMPLE_BANKS[type]){if(velocity<=0)return;const bank=HARDI_SAMPLE_BANKS[type];return acousticVoice(ctx,out,bank,midi,t,duration,hardiSampleParams(params),velocity,this.instrumentBanks?.get(bank),remember);}
     const scope=this.voiceScope(ctx),node=scope.node;scope.held=!!note[LIVE_VOICE];
     if(type==='wlvox')return playWLVocal(ctx,out,midi,t,duration,params,velocity,scope,remember);
     if(expansionVoice(ctx,out,type,midi,t,duration,params,velocity,scope,remember,note))return;
@@ -565,7 +569,7 @@ export class AudioEngine {
     if(this.liveNotes.size>=32)this.noteOff(this.liveNotes.keys().next().value,true);
     const entry={trackId,type};this.liveNotes.set(token,entry);
     try{
-      await this.init();if(ACOUSTIC_INSTRUMENTS[type])await this.prepareBank(this.ctx,type);
+      await this.init();if(sampledBank(type))await this.prepareBank(this.ctx,sampledBank(type));
       const tr=this.getProject().tracks.find(t=>t.id===trackId);
       if(this.liveNotes.get(token)!==entry)return false;
       if(!tr||tr.type!==type){this.liveNotes.delete(token);return false;}
@@ -580,7 +584,7 @@ export class AudioEngine {
   }
   noteOff(token,immediate=false){const entry=this.liveNotes?.get(token);if(!entry)return;this.liveNotes.delete(token);entry.voice?.stop(immediate);}
   stopLiveNotes(){for(const token of this.liveNotes?.keys()||[])this.noteOff(token,true);for(const voice of this.liveVoicePool||[])voice.stop(true);this.liveVoicePool?.clear();}
-  async preview(type,note=57,trackId=null,velocity=1) {if(this.sessionPreview?.state.status!=='idle')this.stopPreview();if(type==='instrument'){this.onSampleStatus?.({type,error:'Charge un instrument sur cette piste pour jouer les notes.'});return false;}try{await this.init();if(ACOUSTIC_INSTRUMENTS[type])await this.prepareBank(this.ctx,type);const tr=this.getProject().tracks.find(t=>trackId?t.id===trackId:t.type===type);const out=tr?this.channels.get(tr.id).input:this.previewOutput(type);if(Object.hasOwn(DRUM_VOICES,type))this.drum(this.ctx,this.master,type,this.ctx.currentTime,true);else this.synth(this.ctx,out,type,note,this.ctx.currentTime,.6,true,tr?.instrument,velocity,tr?.sampler);}catch(error){this.onSampleStatus?.({type,error:error.message});return false;}}
+  async preview(type,note=57,trackId=null,velocity=1) {if(this.sessionPreview?.state.status!=='idle')this.stopPreview();if(type==='instrument'){this.onSampleStatus?.({type,error:'Charge un instrument sur cette piste pour jouer les notes.'});return false;}try{await this.init();if(sampledBank(type))await this.prepareBank(this.ctx,sampledBank(type));const tr=this.getProject().tracks.find(t=>trackId?t.id===trackId:t.type===type);const out=tr?this.channels.get(tr.id).input:this.previewOutput(type);if(Object.hasOwn(DRUM_VOICES,type))this.drum(this.ctx,this.master,type,this.ctx.currentTime,true);else this.synth(this.ctx,out,type,note,this.ctx.currentTime,.6,true,tr?.instrument,velocity,tr?.sampler);}catch(error){this.onSampleStatus?.({type,error:error.message});return false;}}
   stopPreview(invalidate=true){if(invalidate){this.previewRequest=(this.previewRequest||0)+1;this.sessionPreview?.stop();}for(const source of this.previewVoices||[]){try{source.stop();}catch{}}this.previewVoices=new Set();}
   // AE.04: auditions that bypass a track still hear the instrument's trim (revision 8), like playback does.
   // One gain per instrument type, kept for the context; a preview through a track is trimmed by its channel.
@@ -591,7 +595,7 @@ export class AudioEngine {
     node.gain.value=10**(db/20);return node;
   }
   capturePreview(callback){this.stopPreview(false);const before=new Set(this.voices);callback();this.previewVoices=new Set([...this.voices].filter(source=>!before.has(source)));}
-  async previewPreset(type,params){this.stopPreview();const request=this.previewRequest;await this.init();if(ACOUSTIC_INSTRUMENTS[type])await this.prepareBank(this.ctx,type);if(type==='drums'&&isRecordedDrumKit(params?.kit||0))this.recordedDrums=await loadRecordedDrumKit(this.ctx);
+  async previewPreset(type,params){this.stopPreview();const request=this.previewRequest;await this.init();if(sampledBank(type))await this.prepareBank(this.ctx,sampledBank(type));if(type==='drums'&&isRecordedDrumKit(params?.kit||0))this.recordedDrums=await loadRecordedDrumKit(this.ctx);
    if(request!==this.previewRequest)return;this.capturePreview(()=>{const t=this.ctx.currentTime+.03;if(ACOUSTIC_INSTRUMENTS[type]){const sustained=['violin','cello'].includes(type),melody=['flute','trumpet'].includes(type),notes=melody?[72,74,76,79]:[48,60,64,67];notes.forEach((midi,i)=>this.synth(this.ctx,this.master,type,midi,t+(sustained?0:i*.18),sustained?1.6:melody?.35:.8,true,params,[.45,.65,.8,.95][i]));}else if(type==='exo'){const sd=60/this.getProject().bpm/4,notes=exoArpeggiate([57,60,64].map(midi=>({midi,step:0,len:16,velocity:.8})),16,params);for(const n of notes)this.synth(this.ctx,this.master,'exo',n.midi,t+n.step*sd,n.len*sd,true,params,n.velocity);}else if(type==='drums'){const pattern=DRUM_GROOVES[0].pattern,sd=60/120/4;for(let i=0;i<16;i++)for(const [voice,steps] of Object.entries(pattern))if(steps[i])this.drum(this.ctx,this.master,voice,t+i*sd,true,params);}else{const notes=type==='bass'?[33]:type==='lead'?[69]:type==='pluck'?[69,72,76]:[57,60,64];notes.forEach((midi,i)=>this.synth(this.ctx,this.master,type,midi,t+(type==='pluck'?i*.15:0),type==='pad'?1.4:.55,true,params));}});}
   async previewGroove(groove){this.stopPreview();const request=this.previewRequest;await this.init();if(request!==this.previewRequest)return;this.capturePreview(()=>{const t=this.ctx.currentTime+.03,sd=60/groove.bpm/4;for(let i=0;i<16;i++)for(const [voice,steps] of Object.entries(groove.pattern))if(steps[i])this.drum(this.ctx,this.master,voice,t+i*sd,true);});}
   // AE.13: imported impulse responses are project media, found by asset id in this engine's assets.

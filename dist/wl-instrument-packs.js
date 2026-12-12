@@ -10,19 +10,31 @@ export const GUITAR_VOICES={
   wlcrunch:{name:'WL CRUNCH',subtitle:'AMP DRIVEN ELECTRIC',color:'#d29680',style:'crunch',description:'Guitare électrique saturée, dynamique au médiator et filtre post-ampli.'},
   wlmuted:{name:'WL MUTED FUNK',subtitle:'PALM MUTE / RHYTHM',color:'#cbb48e',style:'muted',description:'Cordes étouffées, notes courtes et tranchantes pour funk/Afro.'}
 };
-const guitarControls=[
- c('brightness','Pick / Brightness',450,16000,50,7600,'Hz'),
- c('body','Body',0,1,.01,.52,'%'),
- c('pickPosition','Pick Position',.08,.65,.01,.32,'%'),
- c('damping','String Damping',0,1,.01,.25,'%'),
+// PLUG-S.03: each guitar starts from its own voicing (pick brightness, pick position, damping, decay,
+// drive), as a real steel, nylon or archtop would. They used to share one set of defaults, which made
+// several of them sound the same. Sessions keep the values they saved.
+const GUITAR_DEFAULTS={
+ wlsteel:{brightness:9500,body:.55,pickPosition:.2,damping:.18,decay:1.8,drive:.08},
+ wlnylon:{brightness:3600,body:.66,pickPosition:.38,damping:.36,decay:1.4,drive:0},
+ wlfolk12:{brightness:11000,body:.5,pickPosition:.22,damping:.15,decay:2,drive:.06},
+ wljazz:{brightness:3000,body:.62,pickPosition:.46,damping:.4,decay:1.1,drive:.06},
+ wlclean:{brightness:7000,body:.4,pickPosition:.16,damping:.26,decay:1.3,drive:.05},
+ wlcrunch:{brightness:6000,body:.45,pickPosition:.2,damping:.3,decay:1.3,drive:.55},
+ wlmuted:{brightness:2600,body:.5,pickPosition:.25,damping:.8,decay:.5,drive:.1}
+};
+const guitarControls=(d={})=>[
+ c('brightness','Pick / Brightness',450,16000,50,d.brightness??7600,'Hz'),
+ c('body','Body',0,1,.01,d.body??.52,'%'),
+ c('pickPosition','Pick Position',.08,.65,.01,d.pickPosition??.32,'%'),
+ c('damping','String Damping',0,1,.01,d.damping??.25,'%'),
  c('attack','Pick Attack',.001,.1,.001,.007,'s'),
- c('decay','String Decay',.07,3.2,.01,1.3,'s'),
+ c('decay','String Decay',.07,3.2,.01,d.decay??1.3,'s'),
  c('release','Release',.04,2,.01,.23,'s'),
- c('drive','Amp Drive',0,1,.01,.14,'%'),
+ c('drive','Amp Drive',0,1,.01,d.drive??.14,'%'),
  c('width','Double Width',0,1,.01,.42,'%'),
  c('output','Output',-24,6,.5,-8,'dB')
 ];
-export const GUITAR_INSTRUMENTS=Object.fromEntries(Object.entries(GUITAR_VOICES).map(([id,v])=>[id,{...v,pack:'wlguitars',modeled:true,controls:guitarControls}]));
+export const GUITAR_INSTRUMENTS=Object.fromEntries(Object.entries(GUITAR_VOICES).map(([id,v])=>[id,{...v,pack:'wlguitars',modeled:true,controls:guitarControls(GUITAR_DEFAULTS[id])}]));
 export const SYNTH_INSTRUMENTS={
  wlrompler:{name:'WL ATLAS',subtitle:'LAYERED ROMPLER-STYLE SYNTH',color:'#7eb9d5',pack:'wlatlas',description:'Synthèse multicouche pour sons prêts à jouer ; oscillateurs internes originaux (pas de ROM de samples commerciales).',controls:[
    c('layer','Layer Balance',0,1,.01,.45,'%'),c('wave','Layer A Wave',0,3,1,2,'mode'),c('texture','Layer B Wave',0,3,1,1,'mode'),

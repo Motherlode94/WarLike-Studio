@@ -16,7 +16,7 @@ function engine(type='pad'){
  const e=new AudioEngine(()=>({tracks:[track],masterVolume:0}),()=>new Map());e.ctx=ctx;e.channels.set(track.id,{input:ctx.createGain()});e.init=async()=>{};return {e,ctx,track};
 }
 test('live oscillators remain held beyond old preview and instrument duration caps',async()=>{
- for(const type of ['pad','keys','lead','exo','wlvirtual','wlimperial','hardistrings','wlvox']){
+ for(const type of ['pad','keys','lead','exo','wlvirtual','wlimperial','hardiambient','hardireed','wlvox']){
   const {e,ctx,track}=engine(type);assert.equal(await e.noteOn('held',type,60,track.id,.8),true,type);
   assert.ok(ctx.sources.some(s=>s.stopAt>3600),type+' expires early');
   ctx.currentTime=35;e.noteOff('held');assert.equal(e.liveNotes.size,0);

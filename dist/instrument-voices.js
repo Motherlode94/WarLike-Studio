@@ -3,8 +3,13 @@ import {INSTRUMENTS} from './plugins.js?v=0.14.0';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export function voiceSettings(type,values={}){return Object.fromEntries(INSTRUMENTS[type].controls.map(c=>[c.key,Number.isFinite(values[c.key])?clamp(values[c.key],c.min,c.max):c.default]));}
 // Fractional-delay Karplus–Strong string; the damping filter's delay is compensated.
+// Loop filter y = (1−w)·x[n] + w·x[n−1]: w = 0.5 is the darkest string, w → 0 the brightest.
+// PLUG-S.03: the old mapping 1 − brightness/(sr/2) gave w ≥ 0.5 for every Brightness up to sr/4
+// (12 kHz at 48 kHz), so the clamp held w at 0.48 and Brightness changed nothing: PLUCK, the
+// WL guitars and WL TITAN all rang with the same dark string. Brightness now spans the range.
+export const stringLoopWeight=(sampleRate,brightness)=>clamp(.48*(1-brightness/(sampleRate*.25)),.08,.48);
 export function pluckedString(sampleRate,hz,decay,brightness){
- const weight=clamp(1-brightness/(sampleRate*.5),.08,.48),delay=Math.max(2,sampleRate/hz-weight),size=Math.ceil(delay)+2;
+ const weight=stringLoopWeight(sampleRate,brightness),delay=Math.max(2,sampleRate/hz-weight),size=Math.ceil(delay)+2;
  const ring=new Float32Array(size),data=new Float32Array(Math.ceil(sampleRate*Math.min(5,decay*2+.1)));
  const feedback=Math.exp(-6.9078/(hz*Math.max(.04,decay))),excitation=Math.ceil(delay);let seed=7919,previous=0,mean=0;
  for(let i=0;i<excitation;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;ring[i]=seed/2147483648-1;mean+=ring[i]/excitation;}

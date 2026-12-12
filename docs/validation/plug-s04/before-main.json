@@ -1,0 +1,79 @@
+{
+ "closest": [
+  {
+   "a": "hardimbira",
+   "b": "hardimallet",
+   "corr": 0.999
+  },
+  {
+   "a": "hardiharpa",
+   "b": "hardipulse",
+   "corr": 0.995
+  },
+  {
+   "a": "wlsteel",
+   "b": "wlclean",
+   "corr": 0.995
+  },
+  {
+   "a": "wlnylon",
+   "b": "wljazz",
+   "corr": 0.966
+  },
+  {
+   "a": "wlsteel",
+   "b": "wlfolk12",
+   "corr": 0.957
+  },
+  {
+   "a": "wlfolk12",
+   "b": "wlclean",
+   "corr": 0.954
+  },
+  {
+   "a": "hardistrings",
+   "b": "hardiambient",
+   "corr": 0.914
+  },
+  {
+   "a": "wlsteel",
+   "b": "wljazz",
+   "corr": 0.913
+  },
+  {
+   "a": "hardimbira",
+   "b": "hardipulse",
+   "corr": 0.908
+  },
+  {
+   "a": "wljazz",
+   "b": "wlclean",
+   "corr": 0.907
+  },
+  {
+   "a": "hardiharpa",
+   "b": "hardimbira",
+   "corr": 0.905
+  },
+  {
+   "a": "hardimallet",
+   "b": "hardipulse",
+   "corr": 0.905
+  },
+  {
+   "a": "hardiharpa",
+   "b": "hardimallet",
+   "corr": 0.902
+  },
+  {
+   "a": "hardiflute",
+   "b": "hardichoira",
+   "corr": 0.901
+  },
+  {
+   "a": "hardibrass",
+   "b": "hardistrings",
+   "corr": 0.894
+  }
+ ]
+}
