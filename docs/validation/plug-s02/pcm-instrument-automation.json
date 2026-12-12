@@ -1,0 +1,184 @@
+[
+ {
+  "name": "lead instrument lane offered",
+  "lanes": 4
+ },
+ {
+  "name": "lead instrument lane offered",
+  "lanes": 4
+ },
+ {
+  "name": "lead instrument:cutoff curve drives exported notes",
+  "early": 2.9802322387695312e-8,
+  "lateChange": 0.11290975108576241
+ },
+ {
+  "name": "pad instrument lane offered",
+  "lanes": 4
+ },
+ {
+  "name": "pad instrument lane offered",
+  "lanes": 4
+ },
+ {
+  "name": "pad instrument:attack curve drives exported notes",
+  "early": 6.705522537231445e-8,
+  "lateChange": 0.019443308265385886
+ },
+ {
+  "name": "bass instrument lane offered",
+  "lanes": 4
+ },
+ {
+  "name": "bass instrument lane offered",
+  "lanes": 4
+ },
+ {
+  "name": "bass instrument:body curve drives exported notes",
+  "early": 4.470348358154297e-8,
+  "lateChange": 0.3644793575278712
+ },
+ {
+  "name": "keys instrument lane offered",
+  "lanes": 4
+ },
+ {
+  "name": "keys instrument lane offered",
+  "lanes": 4
+ },
+ {
+  "name": "keys instrument:attack curve drives exported notes",
+  "early": 5.960464477539063e-8,
+  "lateChange": 0.3065280257136841
+ },
+ {
+  "name": "pluck instrument lane offered",
+  "lanes": 4
+ },
+ {
+  "name": "pluck instrument lane offered",
+  "lanes": 4
+ },
+ {
+  "name": "pluck instrument:decay curve drives exported notes",
+  "early": 2.7939677238464355e-9,
+  "lateChange": 0.4573125471559947
+ },
+ {
+  "name": "drums instrument lane offered",
+  "lanes": 4
+ },
+ {
+  "name": "drums instrument lane offered",
+  "lanes": 4
+ },
+ {
+  "name": "drums instrument:punch curve drives exported notes",
+  "early": 5.960464477539063e-8,
+  "lateChange": 0.40817706910638085
+ },
+ {
+  "name": "exo instrument lane offered",
+  "lanes": 17
+ },
+ {
+  "name": "exo instrument lane offered",
+  "lanes": 17
+ },
+ {
+  "name": "exo instrument:output curve drives exported notes",
+  "early": 4.470348358154297e-8,
+  "lateChange": 0.34059689388836056
+ },
+ {
+  "name": "origins instrument lane offered",
+  "lanes": 6
+ },
+ {
+  "name": "origins instrument lane offered",
+  "lanes": 6
+ },
+ {
+  "name": "origins instrument:tone curve drives exported notes",
+  "early": 5.960464477539063e-8,
+  "lateChange": 0.002601523845527858
+ },
+ {
+  "name": "wlabyss instrument lane offered",
+  "lanes": 6
+ },
+ {
+  "name": "wlabyss instrument lane offered",
+  "lanes": 6
+ },
+ {
+  "name": "wlabyss instrument:output curve drives exported notes",
+  "early": 5.960464477539063e-8,
+  "lateChange": 0.3210707196269948
+ },
+ {
+  "name": "wlmatrix instrument lane offered",
+  "lanes": 8
+ },
+ {
+  "name": "wlmatrix instrument lane offered",
+  "lanes": 8
+ },
+ {
+  "name": "wlmatrix instrument:output curve drives exported notes",
+  "early": 9.220093488693237e-8,
+  "lateChange": 0.3106478822523431
+ },
+ {
+  "name": "hardistrings instrument lane offered",
+  "lanes": 6
+ },
+ {
+  "name": "hardistrings instrument lane offered",
+  "lanes": 6
+ },
+ {
+  "name": "hardistrings instrument:output curve drives exported notes",
+  "early": 4.470348358154297e-8,
+  "lateChange": 0.1740325419385793
+ },
+ {
+  "name": "hardibrass instrument lane offered",
+  "lanes": 6
+ },
+ {
+  "name": "hardibrass instrument lane offered",
+  "lanes": 6
+ },
+ {
+  "name": "hardibrass instrument:output curve drives exported notes",
+  "early": 4.470348358154297e-8,
+  "lateChange": 0.2250302325455572
+ },
+ {
+  "name": "wlcrunch instrument lane offered",
+  "lanes": 10
+ },
+ {
+  "name": "wlcrunch instrument lane offered",
+  "lanes": 10
+ },
+ {
+  "name": "wlcrunch instrument:output curve drives exported notes",
+  "early": 1.4901161193847656e-8,
+  "lateChange": 0.5176060160880712
+ },
+ {
+  "name": "wlnylon instrument lane offered",
+  "lanes": 10
+ },
+ {
+  "name": "wlnylon instrument lane offered",
+  "lanes": 10
+ },
+ {
+  "name": "wlnylon instrument:output curve drives exported notes",
+  "early": 1.4901161193847656e-8,
+  "lateChange": 0.5183796373218469
+ }
+]

@@ -31,7 +31,7 @@ import {exoVoice} from './exo-audio.js?v=0.14.0';
 import {exoArpeggiate,exoChannelMap} from './exo.js?v=0.14.0';
 import {resolvePatternClip,patternPlaybackProject} from './piano-model.js?v=0.14.0';
 import {normaliseRouting,audibleIds,compensationDelays,routingLatency,fadeValue} from './studio-model.js?v=0.14.0';
-import {bindings,automateParam} from './automation.js?v=0.14.0';
+import {bindings,automateParam,instrumentParamsAt} from './automation.js?v=0.14.0';
 import {READS_CURVES,holdKey} from './automation-modes.js';
 import {trackOffsetGain} from './trim-vca.js';
 import {voicePlan,needsRender,clipStretch,elasticMode,elasticKey} from './elastic-audio.js';
@@ -461,15 +461,15 @@ export class AudioEngine {
       const phase=clip.patternOffset||0,period=clip.patternSteps||(tr.type==='drums'?16:32);
       if(tr.type==='drums'){
         const relative=rel+phase,event=Math.ceil(relative-1e-8),local=event-phase,eventTime=time+(event-relative)*sd;if(local<0||local>=clip.length*16||event>=relative+1-1e-8||eventTime<minimumTime-1e-8)continue;
-        const swing=event%2?p.swing/100*sd*.6:0;for(const [voice,pattern] of Object.entries(clip.pattern||{})){const velocity=pattern[((event%period)+period)%period];if(velocity)this.drum(ctx,input,voice,eventTime+swing,live,tr.instrument,velocity,{seed:tr.id,position:clip.start*16+local});}
+        const swing=event%2?p.swing/100*sd*.6:0;for(const [voice,pattern] of Object.entries(clip.pattern||{})){const velocity=pattern[((event%period)+period)%period];if(velocity)this.drum(ctx,input,voice,eventTime+swing,live,instrumentParamsAt(tr,(clip.start*16+local)/16,this.automationHolds),velocity,{seed:tr.id,position:clip.start*16+local});}
         // Fine hits between grid steps (trap rolls in 32nds, 16th/8th triplets, notes pushed ahead of the beat).
         // Same pattern cycle and humanize seed as the step grid; projects without clip.hits are unchanged.
-        if(clip.hits?.length){const idx=((event%period)+period)%period;for(const h of clip.hits){const at=Number(h.step);if(!(at>=idx&&at<idx+1)||!h.velocity||!Object.hasOwn(clip.pattern||{},h.voice))continue;this.drum(ctx,input,h.voice,eventTime+(at-idx)*sd,live,tr.instrument,h.velocity,{seed:tr.id,position:clip.start*16+local+(at-idx)});}}
+        if(clip.hits?.length){const idx=((event%period)+period)%period;for(const h of clip.hits){const at=Number(h.step);if(!(at>=idx&&at<idx+1)||!h.velocity||!Object.hasOwn(clip.pattern||{},h.voice))continue;this.drum(ctx,input,h.voice,eventTime+(at-idx)*sd,live,instrumentParamsAt(tr,(clip.start*16+local+(at-idx))/16,this.automationHolds),h.velocity,{seed:tr.id,position:clip.start*16+local+(at-idx)});}}
       }else{
         let notes=clip.notes||[];if(tr.type==='exo'&&tr.instrument.arpMode){this.exoPatternCache??=new Map();const key=tr.id+':'+clip.id,signature=JSON.stringify([notes,period,tr.instrument.arpMode,tr.instrument.arpRate,tr.instrument.arpOctaves,tr.instrument.arpGate]);let cache=this.exoPatternCache.get(key);if(cache?.signature!==signature){cache={signature,notes:exoArpeggiate(notes,period,tr.instrument)};if(this.exoPatternCache.size>512)this.exoPatternCache.clear();this.exoPatternCache.set(key,cache);}notes=cache.notes;}
         for(const n of notes){if(n.muted||n.velocity===0)continue;const cycle=Math.ceil((rel+phase-n.step-1e-8)/period),local=n.step+cycle*period-phase,absolute=clip.start*16+local,eventTime=time+(absolute-step)*sd;
           if(local<0||local>=clip.length*16||absolute<step-1e-8||absolute>=step+1-1e-8||eventTime<minimumTime-1e-8)continue;
-          const swing=Math.floor(n.step)%2?p.swing/100*sd*.6:0;this.synth(ctx,input,tr.type,n.midi,eventTime+swing,Math.min(n.len,clip.length*16-local)*sd,live,tr.instrument,n.velocity??1,tr.sampler,n,{seed:tr.id,position:absolute});
+          const swing=Math.floor(n.step)%2?p.swing/100*sd*.6:0;this.synth(ctx,input,tr.type,n.midi,eventTime+swing,Math.min(n.len,clip.length*16-local)*sd,live,instrumentParamsAt(tr,absolute/16,this.automationHolds),n.velocity??1,tr.sampler,n,{seed:tr.id,position:absolute});
         }
       }
     }
@@ -573,7 +573,7 @@ export class AudioEngine {
       const voice=createLiveVoice(this.ctx,this.channels.get(trackId).input,{release:tr.instrument?.release,onEnded:()=>{this.liveVoicePool.delete(voice);if(this.liveNotes.get(token)===entry)this.liveNotes.delete(token);}});
       this.liveVoicePool.add(voice);
       entry.voice=voice;
-      this.synth(this.ctx,voice.input,type,note,this.ctx.currentTime,LIVE_NOTE_SECONDS,true,tr.instrument,velocity,tr.sampler,{[LIVE_VOICE]:voice});
+      this.synth(this.ctx,voice.input,type,note,this.ctx.currentTime,LIVE_NOTE_SECONDS,true,this.playing?instrumentParamsAt(tr,this.getPosition()/16,this.automationHolds):tr.instrument,velocity,tr.sampler,{[LIVE_VOICE]:voice});
       if(!voice.sources.size){voice.stop();this.liveNotes.delete(token);return false;}
       return true;
     }catch(error){this.noteOff(token,true);this.onSampleStatus?.({type,error:error.message});return false;}
