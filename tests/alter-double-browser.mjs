@@ -1,3 +1,4 @@
+import {producerEffectPresets,producerFactoryPresets} from '../dist/producer-banks.js';const PRODUCER_PRESETS={...producerFactoryPresets(),...producerEffectPresets()},extra=id=>(PRODUCER_PRESETS[id]||[]).length;
 import {resizeStudio} from './browser-viewport.mjs';
 import {chooseFolderPreset} from './preset-picker-helpers.mjs';
 import assert from 'node:assert/strict';import {mkdir} from 'node:fs/promises';import {chromium} from 'playwright';
@@ -17,7 +18,7 @@ await mkdir('artifacts/alter-double',{recursive:true});const browser=await chrom
  await page.screenshot({path:'artifacts/alter-double/track.png'});await page.locator('#pluginFloat [data-float-close]').click();
  await page.locator('#mixerView .mixer-master .insert-slot.empty [data-insert-slot]').first().click();await page.locator('#pickerBundle').selectOption('ALTER');await page.locator('#pickerMode').selectOption('presets');await chooseFolderPreset(page.locator('[data-picker-preset="alterdouble"]').first());await page.locator('#modal').waitFor({state:'hidden'});
  const master=page.locator('#masteringView .alter-double-hardware');await master.waitFor();assert.equal(await master.locator('[data-master-param]').count(),6);
- assert.equal(await master.locator('.alter-pro-presets optgroup[label="Usine"] option').count(),5);
+ assert.equal(await master.locator('.alter-pro-presets optgroup[label="Usine"] option').count(),5+extra('alterdouble'));
  await master.locator('.alter-pro-presets select').selectOption('1');await master.locator('.alter-pro-presets input').fill('QA alter-double');await master.locator('[data-alter-save]').click();
  assert.ok((await master.locator('.alter-pro-presets select').innerText()).includes('QA alter-double'));
  await page.screenshot({path:'artifacts/alter-double/master.png'});await resizeStudio(page,{width:390,height:844});await master.waitFor({state:'visible'});await master.scrollIntoViewIfNeeded();assert.ok((await master.boundingBox()).width<=390);await page.screenshot({path:'artifacts/alter-double/mobile.png'});assert.deepEqual(errors,[]);
