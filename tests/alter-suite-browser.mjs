@@ -1,3 +1,4 @@
+import {producerEffectPresets,producerFactoryPresets} from '../dist/producer-banks.js';const PRODUCER_PRESETS={...producerFactoryPresets(),...producerEffectPresets()},extra=id=>(PRODUCER_PRESETS[id]||[]).length;
 import {selectMasterModule,closeMasterRack} from './master-rack-helpers.mjs';
 import {chooseFolderPreset} from './preset-picker-helpers.mjs';
 import {resizeStudio} from './browser-viewport.mjs';
@@ -16,7 +17,7 @@ try{
  for(const [id,count] of [['alterdouble',6],['alterecho',5],['alterfilter',5]]){
   await selectMasterModule(page,id);
   const module=master.locator('.master-module').filter({has:page.locator('[data-master-power="'+id+'"]')});
-  assert.equal(await module.locator('[data-master-param]').count(),count);assert.ok(await module.locator('.alter-pro-presets').isVisible());assert.equal(await module.locator('.alter-pro-presets optgroup[label="Usine"] option').count(),5);
+  assert.equal(await module.locator('[data-master-param]').count(),count);assert.ok(await module.locator('.alter-pro-presets').isVisible());assert.equal(await module.locator('.alter-pro-presets optgroup[label="Usine"] option').count(),5+extra(id));
  }
  const ambience=master.locator('.alter-filter-hardware');
  await ambience.locator('.alter-pro-presets select').selectOption('2');assert.equal(await ambience.locator('[data-master-param="alterfilter.cutoff"]').inputValue(),'600');

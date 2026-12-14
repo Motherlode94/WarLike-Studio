@@ -14,6 +14,8 @@ Accès : **Bibliothèque → Instru** ou **Projet → Banque Instru**. Cette ban
 | Autres sons | 58 | Basses, orgues, claviers, cordes, vents, lames, chœurs et percussions |
 | **Total** | **152** | **41 instruments** |
 
+S’y ajoutent **180 sons de 20 banques producteurs** (Bibliothèque → Instru → Banques producteurs), avec leurs chaînes de mix et de master, décrits dans [producer-banks.md](producer-banks.md) ; la banque Instru compte ainsi 368 sons sur 53 instruments.
+
 Les directions demandées (Nexus, Omnisphere, Heat Up, Sylenth, Ample Guitar) guident la variété des banques et les usages de production. Les presets et moteurs sont ceux de WarLike : aucun de ces produits tiers n’est chargé ou nécessaire. ATLAS reste une synthèse multicouche ; il n’est pas une nouvelle banque de samples de ces produits. Les guitares restent nos modèles de cordes existants. Les paramètres disponibles, leurs formats et le DSP ne changent pas.
 
 ## Utilisation

@@ -1,5 +1,5 @@
 import {pluginBundle,pluginCategory,pluginSearchText} from './plugin-picker.js?v=0.15.11';
-import {PRESET_SOURCES,presetFolder} from './preset-folders.js';
+import {PRESET_SOURCES,presetFolder,presetFolderSearch} from './preset-folders.js';
 const normal=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 export const sidebarPath=(id,def)=>[pluginBundle(id,def),pluginCategory(id,def)];
 export const sidebarMatches=(query,...values)=>normal(query).trim().split(/\s+/).filter(Boolean).every(word=>normal(values.join(' ')).includes(word));
@@ -24,7 +24,7 @@ export function mountSidebarBrowser({instruments,effects,readPresets,onPreset,re
  function renderPresets(record,query){
   const {presets,kind,id,def}=record;presets.querySelectorAll(':scope > :not(summary)').forEach(n=>n.remove());
   const entries=readPresets(kind,id),sources=new Map(),groups=new Map();let matches=0;
-  for(const preset of entries){if(!sidebarMatches(query,record.queryText,preset.name,PRESET_SOURCES[preset.source],presetFolder(preset.name)))continue;matches++;
+  for(const preset of entries){if(!sidebarMatches(query,record.queryText,preset.name,PRESET_SOURCES[preset.source],presetFolderSearch(preset.name)))continue;matches++;
    const sourceLabel=PRESET_SOURCES[preset.source]||preset.source;
    if(!sources.has(sourceLabel)){const source=document.createElement('details');source.open=true;source.dataset.browserSource=preset.source;const title=document.createElement('summary');title.textContent=sourceLabel;source.append(title);presets.append(source);sources.set(sourceLabel,source);}
    const groupLabel=presetFolder(preset.name),key=sourceLabel+'/'+groupLabel;

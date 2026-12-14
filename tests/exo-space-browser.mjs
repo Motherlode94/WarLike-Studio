@@ -1,3 +1,4 @@
+import {producerEffectPresets,producerFactoryPresets} from '../dist/producer-banks.js';const PRODUCER_PRESETS={...producerFactoryPresets(),...producerEffectPresets()},extra=id=>(PRODUCER_PRESETS[id]||[]).length;
 import {resizeStudio} from './browser-viewport.mjs';
 import {chooseFolderPreset} from './preset-picker-helpers.mjs';
 import assert from 'node:assert/strict';import {mkdir} from 'node:fs/promises';import {chromium} from 'playwright';
@@ -15,7 +16,7 @@ await mkdir('artifacts/exo-space',{recursive:true});const browser=await chromium
  await page.screenshot({path:'artifacts/exo-space/track.png'});await page.locator('#pluginFloat [data-float-close]').click();
  await page.locator('#mixerView .mixer-master .insert-slot.empty [data-insert-slot]').first().click();await page.locator('#pickerBundle').selectOption('EXO');await page.locator('#pickerMode').selectOption('presets');await chooseFolderPreset(page.locator('[data-picker-preset="exospace"]').first());await page.locator('#modal').waitFor({state:'hidden'});
  const master=page.locator('#masteringView .exo-space-hardware');await master.waitFor();assert.equal(await master.locator('[data-master-param]').count(),10);
- assert.equal(await master.locator('.exo-space-presets optgroup[label="Usine"] option').count(),5);
+ assert.equal(await master.locator('.exo-space-presets optgroup[label="Usine"] option').count(),5+extra('exospace'));
  await master.locator('.exo-space-presets select').selectOption('1');await master.locator('.exo-space-presets input').fill('QA exo-space');await master.locator('[data-exo-space-save]').click();
  assert.ok((await master.locator('.exo-space-presets select').innerText()).includes('QA exo-space'));
  await page.screenshot({path:'artifacts/exo-space/master.png'});await resizeStudio(page,{width:390,height:844});await master.waitFor({state:'visible'});await master.scrollIntoViewIfNeeded();assert.ok((await master.boundingBox()).width<=390);await page.screenshot({path:'artifacts/exo-space/mobile.png'});assert.deepEqual(errors,[]);

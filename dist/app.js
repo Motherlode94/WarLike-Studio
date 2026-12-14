@@ -18,6 +18,9 @@ import {mountInstrumentFace,updateInstrumentFaces} from './instrument-faces.js';
 import {mountEffectFace,updateEffectFaces} from './effect-faces.js';
 import {INSTRU_PRESETS,INSTRU_CATEGORIES,findInstruPreset,instruValues,instruPhrase,applyInstruPreset} from './instru-presets.js';
 import {renderInstruBank} from './instru-bank-ui.js';
+import {producerMixId,findProducerBank} from './producer-banks.js';
+import {producerDrumClip} from './producer-grooves.js';
+import {PRODUCER_DEMOS,createProducerDemoSession} from './producer-demos.js';
 import {mountExpansionHardware,updateExpansionHardware} from './expansion-hardware.js';
 import {openInstrumentAudit} from './instrument-audit.js';
 import {fullSongBars} from './full-song.js';
@@ -168,7 +171,7 @@ let project=emptyProject(),assets=new Map(),selectedTrack=project.tracks[0].id,s
 // Fine hits (rolls) drawn at their real position inside the step, like FL Studio's piano-roll preview.
 const fineHitsIn=(clip,voice,step)=>(clip.hits||[]).filter(h=>h.voice===voice&&h.step>step&&h.step<step+1);
 let drumClickMode='step',drumRollType='r32',drumRollCurve='up';
-let history=[],future=[],saveTimer,recording=null,db=null,dragState=null,toastTimer,loaded=false,tuneBusy=false,micPreview=null,recordFinalizing=false,micPending=false,pluginWindow=null,bankState={tab:'sounds',filter:'all',search:''},backupAvailable=false;
+let history=[],future=[],saveTimer,recording=null,db=null,dragState=null,toastTimer,loaded=false,tuneBusy=false,micPreview=null,recordFinalizing=false,micPending=false,pluginWindow=null,bankState={tab:'sounds',filter:'all',search:'',producer:'all'},backupAvailable=false;
 let activeProjectId=null,projectIndex=[];
 let studioCloud=null,studioCloudIdentity=null;
 function updateCloudAccount(){const label=$('studioCloudAccount');if(label)label.textContent=studioCloudIdentity?'Compte cloud : '+(studioCloudIdentity.displayName||studioCloudIdentity.userId):'Cloud déconnecté · copie locale conservée';}
@@ -325,6 +328,33 @@ export async function launchPublicDemo(kind){
  finally{publicDemoOpening=false;document.querySelectorAll('[data-public-demo]').forEach(b=>b.disabled=false);}
 }
 
+// A producer bank's demo production: a complete instrumental opened as an independent local copy.
+// It is already arranged, mixed and mastered from the bank's own chains, so it skips the public-demo pipeline.
+export async function launchProducerDemo(code){
+ const config=Object.hasOwn(PRODUCER_DEMOS,code)?PRODUCER_DEMOS[code]:null;
+ if(!config){toast('Prod de démonstration inconnue.');return;}
+ if(publicDemoOpening)return;
+ if(recording||recordFinalizing||micPending){toast('Termine la prise avant d’ouvrir la démo.');return;}
+ publicDemoOpening=true;engine.stopPreview();
+ const buttons=()=>document.querySelectorAll('[data-public-demo],[data-producer-demo],[data-factory-project-open]');
+ buttons().forEach(b=>b.disabled=true);
+ try{
+  const demo=createProducerDemoSession(code);demo.publicDemo=true;
+  if(db){await createProjectLocal(demo.name,demo);engine.masterVolume=Number.isFinite(demo.masterVolume)?demo.masterVolume:0;save();}
+  else{
+   engine.pause();engine.resetSession();closeAllPluginWindows();project=demo;assets=new Map();activeProjectId=null;
+   selectedTrack=demo.tracks[0].id;selectedClip=demo.tracks[0].clips[0]?.id;engine.masterVolume=demo.masterVolume;
+   history=[];future=[];updateUndo();render();
+   toast('Démo temporaire : le stockage local est indisponible. Exporte ton projet pour le conserver.');
+  }
+  $('modal').close();setView('arrange');fitTimeline();
+  engine.seek(0);if(engine.loop)$('loop').click();updateTransport();
+  const time=Math.floor(config.seconds/60)+':'+String(config.seconds%60).padStart(2,'0');
+  toast('Prod '+config.label+' · '+demo.bars+' mesures · '+time+' · '+config.bpm+' BPM · '+config.key+'. Appuie sur Lecture.');
+ }catch(error){toast('Prod '+config.label+' indisponible : '+error.message);}
+ finally{publicDemoOpening=false;buttons().forEach(b=>b.disabled=false);}
+}
+
 async function launchFactoryProject(id){
  const template=SESSION_TEMPLATES.find(t=>t.id===id);if(!template||publicDemoOpening)return;
  if(recording||recordFinalizing||micPending)return toast('Termine la prise avant d’ouvrir une composition.');
@@ -348,7 +378,7 @@ function showProjectLibrary(){
  modal('Mes projets','<div class="project-home">'+info+create+library+'<div class="project-home-footer"><button class="outline-btn" id="libraryRecover">Récupérer l’ancienne session</button><button class="outline-btn" id="libraryImport">Importer des projets .chayah / ZIP</button></div><section class="project-home-section"><h3>WarLike Cloud (optionnel)</h3><p id="studioCloudAccount" role="status">'+esc(studioCloudIdentity?'Compte cloud : '+(studioCloudIdentity.displayName||studioCloudIdentity.userId):'Cloud déconnecté')+'</p><p class="modal-body-copy">Connexion sécurisée nécessaire. Les projets locaux ne sont jamais envoyés automatiquement sans association explicite.</p><div class="project-home-footer"><button class="outline-btn" id="studioCloudConnect">Associer mon compte</button><button class="outline-btn" id="studioCloudOpen">Mes projets cloud</button><button class="primary-btn" id="studioCloudSave">Synchroniser le projet ouvert</button><button class="outline-btn" id="studioCloudLogout">Déconnecter</button></div></section></div>','WARLIKE / PROJETS');
  const home=document.querySelector('.project-home');
  const [banner,demos,form,libraryPanel,footer,cloud]=Array.from(home.children);
- mountProjectCompositions(demos,{stop:()=>engine.stopPreview(),sync:syncSessionPreview,publicDemos:Object.entries(PUBLIC_DEMOS).map(([id,c])=>({id,label:c.label,name:c.name,bpm:c.bpm,description:c.description,group:c.vocal?'voices':c.beat?'beats':'short'}))});
+ mountProjectCompositions(demos,{stop:()=>engine.stopPreview(),sync:syncSessionPreview,publicDemos:Object.entries(PUBLIC_DEMOS).map(([id,c])=>({id,label:c.label,name:c.name,bpm:c.bpm,description:c.description,group:c.vocal?'voices':c.beat?'beats':'short'})),producerDemos:Object.entries(PRODUCER_DEMOS).map(([id,c])=>({id,...c}))});
  const tabs=document.createElement('nav');tabs.className='session-dashboard-tabs';tabs.setAttribute('aria-label','Sessions');
  const panels={create:[form,footer],open:[libraryPanel,banner],demos:[demos],cloud:[cloud]};
  const pager=document.createElement('div');pager.className='session-dashboard-pager';
@@ -960,7 +990,7 @@ function renderLibrary(){
   const choices=bankState.tab==='game'?Object.entries(GAME_SOUND_CATEGORIES):bankState.tab==='instru'?INSTRU_CATEGORIES.map(c=>[c,c]):['sounds','acoustic'].includes(bankState.tab)?Object.entries(bankState.tab==='acoustic'?ACOUSTIC_INSTRUMENTS:INSTRUMENTS).map(([id,d])=>[id,d.name]):bankState.tab==='effects'?Object.entries(EFFECTS).map(([id,d])=>[id,d.name]):bankState.tab==='packs'?Object.entries(EFFECT_PACKS).map(([id,p])=>[id,p.name]):bankState.tab==='grooves'?[...new Set(DRUM_GROOVES.map(g=>g.style))].map(s=>[s,s]):[];
   $('bankFilter').innerHTML='<option value="all">Tout afficher</option>'+choices.map(([id,name])=>`<option value="${esc(id)}" ${bankState.filter===id?'selected':''}>${esc(name)}</option>`).join('');$('bankFilter').disabled=!choices.length;renderContentCards();
 }
-function setBankTab(tab){engine.stopPreview();bankState.tab=tab;bankState.filter='all';bankState.search='';setView('library');}
+function setBankTab(tab){engine.stopPreview();bankState.tab=tab;bankState.filter='all';bankState.search='';bankState.producer='all';setView('library');}
 function renderPackCards(){
   const normal=value=>String(value).toLowerCase().normalize('NFD').replace(/\p{M}/gu,''),search=normal(bankState.search);
   const packs=Object.entries(EFFECT_PACKS).filter(([id,p])=>(bankState.filter==='all'||bankState.filter===id)&&normal(p.name+' '+p.description+' '+(p.instruments||[]).map(key=>INSTRUMENTS[key]?.name||key).join(' ')+' '+p.modules.map(key=>EFFECTS[key].name+' '+EFFECTS[key].subtitle+' '+FACTORY_PRESETS[key].map(p=>p.name).join(' ')).join(' ')).includes(search));
@@ -972,7 +1002,7 @@ function patternThumbnail(pattern){return `<svg class="groove-thumbnail" viewBox
 function renderContentCards(){
   $('contentCards').classList.toggle('instru-bank-grid',['instru','game'].includes(bankState.tab));
   if(bankState.tab==='game'){renderGameSoundBank({root:$('contentCards'),results:$('bankResults'),search:bankState.search,category:bankState.filter,onPreview:previewGameSound,onStop:()=>engine.stopPreview(),onAdd:addGameSound,onWav:id=>download(gameSoundWav(id),id+'.wav','audio/wav'),onPack:(query,category)=>download(gameSoundPack(query,category),'warlike-game-sounds.zip','application/zip')});return;}
-  if(bankState.tab==='instru'){renderInstruBank({root:$('contentCards'),results:$('bankResults'),search:bankState.search,category:bankState.filter,track:currentTrack(),onPreview:previewInstruSound,onStop:()=>engine.stopPreview(),onAdd:addInstruSound,onApply:applyInstruSound});return;}
+  if(bankState.tab==='instru'){renderInstruBank({root:$('contentCards'),results:$('bankResults'),search:bankState.search,category:bankState.filter,bank:bankState.producer,track:currentTrack(),onPreview:previewInstruSound,onStop:()=>engine.stopPreview(),onAdd:addInstruSound,onApply:applyInstruSound,onBank:code=>{engine.stopPreview();bankState.producer=bankState.producer===code?'all':code;renderContentCards();},onAddMixed:id=>addInstruSound(id,{mixed:true}),onMix:applyProducerMix,onMaster:applyProducerMaster,onKit:addProducerKit,onDemo:true,onTempo:bpm=>{setStartTempo(bpm);renderContentCards();},bpm:project.bpm});return;}
   $('contentCards').classList.toggle('pack-grid',bankState.tab==='packs');if(bankState.tab==='packs'){renderPackCards();return;}
   const normal=s=>String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu,''),search=normal(bankState.search);let items=[];
   if(['sounds','acoustic','effects'].includes(bankState.tab)){
@@ -1031,15 +1061,53 @@ async function previewInstruSound(id){
  const notes=instruPhrase(id),params=instruValues(id),sd=60/project.bpm/4;
  engine.capturePreview(()=>{const time=engine.ctx.currentTime+.03;for(const n of notes)engine.synth(engine.ctx,engine.previewOutput(preset.type),preset.type,n.midi,time+n.step*sd,n.len*sd,true,params,n.velocity*.65);});
 }
-function addInstruSound(id){
- const preset=findInstruPreset(id);if(!preset)return;engine.stopPreview();
+// Builds the track of an Instru sound: instrument settings, a two-bar clip and, on request, the producer bank's mix chain.
+function buildInstruTrack(id,{mixed=false}={}){
+ const preset=findInstruPreset(id);if(!preset)return null;
  const track=createContentTrack(preset.type);applyInstruPreset(track,id);track.name=preset.name;
  const start=Math.min(Math.max(0,project.bars-2),Math.floor(engine.getPosition()/16));
  const clip=createContentClip(preset.type,preset.name,start,2);clip.patternSteps=32;
- if(preset.type==='drums'){for(const key of Object.keys(clip.pattern))clip.pattern[key]=[...clip.pattern[key],...clip.pattern[key]];}
+ if(preset.type==='drums'){
+  // A producer kit plays its bank's own pattern and hi-hat rolls; other kits keep the stock groove.
+  const own=preset.bank?producerDrumClip(preset.bank):null;
+  if(own)Object.assign(clip,own);else for(const key of Object.keys(clip.pattern))clip.pattern[key]=[...clip.pattern[key],...clip.pattern[key]];
+ }
  else clip.notes=instruPhrase(id,{arpeggiate:false}).map(n=>({...n,id:uid()}));
  track.clips=[clip];track.volume=['Nappes & textures','Chœurs'].includes(preset.category)?-18:preset.category==='Basses'?-10:-12;
- insertContentTrack(track);
+ if(mixed&&preset.bank){const template=MIX_TEMPLATES.find(t=>t.id===producerMixId(preset.bank,preset.role));if(template)applyMixTemplate(track,template,{mode:'replace'});}
+ return track;
+}
+function addInstruSound(id,options){
+ engine.stopPreview();const track=buildInstruTrack(id,options);if(track)insertContentTrack(track);
+}
+// A whole producer bank: every sound as a mixed track with its own part of the bank's two-bar idea, in one undo step.
+function addProducerKit(code){
+ const bank=findProducerBank(code);if(!bank)return;
+ if(recording||recordFinalizing||micPending)return toast('Termine la prise avant d’ajouter des pistes.');
+ const ids=INSTRU_PRESETS.filter(p=>p.bank===code).map(p=>p.id);
+ if(project.tracks.length+ids.length>64)return toast('La session est limitée à 64 pistes : il en faut '+ids.length+' libres pour ce kit.');
+ engine.stopPreview();const tracks=ids.map(id=>buildInstruTrack(id,{mixed:true}));
+ // Parts that double another sound of the same role start a little lower, so the kit opens balanced rather than loud.
+ const seen=new Map();for(const [i,track] of tracks.entries()){const role=findInstruPreset(ids[i]).role,n=seen.get(role)||0;seen.set(role,n+1);if(n)track.volume-=3;}
+ checkpoint();project.tracks.push(...tracks);selectedTrack=tracks[0].id;selectedClip=tracks[0].clips[0]?.id;detail='plugins';changed(true);
+ toast('Kit '+bank.name+' : '+tracks.length+' pistes mixées ajoutées.');
+}
+// Producer banks: a role's chain replaces the selected track's inserts; the master chain replaces the session's Master chain.
+function applyProducerMix(id){
+ const template=MIX_TEMPLATES.find(t=>t.id===id&&t.bank),track=currentTrack();if(!template)return;
+ if(!track)return toast('Sélectionne une piste avant d’appliquer une chaîne de mix.');
+ if(recording||recordFinalizing||micPending)return toast('Termine la prise avant de changer les chaînes.');
+ if(track.frozenTrack)return toast('Piste gelée : dégèle-la avant de la modifier.');
+ if(!confirm('Remplacer les inserts de '+track.name+' par '+template.name+' ? Tu pourras utiliser Annuler.'))return;
+ try{const draft=structuredClone(track);applyMixTemplate(draft,template,{mode:'replace'});engine.stopPreview();checkpoint();track.inserts=draft.inserts;track.effects=draft.effects;changed(true);renderFloatingPlugin();toast(template.name+' appliqué à '+track.name+'.');}
+ catch(error){toast(error.message);}
+}
+function applyProducerMaster(id){
+ const template=MASTER_TEMPLATES.find(t=>t.id===id&&t.bank);if(!template)return;
+ if(recording||recordFinalizing||micPending)return toast('Termine la prise avant de changer les chaînes.');
+ if(!confirm('Remplacer la chaîne Master par '+template.name+' ? Tu pourras utiliser Annuler.'))return;
+ try{const draft={mastering:structuredClone(project.mastering)};applyMasterTemplate(draft,template);engine.stopPreview();checkpoint();project.mastering=draft.mastering;changed(true);renderMastering();toast(template.name+' appliqué à la chaîne Master.');}
+ catch(error){toast(error.message);}
 }
 function applyInstruSound(id){
  const preset=findInstruPreset(id),track=currentTrack();if(!preset||track?.type!==preset.type)return toast('Sélectionne une piste du même instrument ou ajoute une piste.');
@@ -1332,6 +1400,7 @@ $('help').onclick=helpModal;$('browsePlugins').onclick=openSuite;$('openBundle')
 $('projectMenuBtn').onclick=e=>{e.stopPropagation();$('projectMenu').hidden=!$('projectMenu').hidden;};
 document.addEventListener('click',e=>{if(!e.target.closest('.menu-anchor'))$('projectMenu').hidden=true;});
 document.addEventListener('click',event=>{const button=event.target.closest('[data-public-demo]');if(button)launchPublicDemo(button.dataset.publicDemo);});
+document.addEventListener('click',event=>{const button=event.target.closest('[data-producer-demo]');if(button)launchProducerDemo(button.dataset.producerDemo);});
 $('myProjects').onclick=()=>{showProjectLibrary();$('projectMenu').hidden=true;};$('saveProject').onclick=()=>{saveProject();$('projectMenu').hidden=true;};$('openProject').onclick=()=>{$('projectInput').click();$('projectMenu').hidden=true;};
 $('openReaper').onclick=()=>{$('reaperInput').click();$('projectMenu').hidden=true;};
 $('nativeChains').onclick=()=>{$('projectMenu').hidden=true;showNativeChains();};

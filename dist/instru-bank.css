@@ -19,3 +19,26 @@
 
 .game-bank-tools{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
 .game-bank-tools button{max-width:100%;white-space:normal}
+
+/* Producer-style banks: a wrapping row of toggle chips inside the intro panel. */
+.instru-bank-grid .instru-producer-banks{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.instru-bank-grid .instru-producer-banks strong{display:block;font-size:12px;color:var(--text);margin-bottom:8px}
+.instru-bank-grid .instru-producer-chips{display:flex;flex-wrap:wrap;gap:6px}
+.instru-bank-grid .instru-producer-chip{min-height:32px;padding:4px 11px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--text);font-size:12px;cursor:pointer}
+.instru-bank-grid .instru-producer-chip:hover{border-color:var(--text)}
+.instru-bank-grid .instru-producer-chip[aria-pressed=true]{background:var(--text);color:var(--panel);border-color:var(--text)}
+.instru-bank-grid .instru-producer-chip:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.instru-bank-grid .instru-producer-note{margin-top:10px}
+@media(max-width:600px){.instru-bank-grid .instru-producer-chip{min-height:44px}}
+
+/* A chosen bank's mix chains: role, insert order, apply. */
+.instru-bank-grid .instru-producer-mix{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.instru-bank-grid .instru-producer-mix ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.instru-bank-grid .instru-producer-mix li{display:grid;grid-template-columns:minmax(110px,150px) minmax(0,1fr) auto;align-items:center;gap:10px;font-size:12px;color:var(--text)}
+.instru-bank-grid .instru-producer-mix li span{color:var(--muted);overflow-wrap:anywhere}
+.instru-bank-grid .instru-producer-mix li button{min-height:32px;padding:4px 12px}
+@media(max-width:600px){.instru-bank-grid .instru-producer-mix li{grid-template-columns:minmax(0,1fr) auto}.instru-bank-grid .instru-producer-mix li span{grid-column:1/-1;grid-row:2}.instru-bank-grid .instru-producer-mix li button{min-height:44px}}
+
+/* Load the whole bank / set its tempo. */
+.instru-bank-grid .instru-producer-start{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0 12px}
+.instru-bank-grid .instru-producer-start span{font-size:12px;color:var(--muted)}
