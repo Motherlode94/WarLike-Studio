@@ -1,6 +1,8 @@
 import {INSTRUMENTS,pluginDefaults} from './plugins.js';
 import {exoArpeggiate} from './exo.js';
 import {HARDI_INSTRUMENT_PRESETS} from './hardi-suite.js';
+import {PRODUCER_BANKS,producerRole} from './producer-banks.js';
+import {producerPhrase} from './producer-grooves.js';
 // A separate, original sound collection. Factory preset indices and engines stay intact.
 const G='Guitares',K='Claviers & orgues',B='Basses',P='Mallets & cordes pincées',W='Cordes & vents',L='Leads & arpèges',T='Nappes & textures',D='Batteries & percussions',V='Chœurs';
 const banks={
@@ -124,14 +126,21 @@ for(const [id,category] of Object.entries(hardiGroups)){
  const def=HARDI_INSTRUMENT_PRESETS[id]||[];
  banks[id]=def.map(({name,values})=>[name,category,'HARDI · timbre expressif original et éditable.','Pop · R&B · Cinématique',values]);
 }
-export const INSTRU_PRESETS=Object.freeze(Object.entries(banks).flatMap(([type,rows])=>rows.map(([name,category,description,tags,values],index)=>Object.freeze({id:type+'-'+(index+1),type,name,category,description,tags,values:Object.freeze(values)}))));
+// Producer-style banks are appended after every earlier row of an engine, so existing ids keep their number.
+for(const bank of PRODUCER_BANKS)for(const patch of bank.patches)banks[patch.type].push([patch.name,patch.category,patch.description,bank.name+' · dans l’esprit de '+bank.model,{...patch.values},bank.code]);
+export const INSTRU_PRESETS=Object.freeze(Object.entries(banks).flatMap(([type,rows])=>rows.map(([name,category,description,tags,values,bank],index)=>Object.freeze({id:type+'-'+(index+1),type,name,category,description,tags,values:Object.freeze(values),...(bank?{bank,role:producerRole(category)}:{})}))));
 export const INSTRU_CATEGORIES=Object.freeze([...new Set(INSTRU_PRESETS.map(p=>p.category))]);
 const byId=new Map(INSTRU_PRESETS.map(p=>[p.id,p]));
 export const findInstruPreset=id=>byId.get(id)||null;
 export function instruValues(id){const preset=findInstruPreset(id);if(!preset)throw Error('Son Instru inconnu.');return {...pluginDefaults(preset.type).instrument,...preset.values};}
 export function applyInstruPreset(track,id){const preset=findInstruPreset(id);if(!preset||track?.type!==preset.type)throw Error('Sélectionne une piste '+(INSTRUMENTS[preset?.type]?.name||'compatible')+' ou ajoute une nouvelle piste.');track.instrument={...track.instrument,...instruValues(id)};return preset.name;}
+// Rank of a producer sound among its bank's pitched sounds of the same role: it selects the part the sound plays.
+// The bank's own order decides, so its first bass is the main 808 and its first melodic sound carries the motif.
+const producerRank=p=>PRODUCER_BANKS.find(b=>b.code===p.bank).patches.filter(x=>x.role===p.role&&x.type!=='drums').findIndex(x=>x.type===p.type&&x.name===p.name);
 export function instruPhrase(id,{arpeggiate=true}={}){
  const p=findInstruPreset(id);if(!p)throw Error('Son Instru inconnu.');
+ // Producer sounds play their bank's own two-bar idea (key, 808 line, motif) instead of the generic phrase.
+ if(p.bank&&p.type!=='drums')return producerPhrase(p.bank,p.role,producerRank(p));
  const bass=p.category===B,held=p.category===T||p.category===V,percussion=p.category===D;
  let notes=(bass?[36,36,43,39]:held?[57,60,64]:percussion?[60,64,67,60]:[60,64,67,72,67,64]).map((midi,i)=>({midi,step:held?0:i*(bass?4:2),len:held?12:percussion?.8:bass?2.8:1.5,velocity:held?.55:i%2?.6:.8}));
  if(p.type==='exo'&&arpeggiate)notes=exoArpeggiate(notes,32,instruValues(id));

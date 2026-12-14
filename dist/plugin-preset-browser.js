@@ -1,5 +1,5 @@
 import {findPluginControl} from './plugin-window-dom.js';
-import {PRESET_SOURCES,presetFolder,renderPresetFolders} from './preset-folders.js';
+import {PRESET_SOURCES,presetFolder,presetFolderSearch,renderPresetFolders} from './preset-folders.js';
 const views=new WeakMap();
 const normal=s=>String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
 
@@ -38,7 +38,7 @@ export function mountPluginPresetBrowser({root,bar,panel}){
  tools.append(search,source);browser.append(title,tools,count,results);bar.append(browser);
  const render=()=>{
   const words=normal(state.query).trim().split(/\s+/).filter(Boolean);
-  const filtered=entries.filter(e=>(state.source==='all'||e.preset.source===state.source)&&words.every(w=>normal(e.preset.name+' '+presetFolder(e.preset.name)+' '+PRESET_SOURCES[e.preset.source]).includes(w)));
+  const filtered=entries.filter(e=>(state.source==='all'||e.preset.source===state.source)&&words.every(w=>normal(e.preset.name+' '+presetFolderSearch(e.preset.name)+' '+PRESET_SOURCES[e.preset.source]).includes(w)));
   count.textContent=filtered.length+' / '+entries.length+' presets';
   renderPresetFolders(results,filtered,{expanded:state.expanded,searching:words.length>0,
    pathFor:e=>[PRESET_SOURCES[e.preset.source],presetFolder(e.preset.name)],

@@ -16,7 +16,7 @@ export function compositionGenre(style=''){
 export const COMPOSITION_GENRES=['Trap','R&B','Pop','Afro · Rumba','Rock','Autres'];
 const DEMO_GROUPS=[['voices','🎙 Avec voix','Morceaux complets avec voix humaines enregistrées, chaîne vocale WarLike modifiable.'],['beats','Beats','Instrumentaux complets, de l’intro à la fin, prêts à poser une voix.'],['short','Morceaux par genre','Un morceau complet par style, à ouvrir et à modifier.']];
 
-export function mountProjectCompositions(root,{stop,sync,publicDemos=[]}){
+export function mountProjectCompositions(root,{stop,sync,publicDemos=[],producerDemos=[]}){
  // One place for every demo: vocal demos and beats first, then the full compositions by genre.
  const sections=[];
  for(const [group,heading,hint] of DEMO_GROUPS){
@@ -27,6 +27,18 @@ export function mountProjectCompositions(root,{stop,sync,publicDemos=[]}){
   for(const d of items){
    const b=node('button',null,'project-demo-tile');b.type='button';b.dataset.publicDemo=d.id;b.setAttribute('aria-label','Ouvrir la démo '+d.label);
    b.append(node('strong',d.label),node('small',[d.bpm?d.bpm+' BPM':'',d.description||d.name||''].filter(Boolean).join(' · ')));
+   grid.append(b);
+  }
+  section.append(head,grid);sections.push(section);
+ }
+ if(producerDemos.length){
+  // Producer banks: one finished instrumental per bank, built from its sounds, mix chains and master.
+  const section=node('section',null,'project-demo-group');section.dataset.demoGroup='producers';
+  const head=node('div',null,'project-demo-group-head');head.append(node('h3','Prods par banque · '+producerDemos.length),node('small','Un instrumental complet par banque producteur : ses sons, ses chaînes de mix et son master, de l’intro à l’outro.'));
+  const grid=node('div',null,'project-demo-grid');
+  for(const d of producerDemos){
+   const b=node('button',null,'project-demo-tile');b.type='button';b.dataset.producerDemo=d.id;b.setAttribute('aria-label','Ouvrir la prod '+d.label);
+   b.append(node('strong',d.label),node('small',d.bpm+' BPM · '+Math.floor(d.seconds/60)+':'+String(d.seconds%60).padStart(2,'0')+' · '+d.description));
    grid.append(b);
   }
   section.append(head,grid);sections.push(section);

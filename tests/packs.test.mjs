@@ -1,3 +1,4 @@
+import {producerEffectPresets} from '../dist/producer-banks.js';const PRODUCER_FX=producerEffectPresets(),extra=id=>(PRODUCER_FX[id]||[]).length;
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EFFECT_PACKS,PACK_EFFECTS,gateControl,deessControl,gain,relayTimes,packTail} from '../dist/packs.js';
@@ -7,7 +8,7 @@ import {createFactorySession} from '../dist/content.js';
 test('original effect packs retain thirty processors and their complete presets',()=>{
   const originals=Object.values(EFFECT_PACKS).filter(pack=>pack.kind!== 'track' && pack.kind!== 'master' && !pack.modules.includes('voxshift') && !pack.name.startsWith('HARDI') && pack.name!=='ELIANA' && pack.name!=='FORGE');
   assert.equal(originals.length,14);assert.equal(Object.keys(PACK_EFFECTS).length,62);
-  for(const pack of originals)for(const id of pack.modules){assert.ok(PACK_EFFECTS[id]);assert.equal(FACTORY_PRESETS[id].length,['phase','ring'].includes(id)?10:5);for(const preset of FACTORY_PRESETS[id])for(const c of PACK_EFFECTS[id].controls)assert.ok(preset.values[c.key]>=c.min&&preset.values[c.key]<=c.max);}
+  for(const pack of originals)for(const id of pack.modules){assert.ok(PACK_EFFECTS[id]);assert.equal(FACTORY_PRESETS[id].length,(['phase','ring'].includes(id)?10:5)+extra(id));for(const preset of FACTORY_PRESETS[id])for(const c of PACK_EFFECTS[id].controls)assert.ok(preset.values[c.key]>=c.min&&preset.values[c.key]<=c.max);}
 });
 test('envelope curves stay bounded, preserve quiet sibilants and obey maximum attenuation',()=>{
   assert.equal(gateControl(0,36),gain(-36));assert.equal(gateControl(.5,36),1);assert.equal(gateControl(0,0),1);

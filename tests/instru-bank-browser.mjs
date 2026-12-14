@@ -5,6 +5,7 @@ import {emptyProject} from '../dist/audio.js';
 import {createContentTrack} from '../dist/content.js';
 import {placeInsert} from '../dist/plugins.js';
 import {INSTRU_PRESETS,instruValues} from '../dist/instru-presets.js';
+import {PRODUCER_BANKS} from '../dist/producer-banks.js';
 const folder='artifacts/instru-bank';await mkdir(folder,{recursive:true});
 const project=emptyProject(),track=createContentTrack('harp');track.id='harpqa';track.name='Harpe QA';track.volume=-12;
 track.clips=[{id:'harpnotes',name:'Phrase conservée',start:0,length:2,patternSteps:32,notes:[{id:'harpnote',midi:60,step:0,len:8,velocity:.7,muted:false}]}];placeInsert(track,0,'glue');track.effects.glue.threshold=-22;project.tracks=[track];project.name='Instru QA';
@@ -27,7 +28,30 @@ try{
  await page.locator('#redo').click();saved=await save();assert.deepEqual(saved.project.tracks[0].instrument,instruValues('harp-1'));
  await open();await page.locator('#bankSearch').fill('flûte');assert.equal(await page.locator('[data-instru-apply="flute-1"]').isDisabled(),true);
  await page.locator('[data-instru-add="flute-1"]').click();saved=await save();assert.equal(saved.project.tracks.length,2);assert.deepEqual(saved.project.tracks[1].instrument,instruValues('flute-1'));assert.equal(saved.project.tracks[1].clips[0].notes.length,6);
- await open();await page.locator('#bankSearch').fill('wl vanguard');assert.equal(await page.locator('.instru-sound-card').count(),12);assert.equal(await page.locator('#bankResults').textContent(),'12 / '+INSTRU_PRESETS.length+' sons');
+ const vanguard=INSTRU_PRESETS.filter(p=>p.type==='wlvirtual').length;
+ await open();await page.locator('#bankSearch').fill('wl vanguard');assert.equal(await page.locator('.instru-sound-card').count(),12);assert.equal(await page.locator('#bankResults').textContent(),vanguard+' / '+INSTRU_PRESETS.length+' sons');
+ // Producer-style banks: a chip narrows the list to one bank, combines with search, and toggles off.
+ await page.locator('#bankSearch').fill('');
+ assert.equal(await page.locator('[data-producer-bank]').count(),PRODUCER_BANKS.length+1);
+ assert.equal(await page.locator('[data-producer-bank="all"]').getAttribute('aria-pressed'),'true');
+ for(const bank of PRODUCER_BANKS){
+  await page.locator('[data-producer-bank="'+bank.code+'"]').click();
+  assert.equal(await page.locator('[data-producer-bank="'+bank.code+'"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#bankResults').textContent(),bank.patches.length+' / '+INSTRU_PRESETS.length+' sons');
+  assert.deepEqual((await page.locator('.instru-sound-card h3').allTextContents()).sort(),bank.patches.map(p=>p.name).sort());
+  assert.match(await page.locator('.instru-producer-note').first().textContent(),new RegExp('dans l’esprit de '+bank.model.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+ }
+ const noir=INSTRU_PRESETS.filter(p=>p.bank==='NOIR'),noirBass=noir.find(p=>p.type==='bass');
+ await page.locator('[data-producer-bank="NOIR"]').click();await page.locator('#bankSearch').fill('808');
+ assert.ok(await page.locator('[data-instru-preview="'+noirBass.id+'"]').count()===1&&await page.locator('.instru-sound-card').count()<noir.length);
+ await page.locator('[data-instru-preview="'+noirBass.id+'"]').click();await page.waitForFunction(()=>document.querySelector('.instru-bank-status').textContent.startsWith('Écoute ·'));
+ await page.getByRole('button',{name:'■ Arrêter l’écoute'}).click();
+ await page.locator('#bankSearch').fill('');await page.screenshot({path:folder+'/producer-desktop.png',fullPage:true});
+ await page.locator('[data-producer-bank="NOIR"]').click();assert.equal(await page.locator('#bankResults').textContent(),INSTRU_PRESETS.length+' / '+INSTRU_PRESETS.length+' sons');
+ await page.locator('[data-producer-bank="NOIR"]').click();await page.locator('[data-instru-add="'+noirBass.id+'"]').click();saved=await save();
+ assert.deepEqual(saved.project.tracks.at(-1).instrument,instruValues(noirBass.id));assert.equal(saved.project.tracks.at(-1).type,'bass');assert.ok(saved.project.tracks.at(-1).clips[0].notes.length>0);
+ await page.locator('#undo').click();
+ await open();await page.locator('#bankSearch').fill('wl vanguard');assert.equal(await page.locator('#bankResults').textContent(),vanguard+' / '+INSTRU_PRESETS.length+' sons');
  await page.locator('[data-instru-add="wlvirtual-1"]').click();saved=await save();assert.deepEqual(saved.project.tracks[2].instrument,instruValues('wlvirtual-1'));
  // All sound states survive the actual archive importer and a cold local reload.
  await page.locator('#projectInput').setInputFiles({name:'sounds.chayah',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(saved))});await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Projet importé et sauvegardé.');

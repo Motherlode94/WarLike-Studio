@@ -6,11 +6,12 @@ import {INSTRUMENTS,pluginDefaults,placeInsert} from '../dist/plugins.js';
 import {FACTORY_PRESETS} from '../dist/bundle.js';
 import {createContentTrack} from '../dist/content.js';
 
-test('Instru bank contains 152 original sounds on 41 engines and valid full parameter states',()=>{
- assert.equal(INSTRU_PRESETS.length,188);assert.equal(new Set(INSTRU_PRESETS.map(p=>p.id)).size,188);
+test('Instru bank contains 188 original sounds plus 180 producer-style sounds on 53 engines, with valid full parameter states',()=>{
+ const own=INSTRU_PRESETS.filter(p=>!p.bank);
+ assert.equal(own.length,188);assert.equal(INSTRU_PRESETS.length,368);assert.equal(new Set(INSTRU_PRESETS.map(p=>p.id)).size,368);
  assert.deepEqual(new Set(INSTRU_PRESETS.map(p=>p.type)),new Set(Object.keys(INSTRUMENTS).filter(t=>t!=='sampler')));
- assert.equal(INSTRU_PRESETS.filter(p=>p.type==='harp').length,8);assert.equal(INSTRU_PRESETS.filter(p=>p.type==='flute').length,8);
- assert.equal(INSTRU_PRESETS.filter(p=>p.type==='wlvirtual').length,12);assert.equal(INSTRU_PRESETS.filter(p=>p.category==='Guitares'&&p.type!=='strum').length,42);
+ assert.equal(own.filter(p=>p.type==='harp').length,8);assert.equal(own.filter(p=>p.type==='flute').length,8);
+ assert.equal(own.filter(p=>p.type==='wlvirtual').length,12);assert.equal(own.filter(p=>p.category==='Guitares'&&p.type!=='strum').length,42);
  assert.equal(INSTRU_CATEGORIES.length,9);
  for(const p of INSTRU_PRESETS){
   const def=INSTRUMENTS[p.type];assert.ok(p.description&&p.tags&&p.name);
@@ -47,9 +48,9 @@ test('sounds have distinct synthesis settings, not gain-only aliases, with playa
  assert.ok(instruPhrase('exo-3').length>10,'EXO arp must be expanded for the audition and score');
 });
 test('bank search handles accents, multiword queries, instrument names and categories',()=>{
- assert.equal(filterInstruPresets('flute').filter(p=>p.type==='flute').length,8);
- assert.equal(filterInstruPresets('harpe').filter(p=>p.type==='harp').length,8);
- assert.equal(filterInstruPresets('wl vanguard').length,12);
+ assert.equal(filterInstruPresets('flute').filter(p=>p.type==='flute'&&!p.bank).length,8);
+ assert.equal(filterInstruPresets('harpe').filter(p=>p.type==='harp'&&!p.bank).length,8);
+ assert.equal(filterInstruPresets('wl vanguard').filter(p=>!p.bank).length,12);
  assert.ok(filterInstruPresets('supersaw').length);assert.ok(filterInstruPresets('pluck').length);
  assert.ok(filterInstruPresets('','Guitares').every(p=>p.category==='Guitares'));assert.equal(filterInstruPresets('notexistingsound').length,0);
 });
