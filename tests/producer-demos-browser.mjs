@@ -2,11 +2,10 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
-import {PRODUCER_DEMOS,PRODUCER_DEMO_SECTIONS,createProducerDemoSession} from '../dist/producer-demos.js';
+import {PRODUCER_DEMOS,producerDemoSections,createProducerDemoSession} from '../dist/producer-demos.js';
 import {PRODUCER_BANKS} from '../dist/producer-banks.js';
 import {emptyProject} from '../dist/audio.js';
 const folder='artifacts/producer-demos';await mkdir(folder,{recursive:true});
-const hook=PRODUCER_DEMO_SECTIONS.find(s=>s.name==='REFRAIN 3');
 const browser=await chromium.launch({headless:true});const errors=[];
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}});page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
@@ -16,13 +15,15 @@ try{
  // PRODUCER_DEMO_APP=0 skips the application part.
  const listed=(process.env.PRODUCER_DEMO_CODES||'').split(',').filter(Boolean),only=listed.length?listed:null,selected=PRODUCER_BANKS.filter(b=>!only||only.includes(b.code));
  for(const bank of selected){
+  // the last refrain is the fullest section: the mix is measured there before its master
+  const hook=producerDemoSections(bank.code).filter(s=>s.kind==='REFRAIN').at(-1);
   const project=createProducerDemoSession(bank.code),unmastered={...structuredClone(project),mastering:{bypass:true}};
   const r=await page.evaluate(async({project,unmastered,hook,keep})=>{
    const {AudioEngine}=await import('./audio.js'),{encodeWav}=await import('./wav.js');
    const render=(p,options)=>new AudioEngine(()=>p,()=>new Map()).renderRange({project:p,assets:new Map(),sampleRate:44100,...options});
    const measure=(b,from=0,to=b.length)=>{let peak=0,energy=0;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=from;i<to;i++){const v=d[i];if(!Number.isFinite(v))throw Error('nonfinite signal');peak=Math.max(peak,Math.abs(v));energy+=v*v;}}return {peak,rms:Math.sqrt(energy/((to-from)*b.numberOfChannels))};};
    const started=performance.now(),full=await render(project,{startBar:0,endBar:project.bars,tail:true}),ms=Math.round(performance.now()-started);
-   const pre=await render(unmastered,{startBar:hook.start,endBar:hook.start+hook.length/2,tail:false});
+   const pre=await render(unmastered,{startBar:hook.start,endBar:hook.start+hook.length,tail:false});
    const perBar=240/project.bpm*44100,sections=project.sections.map(s=>({name:s.name,...measure(full,Math.floor(s.start*perBar),Math.min(full.length,Math.floor((s.start+s.length)*perBar)))}));
    let data=null;if(keep){const bytes=new Uint8Array(encodeWav(full,{bits:16}));let text='';for(let i=0;i<bytes.length;i+=32768)text+=String.fromCharCode(...bytes.subarray(i,i+32768));data=btoa(text);}
    return {seconds:full.length/44100,ms,full:measure(full),pre:measure(pre),sections,data};
@@ -40,7 +41,9 @@ try{
   assert.ok(r.preMasterPeakDb>=-9&&r.preMasterPeakDb<=-3,r.code+' reaches its master at '+r.preMasterPeakDb+' dBFS (expected −9…−3): adjust TRIM');
   assert.ok(r.peakDb<=-.9,r.code+' peaks at '+r.peakDb+' dBFS, above the −1 dB ceiling');
   for(const [name,level] of Object.entries(r.sections))assert.ok(level>-45,r.code+' '+name+' is silent ('+level+' dB)');
-  assert.ok(r.sections['REFRAIN 3']>r.sections['INTRO']&&r.sections['REFRAIN 3']>r.sections['PONT']&&r.sections['REFRAIN 1']>r.sections['OUTRO'],r.code+' hooks are not louder than intro, bridge and outro '+JSON.stringify(r.sections));
+  const form=producerDemoSections(r.code),hooks=form.filter(s=>s.kind==='REFRAIN');
+  for(const s of form)if(['INTRO','PONT','PRE','OUTRO'].includes(s.kind))assert.ok(r.sections[hooks.at(-1).name]>r.sections[s.name],r.code+' last refrain is not louder than '+s.name+' '+JSON.stringify(r.sections));
+  assert.ok(r.sections[hooks[0].name]>r.sections['OUTRO'],r.code+' first refrain is not louder than the outro');
  }
 
  // ----- application -----
@@ -59,7 +62,7 @@ try{
  let saved=await save(),expected=createProducerDemoSession('NOIR');
  assert.equal(saved.project.bpm,140);assert.equal(saved.project.bars,44);assert.equal(saved.project.tracks.length,expected.tracks.length);
  assert.deepEqual(saved.project.tracks.map(t=>[t.name,t.type,t.clips.length]),expected.tracks.map(t=>[t.name,t.type,t.clips.length]));
- assert.deepEqual(saved.project.sections.map(s=>s.name),PRODUCER_DEMO_SECTIONS.map(s=>s.name));
+ assert.deepEqual(saved.project.sections.map(s=>s.name),producerDemoSections('NOIR').map(s=>s.name));
  assert.deepEqual(saved.project.tracks.map(t=>t.volume),expected.tracks.map(t=>t.volume),'faders are opened as written');
  assert.deepEqual(saved.project.mastering.inserts.filter(Boolean),['vectoreq','circuitbus','vectorlimit']);
  await page.screenshot({path:folder+'/noir-arrangement.png'});
