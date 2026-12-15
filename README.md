@@ -1,3 +1,13 @@
+## 0.17.1 — Prods de démonstration : une forme et un arrangement par banque
+
+Les 20 prods de démonstration des banques producteurs ne suivent plus le même gabarit.
+
+- **Cinq formes** de 38 à 52 mesures : classique, refrain d’entrée avec deux couplets, longue intro avec une montée avant chaque refrain, forme courte couplet – refrain, grand pont avant le dernier refrain.
+- **Arrangement propre à chaque banque** : intro (motif, nappe seule ou batterie d’entrée), couplets (kit complet, demi-temps ou sans charley), arrêt de deux temps ou roulement de clap avant les refrains, charleys en doubles croches dans le dernier refrain, fin (note tenue, dernier coup ou nappe seule).
+- Les prods déjà ouvertes et enregistrées ne changent pas ; seules les nouvelles ouvertures prennent la nouvelle forme.
+
+Validation : `npm test` ; les 20 prods rendues en entier dans Chromium (toutes les sections audibles, dernier refrain le plus fort, sorties sous −1 dBFS). Le rendu musical reste à valider à l’écoute. [Tableau des arrangements](docs/producer-banks.md).
+
 ## 0.17.0 — Banques producteurs : chaînes vocales
 
 Chaque banque producteur a maintenant ses **trois chaînes vocales** — voix lead, backs et adlibs — soit 60 chaînes faites des processeurs vocaux WarLike (VOX CLEAN, VOX TUNE, SIBIL, VOX LEVEL, VOX WARM, VOX AIR EQ, VOX DOUBLER, ALTER ECHO, EXO SPACE…).
@@ -313,7 +323,7 @@ La branche `fix/project-library-isolation` introduit une bibliothèque de projet
 7. Exécuter `npm test`, `npm run check` et `npm run build`.
 
 
-Station de création musicale web de HardieBay. Version 0.17.0 : piano roll,
+Station de création musicale web de HardieBay. Version 0.17.1 : piano roll,
 Channel Rack et patterns liés, prises alternatives et comping, bus, envois,
 automation, analyse de loudness et exports multipistes.
 FL Studio guide la composition ; Pro Tools et Reaper guident les workflows
@@ -324,7 +334,7 @@ marque CHAYAH Suite et les projets existants restent compatibles.
 
 Une session vide et ses nouvelles pistes n’ont aucun effet inséré. Les modules
 se choisissent dans les inserts ; seules les sessions démo préparent une chaîne.
-Les sections numérotées décrivent l’historique ; les sections 0.17.0, 0.16.0 et 0.15.1 et les documents de synchronisation précisent les derniers changements et leurs limites.
+Les sections numérotées décrivent l’historique ; les sections 0.17.1, 0.17.0, 0.16.0 et 0.15.1 et les documents de synchronisation précisent les derniers changements et leurs limites.
 
 ## Créer un morceau
 

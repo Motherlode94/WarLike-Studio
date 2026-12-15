@@ -18,14 +18,38 @@ Chaque banque couvre toute la chaîne : **instruments** (8 à 10 sons sur au moi
 
 ## Prods de démonstration
 
-Chaque banque a sa **prod complète** : un instrumental de 44 mesures (1:06 à 1:55 selon le tempo) construit uniquement avec les sons, les phrases, le rythme, les chaînes de mix et le master de la banque.
+Chaque banque a sa **prod complète** : un instrumental de 38 à 52 mesures (0:59 à 1:53 selon la forme et le tempo), construit uniquement avec les sons, les phrases, le rythme, les chaînes de mix et le master de la banque.
 
 - **Ouvrir** : bouton **▶ Ouvrir la prod démo** dans le panneau de la banque, ou **Projet → Mes projets → Démos → Prods par banque** (20 tuiles). La prod s’ouvre comme un nouveau projet local indépendant ; le projet en cours reste dans Mes projets.
-- **Forme** : INTRO 4 · REFRAIN 1 8 · COUPLET 8 · REFRAIN 2 8 · PONT 4 · REFRAIN 3 8 · OUTRO 4. La batterie s’efface dans l’intro, le pont et l’outro ; la 808 entre au premier refrain ; chaque refrain ajoute des couches et le dernier est le plus plein.
-- **Écriture** : le motif se répond (une fin différente une fois sur deux), la 808 relance la section suivante par une note à l’octave, un roulement de clap termine chaque section rythmée, l’outro laisse sonner la dernière note.
+- **Cinq formes** : classique (refrain – couplet – refrain – pont – refrain), refrain d’entrée avec deux couplets, longue intro avec une montée avant chaque refrain, forme courte couplet – refrain, grand pont avant le dernier refrain.
+- **Arrangement par banque** : type d’intro, jeu du kit dans les couplets, arrêt de deux temps avant les refrains ou roulement de clap, charleys en doubles croches dans le dernier refrain, type de fin. Le tableau ci-dessous donne les choix de chaque banque.
+- **Constantes** : la 808 attend le premier couplet ou refrain, chaque refrain ajoute des couches et le dernier est le plus plein ; le motif se répond (une fin différente une fois sur deux) ; les montées font monter les claps jusqu’aux doubles croches.
 - **Mix** : chaque piste porte la chaîne de son rôle, les doublures sont écartées du centre, 808 et kit restent au centre ; trois pistes audio vides (lead, backs, adlibs) portent déjà les chaînes vocales de la banque et attendent une voix.
-- **Niveaux** : chaque mix arrive au master entre −7,3 et −5,8 dBFS et sort sous −1 dBFS (mesuré sur le rendu complet des 20 prods).
+- **Niveaux** : chaque mix arrive au master entre −6,7 et −5,3 dBFS et sort sous −1 dBFS (mesuré sur le rendu complet des 20 prods).
 - Ces prods sont écrites pour ce catalogue : aucune mélodie, aucun rythme ni aucun arrangement d’un morceau existant n’est repris.
+
+| Banque | Mesures · durée | Forme | Intro | Couplets | Avant le refrain | Dernier refrain | Fin |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Noir Atlanta | 44 · 1:15 | refrain – couplet – refrain – pont – refrain | motif et nappe, charleys sur les deux dernières mesures | kit complet | arrêt de deux temps | inchangé | dernière note tenue |
+| Gang 808 | 46 · 1:14 | refrain d’entrée, deux couplets | charleys et percussions dès la première mesure | kit complet | arrêt de deux temps | charleys en doubles croches | un dernier coup |
+| South Side | 44 · 1:13 | refrain – couplet – refrain – pont – refrain | nappe seule, le motif entre à mi-chemin | demi-temps (charleys sur les temps) | arrêt de deux temps | inchangé | un dernier coup |
+| Mélodie AP | 52 · 1:23 | longue intro, couplets et montées avant chaque refrain | motif et nappe, charleys sur les deux dernières mesures | kit complet | roulement de clap | charleys en doubles croches | dernière note tenue |
+| Brass Riot | 46 · 1:19 | refrain d’entrée, deux couplets | charleys et percussions dès la première mesure | kit complet | arrêt de deux temps | charleys en doubles croches | un dernier coup |
+| Church Trap | 38 · 1:08 | forme courte couplet – refrain | motif et nappe, charleys sur les deux dernières mesures | kit complet | roulement de clap | inchangé | dernière note tenue |
+| Bubble Arcade | 38 · 0:59 | forme courte couplet – refrain | motif et nappe, charleys sur les deux dernières mesures | sans charley (rim et percussions) | roulement de clap | charleys en doubles croches | la nappe reste seule |
+| Wave Guitar | 52 · 1:35 | longue intro, couplets et montées avant chaque refrain | nappe seule, le motif entre à mi-chemin | demi-temps (charleys sur les temps) | roulement de clap | inchangé | la nappe reste seule |
+| North Ice | 48 · 1:18 | grand pont avant le dernier refrain | motif et nappe, charleys sur les deux dernières mesures | kit complet | arrêt de deux temps | charleys en doubles croches | dernière note tenue |
+| Memphis Bounce | 46 · 1:09 | refrain d’entrée, deux couplets | charleys et percussions dès la première mesure | kit complet | arrêt de deux temps | inchangé | un dernier coup |
+| Stadium Trap | 52 · 1:30 | longue intro, couplets et montées avant chaque refrain | nappe seule, le motif entre à mi-chemin | kit complet | arrêt de deux temps | charleys en doubles croches | dernière note tenue |
+| Crash Space | 48 · 1:21 | grand pont avant le dernier refrain | nappe seule, le motif entre à mi-chemin | demi-temps (charleys sur les temps) | roulement de clap | inchangé | la nappe reste seule |
+| Silk Trap | 52 · 1:38 | longue intro, couplets et montées avant chaque refrain | motif et nappe, charleys sur les deux dernières mesures | demi-temps (charleys sur les temps) | roulement de clap | inchangé | la nappe reste seule |
+| Emo Net | 48 · 1:12 | grand pont avant le dernier refrain | motif et nappe, charleys sur les deux dernières mesures | kit complet | arrêt de deux temps | charleys en doubles croches | dernière note tenue |
+| Bounce NOLA | 38 · 1:35 | forme courte couplet – refrain | charleys et percussions dès la première mesure | kit complet | roulement de clap | inchangé | un dernier coup |
+| Ratchet West | 46 · 1:53 | refrain d’entrée, deux couplets | charleys et percussions dès la première mesure | sans charley (rim et percussions) | roulement de clap | inchangé | un dernier coup |
+| Slide Drill | 44 · 1:14 | refrain – couplet – refrain – pont – refrain | nappe seule, le motif entre à mi-chemin | kit complet | arrêt de deux temps | charleys en doubles croches | un dernier coup |
+| Coast G | 38 · 1:39 | forme courte couplet – refrain | charleys et percussions dès la première mesure | kit complet | roulement de clap | inchangé | dernière note tenue |
+| Stutter Lab | 48 · 1:51 | grand pont avant le dernier refrain | charleys et percussions dès la première mesure | sans charley (rim et percussions) | arrêt de deux temps | inchangé | un dernier coup |
+| Sparse Funk | 38 · 1:31 | forme courte couplet – refrain | charleys et percussions dès la première mesure | sans charley (rim et percussions) | roulement de clap | inchangé | un dernier coup |
 
 ## Chaînes vocales
 
