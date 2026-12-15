@@ -1,3 +1,17 @@
+## 0.16.0 — Banques producteurs : sons, mix, master et prods de démonstration
+
+**Bibliothèque → Instru → Banques producteurs** réunit 20 banques qui vont de l’instrument au master. Chacune suit une direction musicale (« dans l’esprit de » Metro Boomin, 808 Mafia, Southside, CashMoneyAP, Lex Luger, Zaytoven, Pi’erre Bourne, Wheezy, Murda Beatz, Tay Keith, Mike WiLL Made-It, TM88, London on da Track, Nick Mira, Mannie Fresh, DJ Mustard, 808Melo · AXL Beats, Dr. Dre, Timbaland, The Neptunes) et porte un nom WarLike.
+
+- **180 sons** sur 45 instruments, avec un kit PULSE par banque. Chaque banque joue sa propre idée : tempo, tonalité, ligne de 808, motif et rythme avec roulements de charley.
+- **80 chaînes de mix** (808 & basses, mélodies, nappes & cordes, batterie) et **20 chaînes master**, aussi disponibles dans les Templates Mix / Master, les WAR STUDIORACKS et comme presets d’usine des 30 plugins de mix concernés.
+- **Dans le panneau d’une banque** : « + Piste mixée », « + Charger le kit » (tous les sons sur des pistes mixées, une seule annulation), « Régler le tempo », chaînes par rôle et master.
+- **20 prods de démonstration** de 44 mesures, de l’intro à l’outro : **Projet → Mes projets → Démos → Prods par banque**, ou « ▶ Ouvrir la prod démo » dans le panneau d’une banque.
+- Dans chaque navigateur de presets, les sons et réglages sont rangés sous **Usine → Producteurs · _nom de la banque_** ; le nom d’un producteur dans la recherche retrouve sa banque.
+
+Ce sont des réglages et des phrases originaux pour les moteurs et processeurs WarLike existants : aucun sample, kit, boucle, mélodie ou preset d’un tiers, et les noms cités n’impliquent aucune approbation. Les presets sont ajoutés en fin de banques : les index existants ne changent pas et les projets enregistrés se rechargent à l’identique. Aucun changement de DSP. Le catalogue passe à 1 276 presets d’usine et la banque Instru à 368 sons.
+
+Validation : `npm test`, `npm run check`, `npm run build` ; rendu réel dans Chromium des 80 chaînes, des 20 masters, des 20 kits et des 20 prods complètes (ni silence ni écrêtage, sorties sous −1 dBFS). L’adéquation de chaque son, phrase et chaîne à son style reste à valider à l’écoute. [Banques, chaînes, prods et limites](docs/producer-banks.md).
+
 ## Jeu MIDI et retour casque direct
 
 Notes tenues au clavier et dans le Piano Roll, relâchement par touche et pédale sustain ; le retour casque rejoint directement la sortie d’écoute pour éviter les délais des inserts, bus et Master. Les libellés et accès aux presets du mixeur suivent les thèmes. [Fonctionnement, validation et limites](docs/live-session-playability.md).
@@ -287,7 +301,7 @@ La branche `fix/project-library-isolation` introduit une bibliothèque de projet
 7. Exécuter `npm test`, `npm run check` et `npm run build`.
 
 
-Station de création musicale web de HardieBay. Version 0.15.1 : piano roll,
+Station de création musicale web de HardieBay. Version 0.16.0 : piano roll,
 Channel Rack et patterns liés, prises alternatives et comping, bus, envois,
 automation, analyse de loudness et exports multipistes.
 FL Studio guide la composition ; Pro Tools et Reaper guident les workflows
@@ -298,7 +312,7 @@ marque CHAYAH Suite et les projets existants restent compatibles.
 
 Une session vide et ses nouvelles pistes n’ont aucun effet inséré. Les modules
 se choisissent dans les inserts ; seules les sessions démo préparent une chaîne.
-Les sections numérotées décrivent l’historique ; la section 0.15.1 et les documents de synchronisation précisent les derniers changements et leurs limites.
+Les sections numérotées décrivent l’historique ; les sections 0.16.0 et 0.15.1 et les documents de synchronisation précisent les derniers changements et leurs limites.
 
 ## Créer un morceau
 
