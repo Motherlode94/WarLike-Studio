@@ -14,7 +14,7 @@ try{
  const report=[],listen=[];
  // Full renders run close to real time: PRODUCER_DEMO_CODES=NOIR,GANG limits a run to some productions,
  // PRODUCER_DEMO_APP=0 skips the application part.
- const only=process.env.PRODUCER_DEMO_CODES?.split(',').filter(Boolean),selected=PRODUCER_BANKS.filter(b=>!only||only.includes(b.code));
+ const listed=(process.env.PRODUCER_DEMO_CODES||'').split(',').filter(Boolean),only=listed.length?listed:null,selected=PRODUCER_BANKS.filter(b=>!only||only.includes(b.code));
  for(const bank of selected){
   const project=createProducerDemoSession(bank.code),unmastered={...structuredClone(project),mastering:{bypass:true}};
   const r=await page.evaluate(async({project,unmastered,hook,keep})=>{

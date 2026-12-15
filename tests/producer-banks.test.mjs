@@ -160,7 +160,8 @@ test('chains are listed as Mix and Master templates under one genre and apply as
  }
  assert.equal(new Set(MIX_TEMPLATES.map(t=>t.id)).size,MIX_TEMPLATES.length);assert.equal(new Set(MASTER_TEMPLATES.map(t=>t.id)).size,MASTER_TEMPLATES.length);
  const search=q=>MIX_TEMPLATES.filter(t=>[t.name,t.genre,t.category,t.description].join(' ').toLocaleLowerCase().includes(q));
- assert.equal(search('metro boomin').length,4);assert.equal(search('808 mafia').length,4);
+ // four instrument chains and three vocal chains per bank
+ assert.equal(search('metro boomin').length,7);assert.equal(search('808 mafia').length,7);
 });
 
 test('WAR racks offer the chains with the right source: 808 for bass, drums for kits, never for buses or vocals',()=>{

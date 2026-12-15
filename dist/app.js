@@ -1093,13 +1093,18 @@ function addProducerKit(code){
  toast('Kit '+bank.name+' : '+tracks.length+' pistes mixées ajoutées.');
 }
 // Producer banks: a role's chain replaces the selected track's inserts; the master chain replaces the session's Master chain.
-function applyProducerMix(id){
+async function applyProducerMix(id){
  const template=MIX_TEMPLATES.find(t=>t.id===id&&t.bank),track=currentTrack();if(!template)return;
+ if(String(template.role).startsWith('vox-')&&track&&track.type!=='audio')return toast('Les chaînes vocales s’appliquent à une piste audio.');
  if(!track)return toast('Sélectionne une piste avant d’appliquer une chaîne de mix.');
  if(recording||recordFinalizing||micPending)return toast('Termine la prise avant de changer les chaînes.');
  if(track.frozenTrack)return toast('Piste gelée : dégèle-la avant de la modifier.');
  if(!confirm('Remplacer les inserts de '+track.name+' par '+template.name+' ? Tu pourras utiliser Annuler.'))return;
- try{const draft=structuredClone(track);applyMixTemplate(draft,template,{mode:'replace'});engine.stopPreview();checkpoint();track.inserts=draft.inserts;track.effects=draft.effects;changed(true);renderFloatingPlugin();toast(template.name+' appliqué à '+track.name+'.');}
+ try{
+  // VOX TUNE needs the audio engine (its pitch worklet) before it joins a chain, as when it is inserted by hand
+  if(template.stages.some(stage=>stage.id==='voxtune'))await engine.init();
+  if(!project.tracks.includes(track))return;
+  const draft=structuredClone(track);applyMixTemplate(draft,template,{mode:'replace'});engine.stopPreview();checkpoint();track.inserts=draft.inserts;track.effects=draft.effects;changed(true);renderFloatingPlugin();toast(template.name+' appliqué à '+track.name+'.');}
  catch(error){toast(error.message);}
 }
 function applyProducerMaster(id){

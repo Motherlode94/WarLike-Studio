@@ -4,6 +4,7 @@ import {EFFECTS,ensurePlugins,placeInsert,INSERT_COUNT,effectType} from './plugi
 import {MASTER_PRESETS,MASTER_MODULES,masteringSettings} from './mastering.js?v=0.15.12';
 import {REAL_VOCAL_PRESETS,REAL_MASTER_PRESETS} from './real-presets.js';
 import {PRODUCER_MIX_TEMPLATES,PRODUCER_MASTER_TEMPLATES,PRODUCER_GENRE} from './producer-banks.js';
+import {PRODUCER_VOCAL_TEMPLATES} from './producer-vocals.js';
 
 const template=(id,name,genre,category,description,stages)=>({id,name,genre,category,description,stages:stages.map(([effect,values])=>({id:effect,values}))});
 const additions=[
@@ -27,7 +28,7 @@ export const MIX_TEMPLATES=Object.freeze([
  ...Object.entries(STUDIORACK_MIX_PRESETS).filter(([,p])=>p.category!=='Master').map(([id,p])=>({
   id,name:p.name,genre:genreFor(p.category),category:p.category,description:p.description,
   stages:p.stages.map(s=>({id:s.id,values:{...s.values}}))
- })),...additions,...GENRE_INSTRUMENT_TEMPLATES,...REAL_VOCAL_PRESETS,...PRODUCER_MIX_TEMPLATES
+ })),...additions,...GENRE_INSTRUMENT_TEMPLATES,...REAL_VOCAL_PRESETS,...PRODUCER_MIX_TEMPLATES,...PRODUCER_VOCAL_TEMPLATES
 ]);
 export const MASTER_TEMPLATES=Object.freeze([
  ...MASTER_PRESETS.filter(p=>p.name!=='Départ neutre').map((p,i)=>({
