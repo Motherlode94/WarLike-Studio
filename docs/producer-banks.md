@@ -1,4 +1,4 @@
-# Banques producteurs — 20 banques, 180 sons, 80 chaînes de mix, 20 masters, 20 kits jouables et 20 prods de démonstration
+# Banques producteurs — 20 banques, 180 sons, 80 chaînes de mix, 60 chaînes vocales, 20 masters, 20 kits jouables et 20 prods de démonstration
 
 Chaque banque couvre toute la chaîne : **instruments** (8 à 10 sons sur au moins six moteurs WarLike, dont un kit PULSE), **jeu** (tempo, tonalité, ligne de 808, motif et rythme propres à la banque), **plugins de mix** (une chaîne d’inserts par rôle) et **master**.
 
@@ -12,7 +12,7 @@ Chaque banque couvre toute la chaîne : **instruments** (8 à 10 sons sur au moi
 - **▶ Écouter** et **+ Ajouter piste** : les sons d’une banque jouent sa phrase (tonalité, 808, motif) au lieu de la phrase générique ; le kit joue le rythme de la banque, roulements de charley compris.
 - **+ Piste mixée** : ajoute la piste avec le son et la chaîne de mix de son rôle. **+ Ajouter piste** n’ajoute pas de chaîne.
 - **Mix → Appliquer** : remplace les inserts de la piste sélectionnée par la chaîne du rôle ; **Master → Appliquer** remplace la chaîne Master de la session. Confirmation demandée, Annuler disponible ; clips, instrument, fader et routage ne changent pas.
-- **Templates Mix / Templates Master** et **WAR STUDIORACKS** : genre « Producteurs » (80 chaînes de piste, 20 masters).
+- **Templates Mix / Templates Master** et **WAR STUDIORACKS** : genre « Producteurs » (80 chaînes d’instruments, 60 chaînes vocales, 20 masters).
 - **Dans chaque plugin** (instrument ou effet) : presets d’usine sous **Usine → Producteurs · _nom de la banque_**. Chaque étage d’une chaîne est aussi un preset du plugin concerné (« NOIR / 808 », « NOIR / Melody », « NOIR / Atmosphere », « NOIR / Drums », « NOIR / Master »).
 - **Recherche** : le nom d’un producteur (« metro », « southside », « 808 mafia »…) retrouve sa banque dans la banque Instru, le sélecteur de plugins, le navigateur latéral et les templates.
 
@@ -23,9 +23,44 @@ Chaque banque a sa **prod complète** : un instrumental de 44 mesures (1:06 à 1
 - **Ouvrir** : bouton **▶ Ouvrir la prod démo** dans le panneau de la banque, ou **Projet → Mes projets → Démos → Prods par banque** (20 tuiles). La prod s’ouvre comme un nouveau projet local indépendant ; le projet en cours reste dans Mes projets.
 - **Forme** : INTRO 4 · REFRAIN 1 8 · COUPLET 8 · REFRAIN 2 8 · PONT 4 · REFRAIN 3 8 · OUTRO 4. La batterie s’efface dans l’intro, le pont et l’outro ; la 808 entre au premier refrain ; chaque refrain ajoute des couches et le dernier est le plus plein.
 - **Écriture** : le motif se répond (une fin différente une fois sur deux), la 808 relance la section suivante par une note à l’octave, un roulement de clap termine chaque section rythmée, l’outro laisse sonner la dernière note.
-- **Mix** : chaque piste porte la chaîne de son rôle, les doublures sont écartées du centre, 808 et kit restent au centre ; trois pistes audio vides (lead, backs, adlibs) attendent une voix.
+- **Mix** : chaque piste porte la chaîne de son rôle, les doublures sont écartées du centre, 808 et kit restent au centre ; trois pistes audio vides (lead, backs, adlibs) portent déjà les chaînes vocales de la banque et attendent une voix.
 - **Niveaux** : chaque mix arrive au master entre −7,3 et −5,8 dBFS et sort sous −1 dBFS (mesuré sur le rendu complet des 20 prods).
 - Ces prods sont écrites pour ce catalogue : aucune mélodie, aucun rythme ni aucun arrangement d’un morceau existant n’est repris.
+
+## Chaînes vocales
+
+Chaque banque a trois chaînes vocales, à appliquer sur une **piste audio** depuis le panneau de la banque (lignes « Voix lead », « Backs », « Adlibs »), les Templates Mix ou les WAR STUDIORACKS. Les prods de démonstration les portent déjà sur leurs trois pistes vocales vides.
+
+- **Voix lead** : VOX CLEAN → VOX TUNE → SIBIL → VOX LEVEL → VOX WARM → VOX AIR EQ → ALTER ECHO → EXO SPACE. Nettoyage, VOX TUNE, dé-esseur, niveau, chaleur, air, écho et espace.
+- **Backs** : VOX CLEAN → VOX TUNE → VECTOR COMP → VOX DOUBLER → VOX AIR EQ → EXO SPACE. Accord plus serré, compression, doublage large et réverbération plus longue, en retrait du lead.
+- **Adlibs** : VOX CLEAN → VOX TUNE → VECTOR COMP → couleur d’adlib → ALTER ECHO → EXO SPACE. Accord immédiat, compression ferme, couleur d’effet, écho plus présent.
+
+VOX TUNE est réglé sur la tonalité de la banque : gamme mineure ou majeure, chromatique pour les banques modales (phrygien, dorien) ou en mineur harmonique, pour ne tirer aucune note de la gamme. La couleur d’adlib change selon la banque.
+
+| Banque | VOX TUNE | Vitesse lead | Couleur des adlibs |
+| --- | --- | ---: | --- |
+| Noir Atlanta | Sol mineur | 12 ms · accord rapide | octave grave |
+| Gang 808 | chromatique | 8 ms · accord rapide | bande téléphone |
+| South Side | Fa♯ mineur | 15 ms · accord rapide | octave grave |
+| Mélodie AP | La mineur | 0 ms · accord immédiat, effet assumé | doublage large |
+| Brass Riot | chromatique | 10 ms · accord rapide | bande téléphone |
+| Church Trap | Si♭ mineur | 20 ms · accord rapide | doublage large |
+| Bubble Arcade | Do majeur | 0 ms · accord immédiat, effet assumé | formant aigu |
+| Wave Guitar | Si mineur | 5 ms · accord immédiat, effet assumé | doublage large |
+| North Ice | La♭ mineur | 6 ms · accord immédiat, effet assumé | formant aigu |
+| Memphis Bounce | Fa♯ mineur | 25 ms · accord rapide | bande téléphone |
+| Stadium Trap | Sol mineur | 4 ms · accord immédiat, effet assumé | doublage large |
+| Crash Space | chromatique | 3 ms · accord immédiat, effet assumé | formant grave |
+| Silk Trap | chromatique | 30 ms · accord rapide | doublage large |
+| Emo Net | Mi mineur | 2 ms · accord immédiat, effet assumé | grain lo-fi |
+| Bounce NOLA | Do mineur | 60 ms · accord discret | bande téléphone |
+| Ratchet West | Sol mineur | 35 ms · accord discret | doublage large |
+| Slide Drill | chromatique | 14 ms · accord rapide | octave grave |
+| Coast G | La mineur | 80 ms · accord discret | bande téléphone |
+| Stutter Lab | chromatique | 45 ms · accord discret | formant grave |
+| Sparse Funk | chromatique | 70 ms · accord discret | formant aigu |
+
+Les backs perdent environ 4 dB par rapport à la prise et les adlibs de 0 à 7 dB (mesuré sur un signal de type voix). Ces chaînes n’ont pas été essayées sur de vraies prises : seuils du dé-esseur et de VOX LEVEL, vitesse d’accord et dosage des effets sont à ajuster à la voix. Contrairement aux chaînes d’instruments, leurs étages ne sont pas ajoutés comme presets d’usine des plugins vocaux.
 
 ## Rôles
 
@@ -471,6 +506,6 @@ Mix :
 - Sons et presets sont ajoutés **à la fin** des banques d’usine et de la banque Instru : les index et identifiants existants ne changent pas, les projets enregistrés se rechargent à l’identique.
 - Catalogue : 1276 presets d’usine (795 auparavant) — 180 sons d’instruments et 301 presets répartis sur 30 plugins de mix ; banque Instru : 368 sons (188 auparavant).
 - Aucun changement de DSP ; seuls des instruments et processeurs existants sont utilisés.
-- `tests/producer-banks.test.mjs` : plages, pas de réglage, unicité, classement, application des chaînes, phrases et rythmes. `tests/producer-mix-browser.mjs` : rendu réel des 80 chaînes, des 20 masters et des 20 kits complets (ni silence ni écrêtage, sorties sous −1 dBFS), panneau Mix, piste mixée, tempo, chargement du kit, annulation, mobile. `tests/instru-bank-browser.mjs` : rendu de tous les sons de la banque Instru. `tests/producer-demos.test.mjs` et `tests/producer-demos-browser.mjs` : forme, parties et rendu complet des 20 prods (proche du temps réel ; `PRODUCER_DEMO_CODES=NOIR,GANG` limite un passage à quelques prods).
+- `tests/producer-banks.test.mjs` : plages, pas de réglage, unicité, classement, application des chaînes, phrases et rythmes. `tests/producer-mix-browser.mjs` : rendu réel des 80 chaînes, des 20 masters et des 20 kits complets (ni silence ni écrêtage, sorties sous −1 dBFS), panneau Mix, piste mixée, tempo, chargement du kit, annulation, mobile. `tests/instru-bank-browser.mjs` : rendu de tous les sons de la banque Instru. `tests/producer-vocals.test.mjs` et `tests/producer-vocals-browser.mjs` : chaînes vocales et rendu sur un signal de type voix. `tests/producer-demos.test.mjs` et `tests/producer-demos-browser.mjs` : forme, parties et rendu complet des 20 prods (proche du temps réel ; `PRODUCER_DEMO_CODES=NOIR,GANG` limite un passage à quelques prods).
 - Les kits chargés gardent de la marge : crêtes entre −16,5 et −8,8 dBFS avant le master sur les deux mesures rendues.
 - L’adéquation de chaque son, phrase et chaîne à son style reste à valider à l’écoute. Ce sont des points de départ : seuil des compresseurs et niveau d’écrêtage dépendent du niveau de la piste.

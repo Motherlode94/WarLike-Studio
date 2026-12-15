@@ -82,8 +82,8 @@ try{
  const noir=PRODUCER_BANKS.find(b=>b.code==='NOIR'),bass=INSTRU_PRESETS.find(p=>p.bank==='NOIR'&&p.type==='bass');
  await open();assert.equal(await page.locator('.instru-producer-mix').count(),0,'no mix panel before a bank is chosen');
  await page.locator('[data-producer-bank="NOIR"]').click();
- assert.equal(await page.locator('[data-producer-mix]').count(),5);
- assert.deepEqual(await page.locator('.instru-producer-mix li b').allTextContents(),[...Object.values(PRODUCER_ROLES).map(r=>r.label),'Master']);
+ assert.equal(await page.locator('[data-producer-mix]').count(),8);
+ assert.deepEqual(await page.locator('.instru-producer-mix li b').allTextContents(),[...Object.values(PRODUCER_ROLES).map(r=>r.label),'Voix lead','Backs','Adlibs','Master']);
  assert.equal(await page.locator('.instru-producer-mix li span').first().textContent(),'FORGE LOW → FORGE CLIP → CIRCUIT EQ');
  assert.equal(await page.locator('[data-instru-add-mixed]').count(),noir.patches.length);
  for(const card of await page.locator('.instru-sound-card').all())assert.ok(await card.evaluate(n=>n.scrollHeight<=n.clientHeight+2),'card shows its four actions');

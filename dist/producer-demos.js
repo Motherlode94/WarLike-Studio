@@ -7,6 +7,7 @@ import {DSP_REVISION} from './filter-q.js';
 import {INSTRU_PRESETS,applyInstruPreset} from './instru-presets.js';
 import {PRODUCER_BANKS,findProducerBank,producerMixId,producerMasterId} from './producer-banks.js';
 import {producerGroove,producerPhrase,producerDrumClip} from './producer-grooves.js';
+import {PRODUCER_VOCAL_ROLES,producerVocalId} from './producer-vocals.js';
 import {MIX_TEMPLATES,MASTER_TEMPLATES,applyMixTemplate,applyMasterTemplate} from './mix-master-templates.js';
 
 const uid=()=>Math.random().toString(36).slice(2,12);
@@ -122,8 +123,10 @@ export function createProducerDemoSession(code){
   }
   return track;
  });
- for(const [name,volume] of [['LEAD VOX (vide)',-5],['BACKS (vide)',-10],['ADLIBS (vide)',-13]]){
-  const t=createContentTrack('keys');Object.assign(t,{name,type:'audio',volume,instrument:{},clips:[]});tracks.push(t);
+ // Three empty vocal tracks, ready to record: each already carries the bank's vocal chain, VOX TUNE in the song's key.
+ for(const [role,volume,pan] of [['lead',-5,0],['backs',-10,0],['adlibs',-13,.25]]){
+  const t=createContentTrack('keys');Object.assign(t,{name:PRODUCER_VOCAL_ROLES[role].track+' (vide)',type:'audio',volume,pan,instrument:{},clips:[]});
+  applyMixTemplate(t,MIX_TEMPLATES.find(x=>x.id===producerVocalId(code,role)),{mode:'replace'});tracks.push(t);
  }
  // Written for the current engine: the DSP revision keeps Studio from re-staging the faders as it does for old sessions.
  const project={version:1,dspRevision:DSP_REVISION,demo:true,demoRevision:1,demoGenre:'producer-'+code.toLowerCase(),producerBank:code,name:info.name,description:bank.style,

@@ -8,6 +8,7 @@ import {INSTRU_PRESETS,instruValues} from '../dist/instru-presets.js';
 import {songSummary} from '../dist/demo-song-composer.js';
 import {upgradeProject} from '../dist/project-upgrade.js';
 import {DSP_REVISION} from '../dist/filter-q.js';
+import {producerVocalChain} from '../dist/producer-vocals.js';
 
 const section=name=>PRODUCER_DEMO_SECTIONS.find(s=>s.name===name);
 const playing=(project,s)=>project.tracks.filter(t=>t.clips.some(c=>c.start===s.start));
@@ -31,6 +32,12 @@ test('each production is a complete, valid project built from its bank only',()=
   {const opened=structuredClone(p);upgradeProject(opened,new Map());assert.deepEqual(opened.tracks.map(t=>t.volume),p.tracks.map(t=>t.volume),bank.code+' faders move on open');assert.equal(p.dspRevision,DSP_REVISION);}
   assert.equal(p.bpm,g.bpm);assert.equal(p.bars,44);assert.equal(p.pianoKey,g.root%12);assert.equal(p.producerBank,bank.code);assert.equal(p.sections.length,7);
   assert.equal(sounds.length,bank.patches.length);assert.deepEqual(p.tracks.filter(t=>t.type==='audio').map(t=>t.clips.length),[0,0,0]);
+  // the empty vocal tracks arrive with the bank's vocal chains, VOX TUNE in the song's key
+  const voices=p.tracks.filter(t=>t.type==='audio');assert.deepEqual(voices.map(t=>t.name),['LEAD VOX (vide)','BACKS (vide)','ADLIBS (vide)']);
+  for(const [i,role] of ['lead','backs','adlibs'].entries()){
+   const t=voices[i],live=t.inserts.filter(Boolean);assert.deepEqual(live.map(effectType),producerVocalChain(bank.code,role).map(s=>s.id));
+   const tune=t.effects[live.find(id=>effectType(id)==='voxtune')];assert.equal(tune.enabled,true);assert.equal(tune.key,g.root%12,bank.code+' VOX TUNE key');
+  }
   assert.equal(new Set(p.tracks.map(t=>t.id)).size,p.tracks.length);
   for(const [i,patch] of bank.patches.entries()){
    const t=sounds[i],preset=INSTRU_PRESETS.find(x=>x.bank===bank.code&&x.type===patch.type&&x.name===patch.name);

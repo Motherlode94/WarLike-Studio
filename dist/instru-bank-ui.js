@@ -3,6 +3,7 @@ import {INSTRUMENTS} from './plugins.js';
 import {PRODUCER_BANKS,PRODUCER_ROLES,findProducerBank,producerMixId,producerMasterId} from './producer-banks.js';
 import {EFFECTS} from './plugins.js';
 import {producerGroove} from './producer-grooves.js';
+import {PRODUCER_VOCAL_ROLES,producerVocalChain,producerVocalId,producerVocalInfo} from './producer-vocals.js';
 const pages=new WeakMap();
 const normal=s=>String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
 export function filterInstruPresets(search='',category='all',bank='all'){
@@ -39,6 +40,9 @@ export function renderInstruBank({root,results,search,category,bank='all',track,
     item.append(node('b',label),node('span',stages.map(s=>EFFECTS[s.id].name).join(' → ')),apply);list.append(item);
    };
    for(const [role,info] of Object.entries(PRODUCER_ROLES))row(info.label,chosen.mix[role],role,()=>onMix(producerMixId(chosen.code,role)),!!track,track?'Remplace les inserts de '+track.name:'Sélectionne d’abord une piste.');
+   // vocal chains go on audio tracks only: VOX TUNE corrects a recorded or monitored voice
+   const audio=track?.type==='audio',vocal=producerVocalInfo(chosen.code);
+   for(const [role,info] of Object.entries(PRODUCER_VOCAL_ROLES))row(info.label,producerVocalChain(chosen.code,role),'vox-'+role,()=>onMix(producerVocalId(chosen.code,role)),audio,audio?'Remplace les inserts de '+track.name+' · VOX TUNE : '+vocal.tune:'Sélectionne d’abord une piste audio.');
    row('Master',chosen.master,'master',()=>onMaster(producerMasterId(chosen.code)),true,'Remplace la chaîne Master de la session');
    if(onKit&&onTempo){
     // The whole bank at once, and the tempo its phrases were written for.
@@ -49,7 +53,7 @@ export function renderInstruBank({root,results,search,category,bank='all',track,
     start.prepend(kit,tempo);start.append(node('span','Phrases en '+groove.key+', écrites pour '+groove.bpm+' BPM'+(bpm===groove.bpm?' (tempo actuel).':' — session à '+bpm+' BPM.')));
     mix.append(start);
    }
-   mix.append(list,node('p','« + Piste mixée » ajoute un son avec la chaîne de son rôle. Chaque réglage est aussi un preset « '+chosen.code+' / … » dans le plugin concerné.','instru-producer-note'));
+   mix.append(list,node('p','« + Piste mixée » ajoute un son avec la chaîne de son rôle. Les réglages des chaînes d’instruments et du master sont aussi des presets « '+chosen.code+' / … » dans chaque plugin. Les chaînes vocales s’appliquent à une piste audio ; VOX TUNE y est réglé sur '+vocal.tune+' ('+vocal.character+').','instru-producer-note'));
    group.append(mix);
   }
   intro.append(group);

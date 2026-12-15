@@ -1,3 +1,15 @@
+## 0.17.0 — Banques producteurs : chaînes vocales
+
+Chaque banque producteur a maintenant ses **trois chaînes vocales** — voix lead, backs et adlibs — soit 60 chaînes faites des processeurs vocaux WarLike (VOX CLEAN, VOX TUNE, SIBIL, VOX LEVEL, VOX WARM, VOX AIR EQ, VOX DOUBLER, ALTER ECHO, EXO SPACE…).
+
+- **VOX TUNE suit la banque** : tonalité de ses phrases et de sa prod de démonstration ; gamme mineure ou majeure, chromatique pour les banques modales ou en mineur harmonique afin de ne tirer aucune note de la gamme. La vitesse d’accord va de l’effet immédiat (banques mélodiques) à l’accord discret (banques sèches).
+- **Backs et adlibs** : backs plus serrés, doublés et plus loin dans l’espace ; adlibs accordés d’un coup, avec une couleur propre à la banque (bande téléphone, octave grave, doublage large, formant, grain lo-fi).
+- **Dans le panneau d’une banque** : trois lignes « Voix lead », « Backs », « Adlibs » à appliquer sur la piste audio sélectionnée. Elles figurent aussi dans les Templates Mix et les WAR STUDIORACKS (genre « Producteurs »).
+- **Prods de démonstration** : les trois pistes vocales vides arrivent avec ces chaînes, prêtes à enregistrer.
+- **CI** : les tests navigateur des banques (chaînes de mix, kits, chaînes vocales, deux prods complètes) tournent à chaque PR.
+
+Réglages originaux, sans preset vocal d’un tiers. Validation : `npm test` ; rendu réel des 60 chaînes sur un signal de type voix (ni silence ni écrêtage). Elles n’ont pas été essayées sur de vraies prises : seuils du dé-esseur et du niveau, vitesse d’accord et dosage des effets sont à ajuster à la voix. [Détail](docs/producer-banks.md).
+
 ## 0.16.0 — Banques producteurs : sons, mix, master et prods de démonstration
 
 **Bibliothèque → Instru → Banques producteurs** réunit 20 banques qui vont de l’instrument au master. Chacune suit une direction musicale (« dans l’esprit de » Metro Boomin, 808 Mafia, Southside, CashMoneyAP, Lex Luger, Zaytoven, Pi’erre Bourne, Wheezy, Murda Beatz, Tay Keith, Mike WiLL Made-It, TM88, London on da Track, Nick Mira, Mannie Fresh, DJ Mustard, 808Melo · AXL Beats, Dr. Dre, Timbaland, The Neptunes) et porte un nom WarLike.
@@ -301,7 +313,7 @@ La branche `fix/project-library-isolation` introduit une bibliothèque de projet
 7. Exécuter `npm test`, `npm run check` et `npm run build`.
 
 
-Station de création musicale web de HardieBay. Version 0.16.0 : piano roll,
+Station de création musicale web de HardieBay. Version 0.17.0 : piano roll,
 Channel Rack et patterns liés, prises alternatives et comping, bus, envois,
 automation, analyse de loudness et exports multipistes.
 FL Studio guide la composition ; Pro Tools et Reaper guident les workflows
@@ -312,7 +324,7 @@ marque CHAYAH Suite et les projets existants restent compatibles.
 
 Une session vide et ses nouvelles pistes n’ont aucun effet inséré. Les modules
 se choisissent dans les inserts ; seules les sessions démo préparent une chaîne.
-Les sections numérotées décrivent l’historique ; les sections 0.16.0 et 0.15.1 et les documents de synchronisation précisent les derniers changements et leurs limites.
+Les sections numérotées décrivent l’historique ; les sections 0.17.0, 0.16.0 et 0.15.1 et les documents de synchronisation précisent les derniers changements et leurs limites.
 
 ## Créer un morceau
 
