@@ -22,6 +22,11 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-1.56.1
       - name: Install Chromium smoke-test tools
         run: |
           npm init -y
@@ -131,6 +136,11 @@ jobs:
         with:
           node-version: '22'
       - run: npm run build
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-1.56.1
       - name: Install Chromium
         run: |
           npm install --no-save playwright@1.56.1

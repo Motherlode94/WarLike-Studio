@@ -19,6 +19,11 @@ jobs:
           node-version: '22'
       - run: npm run build
       - run: npm install --no-save playwright@1.56.1
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-1.56.1
       - run: npx playwright install chromium
       - name: 68 effects and 53 instruments measured through the engine; ledger of known findings
         run: node tests/ae01-dsp-audit-browser.mjs

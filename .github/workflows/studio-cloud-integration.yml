@@ -39,6 +39,11 @@ jobs:
         run: |
           npm run install:ci
           node node_modules/vite/bin/vite.js build --config vite.cloudflare.config.ts
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-1.62.1
       - name: Install Chromium test tools
         run: |
           npm install --no-save playwright@1.62.1
