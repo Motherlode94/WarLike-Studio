@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 // Studio connections, after Pro Tools' I/O Setup window (Input / Output / Bus pages) and a
 // console patchbay:
 // - Input: label the interface inputs ("Kick" instead of "IN 1"); the labels show in the
@@ -70,7 +71,7 @@ export function installIoSetup(d){
     const root=document.querySelector('.io-setup');
     root.querySelectorAll('[data-io-tab]').forEach(b=>b.onclick=()=>open(b.dataset.ioTab));
     root.querySelectorAll('[data-io-input]').forEach(i=>i.onchange=()=>{d.checkpoint();setInputLabel(p(),i.dataset.ioInput,i.value);d.changed(true);setTimeout(()=>open('input'),0);});
-    root.querySelector('[data-io-output]')?.addEventListener('change',e=>{try{if(e.target.value)localStorage.setItem(OUTPUT_DEVICE_KEY,e.target.value);else localStorage.removeItem(OUTPUT_DEVICE_KEY);}catch{}const ctx=d.engine().ctx;if(ctx?.setSinkId)ctx.setSinkId(e.target.value||'').then(()=>d.toast('Sortie MASTER 1–2 changée.')).catch(error=>d.toast('Sortie indisponible : '+error.message));});
+    root.querySelector('[data-io-output]')?.addEventListener('change',e=>{try{if(e.target.value)localStorage.setItem(OUTPUT_DEVICE_KEY,e.target.value);else localStorage.removeItem(OUTPUT_DEVICE_KEY);}catch(ignoredError){noteIgnored(ignoredError,'io-setup · localStorage')}const ctx=d.engine().ctx;if(ctx?.setSinkId)ctx.setSinkId(e.target.value||'').then(()=>d.toast('Sortie MASTER 1–2 changée.')).catch(error=>d.toast('Sortie indisponible : '+error.message));});
     root.querySelectorAll('[data-io-bus-name]').forEach(i=>i.onchange=()=>{const b=p().tracks.find(t=>t.id===i.dataset.ioBusName);if(!b)return;d.checkpoint();b.name=i.value.trim().slice(0,60)||b.name;d.changed(true);setTimeout(()=>open('bus'),0);});
     root.querySelectorAll('[data-route-output]').forEach(s=>s.addEventListener('change',()=>setTimeout(()=>open('bus'),0)));
     root.querySelectorAll('[data-io-new-bus]').forEach(b=>b.onclick=()=>{d.checkpoint();const t=d.addTrack('bus',false);t.name='BUS '+buses(p()).length;d.changed(true);open(tab);});

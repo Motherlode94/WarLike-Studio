@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 import {voxCleanReduction} from './vox-clean-model.js';
 export const VOX_CLEAN_BANKS=Object.freeze([['01 · HIGH PASS',['highpass']],['02 · DE-ESSER',['frequency','threshold','range','listen']],['03 · AIR / OUTPUT',['air','output']],['04 · BRUIT ENTRE LES PHRASES',['gate','gateRange']]]);
 // Added with the noise expander and the listen mode; hosts and layouts from before them still get the face.
@@ -5,7 +6,7 @@ const OPTIONAL=new Set(['gate','gateRange','listen']);
 const active=new Map();
 function attach(node){
  const analyser=node.context.createAnalyser();analyser.fftSize=256;node.connect(analyser);const buffer=new Float32Array(256);
- return {read(){analyser.getFloatTimeDomainData(buffer);let sum=0;for(const v of buffer)sum+=v;return voxCleanReduction(sum/buffer.length);},dispose(){try{node.disconnect(analyser);}catch{}analyser.disconnect();}};
+ return {read(){analyser.getFloatTimeDomainData(buffer);let sum=0;for(const v of buffer)sum+=v;return voxCleanReduction(sum/buffer.length);},dispose(){try{node.disconnect(analyser);}catch(ignoredError){noteIgnored(ignoredError,'vox-clean-face · disconnect')}analyser.disconnect();}};
 }
 function detach(e){e.tap?.dispose();e.tap=null;e.gateTap?.dispose();e.gateTap=null;e.stage=null;}
 const x=f=>18+Math.log(f/20)/Math.log(1000)*324;

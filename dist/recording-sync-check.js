@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 import {recordingInputConstraints} from './recording.js';
 import {createPcmCapture} from './pcm-capture.js';
 import {estimateStereoTransientOffset,summarizeStereoSyncTrials} from './recording-stereo-sync.js';
@@ -73,10 +74,10 @@ button?.addEventListener('click',async()=>{
   }catch(error){
     if(output)output.textContent=error?.name==='AbortError'?'Mesure annulée. Aucun résultat validé.':'Mesure non concluante : '+error.message;
   }finally{
-    try{capture?.dispose();}catch{}
-    try{source?.disconnect();}catch{}
+    try{capture?.dispose();}catch(ignoredError){noteIgnored(ignoredError,'recording-sync-check · dispose')}
+    try{source?.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'recording-sync-check · disconnect')}
     stream?.getTracks().forEach(track=>track.stop());
-    try{await ctx?.close();}catch{}
+    try{await ctx?.close();}catch(ignoredError){noteIgnored(ignoredError,'recording-sync-check · close')}
     if(active===controller)active=null;
     button.textContent=originalLabel;
   }

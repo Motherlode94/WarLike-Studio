@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 import {ACOUSTIC_BANKS,ACOUSTIC_INSTRUMENTS,sampleSettings,sampleZones} from './acoustic.js';
 const banks=new Map(),pools=new WeakMap();let cachedBytes=0;const MAX_CACHE=256*1024*1024;
 export async function loadAcousticBank(ctx,type,onProgress=()=>{}){
@@ -17,7 +18,7 @@ export function acousticVoice(ctx,out,type,midi,t,duration,params,velocity,bank,
   if(p.width<.999&&source.buffer.numberOfChannels===2){const split=ctx.createChannelSplitter(2),merge=ctx.createChannelMerger(2);nodes.push(split,merge);level.connect(split);for(let c=0;c<2;c++)for(let dest=0;dest<2;dest++){const g=node('createGain');g.gain.value=(1+(c===dest?1:-1)*p.width)/2;split.connect(g,c);g.connect(merge,0,dest);}merge.connect(filter);}else level.connect(filter);
   if(zone.loopStart!==undefined){source.loop=true;source.loopStart=zone.loopStart;source.loopEnd=zone.loopEnd;}source.start(t);source.stop(end);sources.push(source);remember?.(source);
  }
- let pool=pools.get(ctx);if(!pool)pools.set(ctx,pool=[]);const voice={start:t,end,stop(at){env.gain.cancelScheduledValues(Math.max(t,at-.008));env.gain.setTargetAtTime(.000001,Math.max(t,at-.008),.002);for(const source of sources)try{source.stop(at);}catch{}}};
+ let pool=pools.get(ctx);if(!pool)pools.set(ctx,pool=[]);const voice={start:t,end,stop(at){env.gain.cancelScheduledValues(Math.max(t,at-.008));env.gain.setTargetAtTime(.000001,Math.max(t,at-.008),.002);for(const source of sources)try{source.stop(at);}catch(ignoredError){noteIgnored(ignoredError,'acoustic-audio · stop')}}};
  const active=pool.filter(v=>v.start<=t&&v.end>t);if(active.length>=48){active[0].stop(t+.008);active[0].end=t+.008;}pool.push(voice);
- let left=sources.length;for(const source of sources)source.addEventListener('ended',()=>{if(--left===0){for(const n of nodes)try{n.disconnect();}catch{}const i=pool.indexOf(voice);if(i>=0)pool.splice(i,1);}});return voice;
+ let left=sources.length;for(const source of sources)source.addEventListener('ended',()=>{if(--left===0){for(const n of nodes)try{n.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'acoustic-audio · disconnect')}const i=pool.indexOf(voice);if(i>=0)pool.splice(i,1);}});return voice;
 }

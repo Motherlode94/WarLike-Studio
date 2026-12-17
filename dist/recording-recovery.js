@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 // Crash-recovery journal for unfinished microphone captures.
 // Audio never leaves this browser; recordings are stored separately from projects.
 const DB_NAME='warlike-studio-recording-recovery';
@@ -69,7 +70,7 @@ export async function beginRecordingJournal({sampleRate,channels,projectName='Se
       const tx=db.transaction('blocks','readwrite');
       tx.objectStore('blocks').put({id,index:index++,length,channels:merged});
       await transactionDone(tx);
-    }).catch(error=>{if(!failure){failure=error;try{onError?.(error);}catch{}}throw error;})
+    }).catch(error=>{if(!failure){failure=error;try{onError?.(error);}catch(ignoredError){noteIgnored(ignoredError,'recording-recovery · onError')}}throw error;})
       .finally(()=>{queuedFrames-=length;});
     // Avoid unhandled rejections while the caller awaits flush() later.
     writeQueue.catch(()=>{});
@@ -84,7 +85,7 @@ export async function beginRecordingJournal({sampleRate,channels,projectName='Se
       if(!Array.isArray(chunk)||chunk.length!==channels||!chunk[0]?.length)return false;
       if(journalBacklogExceeded(queuedFrames+pendingFrames,chunk[0].length,sampleRate)){
         saturated=true;
-        try{onError?.(Error('Stockage trop lent : le journal atteint 12 secondes de retard. Arrêt de sécurité ; les blocs déjà reçus sont conservés.'));}catch{}
+        try{onError?.(Error('Stockage trop lent : le journal atteint 12 secondes de retard. Arrêt de sécurité ; les blocs déjà reçus sont conservés.'));}catch(ignoredError){noteIgnored(ignoredError,'recording-recovery · onError')}
         return false;
       }
       pending.push(chunk);

@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 import {EXPORT_RACKS,inspectExportRender} from './war-rack09.js';
 import {startPass,writePass,finishPass,holdKey,WRITES_ON_TOUCH} from './automation-modes.js';
 import {transformAudioChannels} from './clip-tools.js';
@@ -231,7 +232,7 @@ export function installStudioWorkflow(d){
         if(preparedExport)URL.revokeObjectURL(preparedExport.url);preparedExport=next;publishCertificate();showExportLink();
         progress(`${files.length} fichier(s) prêt(s) · ${options.sampleRate/1000} kHz / ${options.bits} bits`+(report?' · '+(report.status==='certified'?'export certifié':'export NON certifié'):''));d.toast('Rendu prêt à télécharger.');
       }catch(error){
-        if(writer){try{await writer.abort();}catch{}}
+        if(writer){try{await writer.abort();}catch(ignoredError){noteIgnored(ignoredError,'studio-workflow · abort')}}
         if(error.name==='AbortError'||controller.signal.aborted){progress('Export annulé. Le dernier rendu disponible est conservé.');d.toast('Export annulé.');}
         else{progress('Export impossible : '+error.message);d.toast('Export impossible : '+error.message);}
       }finally{exporting=false;controls.forEach((el,i)=>el.disabled=previous[i]);if($('cancelExport'))$('cancelExport').hidden=true;}
@@ -282,7 +283,7 @@ export function installStudioWorkflow(d){
         window.dispatchEvent(new CustomEvent('warlike:recording-loopback-measurement',{detail:{...result,at:Date.now()}}));
       }catch(error){$('calibrationResult').textContent='Calibration non validée : '+error.message;}
       finally{
-        try{capture?.dispose();}catch{}
+        try{capture?.dispose();}catch(ignoredError){noteIgnored(ignoredError,'studio-workflow · dispose')}
         graph?.dispose();stream?.getTracks().forEach(t=>t.stop());
         if($('calibrateAudio'))$('calibrateAudio').disabled=false;
       }
@@ -394,7 +395,7 @@ export function installStudioWorkflow(d){
       series?.cancel();if(recordingSeries===series)recordingSeries=null;
       const owned=activeRec?d.getRecordState().recording===activeRec:pendingRecord===request;
       activeRec?.countIn?.cancel();activeRec?.preRoll?.cancel();if(activeRec&&owned)engine().pause();
-      if(journal&&!capture?.frames)try{await journal.clear();}catch{}
+      if(journal&&!capture?.frames)try{await journal.clear();}catch(ignoredError){noteIgnored(ignoredError,'studio-workflow · clear')}
       engine().clearDirectMonitoring();capture?.dispose();journal?.close();graph?.dispose();stream?.getTracks().forEach(t=>t.stop());
       if(!owned)return;pendingRecord=null;
       engine().recordingTrackId=null;engine().recordingEndStep=null;if(request.returnPosition!==undefined)engine().position=request.returnPosition;if(previousLoop!==undefined)engine().loop=previousLoop;d.setRecording(null);d.setFlags({micPending:false,recordFinalizing:false});

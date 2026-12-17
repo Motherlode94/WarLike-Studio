@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 // Edit-window view options.
 // Track heights and Page / Continuous scrolling follow Pro Tools (Options > Edit Window Scrolling,
 // track height presets); auto-scroll and Ctrl+wheel zoom follow the FL Studio Playlist.
@@ -34,7 +35,7 @@ export function wheelZoom(zoom,deltaY,min=.5,max=128){
  return Math.max(min,Math.min(max,Math.round(next*100)/100));
 }
 const read=(key,fallback)=>{try{return localStorage.getItem(key)||fallback;}catch{return fallback;}};
-const write=(key,value)=>{try{localStorage.setItem(key,value);}catch{}};
+const write=(key,value)=>{try{localStorage.setItem(key,value);}catch(ignoredError){noteIgnored(ignoredError,'view-options · localStorage')}};
 export function installViewOptions(d){
  const scroller=document.getElementById('timelineScroll'),lane=()=>document.getElementById('ruler');
  let height=validTrackHeight(read('warlike.trackHeight','default')),mode=validScrollMode(read('warlike.scrollMode','page')),holdUntil=0,pointerDown=false;

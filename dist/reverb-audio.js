@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 // AE.12 — The algorithmic reverb worklet beside a plug-in's own convolver.
 //   pre-delay ─┬─ convolver ─ classic (gain) ─────────┬─ tone / output
 //              └─ warlike-reverb (worklet) ─ trim ─────┘
@@ -13,7 +14,7 @@ export function createReverbStage(ctx){
  if(!reverbReady(ctx))return null;
  try{const worklet=new AudioWorkletNode(ctx,'warlike-reverb',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'clamped-max'}),trim=ctx.createGain();worklet.connect(trim);return {worklet,trim}}catch{return null}
 }
-export function disposeReverbStage(stage){if(!stage)return;try{stage.worklet.port.postMessage({type:'dispose'});stage.worklet.port.close();stage.worklet.disconnect();stage.trim.disconnect();}catch{}}
+export function disposeReverbStage(stage){if(!stage)return;try{stage.worklet.port.postMessage({type:'dispose'});stage.worklet.port.close();stage.worklet.disconnect();stage.trim.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'reverb-audio · port')}}
 // Returns the type in force (0 when the worklet is unavailable).
 export function syncAlgoReverb(stage,plugin,type,decay,now){
  const t=stage?reverbType(type):0;

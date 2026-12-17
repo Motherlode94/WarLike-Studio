@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 // Mode démo (vidéo) — for screen recordings and live demos, like the keystroke overlays
 // screencast tools add: every shortcut and every clicked control is shown as a short
 // caption at the bottom of the screen, and floating notices are hidden. Ctrl+Maj+D or
@@ -20,12 +21,12 @@ export const actionFor=combo=>ACTIONS[combo]||ACTIONS[combo.replace(/^Maj\+(.)$/
 const controlLabel=el=>{const t=(el.getAttribute('aria-label')||el.title||el.textContent||'').replace(/\s+/g,' ').trim();return t.length>42?t.slice(0,40)+'…':t;};
 
 export function installDemoMode({toast=()=>{}}={}){
- let on=false;try{on=localStorage.getItem(KEY)==='1';}catch{}
+ let on=false;try{on=localStorage.getItem(KEY)==='1';}catch(ignoredError){noteIgnored(ignoredError,'demo-mode · localStorage')}
  const tray=document.createElement('div');tray.className='demo-keys';tray.setAttribute('aria-hidden','true');document.body.append(tray);
  const badge=document.createElement('div');badge.className='demo-badge';badge.textContent='● DÉMO';badge.title='Mode démo actif · Ctrl+Maj+D pour quitter';badge.setAttribute('aria-hidden','true');document.body.append(badge);
  const apply=()=>{document.body.classList.toggle('demo-mode',on);tray.hidden=!on;badge.hidden=!on;};
  const show=(keys,action)=>{if(!on)return;const chip=document.createElement('div');chip.className='demo-key';chip.innerHTML='<b></b><span></span>';chip.querySelector('b').textContent=keys;chip.querySelector('span').textContent=action;tray.append(chip);while(tray.children.length>3)tray.firstElementChild.remove();setTimeout(()=>chip.classList.add('out'),1400);setTimeout(()=>chip.remove(),1800);};
- const set=value=>{on=!!value;try{localStorage.setItem(KEY,on?'1':'0');}catch{}apply();toast(on?'Mode démo : raccourcis et clics affichés à l’écran, notices masquées. Ctrl+Maj+D pour quitter.':'Mode démo désactivé.');};
+ const set=value=>{on=!!value;try{localStorage.setItem(KEY,on?'1':'0');}catch(ignoredError){noteIgnored(ignoredError,'demo-mode · localStorage')}apply();toast(on?'Mode démo : raccourcis et clics affichés à l’écran, notices masquées. Ctrl+Maj+D pour quitter.':'Mode démo désactivé.');};
  document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.shiftKey&&(e.key==='D'||e.key==='d')){e.preventDefault();set(!on);if(on)show('Ctrl+Maj+D','Mode démo');return;}
   if(!on||e.repeat)return;

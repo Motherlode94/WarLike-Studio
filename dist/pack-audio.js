@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 import {RELAY_REVISION} from './relay-dsp.js';
 import {SWAY_BALANCE_REVISION} from './instrument-levels.js';
 import {butterQ} from './filter-q.js';
@@ -14,7 +15,7 @@ import {createExoEffects,syncExoEffect} from './exo-audio.js';
 import {gateControl,deessControl,gain,relayTimes} from './packs.js';
 const curve=fn=>Float32Array.from({length:4097},(_,i)=>fn(i/2048-1));
 const rectifierCurve=curve(Math.abs);
-function makeScope(ctx){const nodes=[],oscillators=[],cleanups=[];return {nodes,oscillators,cleanups,node(kind,...args){const n=ctx[kind](...args);nodes.push(n);return n;},dispose(){for(const cleanup of cleanups)cleanup();for(const n of oscillators)try{n.stop();}catch{}for(const n of nodes){try{if(n.curve instanceof Float32Array)n.curve=null;}catch{}try{if(typeof n.normalize==='boolean'&&'buffer' in n)n.buffer=null;}catch{}try{n.disconnect();}catch{}}}};}
+function makeScope(ctx){const nodes=[],oscillators=[],cleanups=[];return {nodes,oscillators,cleanups,node(kind,...args){const n=ctx[kind](...args);nodes.push(n);return n;},dispose(){for(const cleanup of cleanups)cleanup();for(const n of oscillators)try{n.stop();}catch(ignoredError){noteIgnored(ignoredError,'pack-audio · stop')}for(const n of nodes){try{if(n.curve instanceof Float32Array)n.curve=null;}catch(ignoredError){noteIgnored(ignoredError,'pack-audio · cleanup')}try{if(typeof n.normalize==='boolean'&&'buffer' in n)n.buffer=null;}catch(ignoredError){noteIgnored(ignoredError,'pack-audio · cleanup')}try{n.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'pack-audio · disconnect')}}}};}
 function module(ctx,scope){return {input:scope.node('createGain'),output:scope.node('createGain')};}
 function envelope(ctx,scope,input){const rectifier=scope.node('createWaveShaper'),smooth=scope.node('createBiquadFilter'),scale=scope.node('createGain'),control=scope.node('createWaveShaper');rectifier.curve=rectifierCurve;smooth.type='lowpass';smooth.Q.value=.5;smooth.frequency.value=25;input.connect(rectifier);rectifier.connect(smooth);smooth.connect(scale);scale.connect(control);return {smooth,scale,control};}
 function blend(scope,input,wetSource,output){const dry=scope.node('createGain'),wet=scope.node('createGain');input.connect(dry);wetSource.connect(wet);dry.connect(output);wet.connect(output);return {dry,wet};}
@@ -26,13 +27,13 @@ function blend(scope,input,wetSource,output){const dry=scope.node('createGain'),
 function relayWorklet(ctx,scope){
   if((ctx.__dspRevision||1)<RELAY_REVISION||!ctx.audioWorklet)return null;
   try{const n=new AudioWorkletNode(ctx,'warlike-relay',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'max',channelInterpretation:'speakers'});
-   scope.nodes.push(n);scope.cleanups.push(()=>{try{n.port.postMessage({type:'dispose'});n.port.close();}catch{}});return n;}catch{return null;}
+   scope.nodes.push(n);scope.cleanups.push(()=>{try{n.port.postMessage({type:'dispose'});n.port.close();}catch(ignoredError){noteIgnored(ignoredError,'pack-audio · port')}});return n;}catch{return null;}
 }
 function swayPanner(ctx,scope){
   if((ctx.__dspRevision||1)>=SWAY_BALANCE_REVISION&&ctx.audioWorklet)try{
     const n=new AudioWorkletNode(ctx,'warlike-console',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'max',channelInterpretation:'speakers'});
-    n.parameters.get('law').value=1;n.pan=n.parameters.get('pan');scope.nodes.push(n);scope.cleanups.push(()=>{try{n.port.postMessage({type:'dispose'});n.port.close();}catch{}});return n;
-  }catch{}
+    n.parameters.get('law').value=1;n.pan=n.parameters.get('pan');scope.nodes.push(n);scope.cleanups.push(()=>{try{n.port.postMessage({type:'dispose'});n.port.close();}catch(ignoredError){noteIgnored(ignoredError,'pack-audio · port')}});return n;
+  }catch(ignoredError){noteIgnored(ignoredError,'pack-audio · port')}
   return scope.node('createStereoPanner');
 }
 export function createPackProcessors(ctx,cleanInput,creativeInput,{detached=false,types=null}={}){

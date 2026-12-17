@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 // FORGE live displays: one instrument-grade screen per FORGE plug-in, above its knobs, in the
 // spirit of the analysers and interactive graphs of third-party plug-ins (FabFilter, Waves,
 // Soundtoys). Read-only taps (AnalyserNode / worklet telemetry) and edits that go through the
@@ -54,9 +55,9 @@ function attach(e,stage){
  e.ports=ports;
 }
 function detach(e){
- if(e.taps){for(const [k,src] of [['inA',e.stage?.input],['outA',e.stage?.output]])try{src?.disconnect(e.taps[k]);}catch{}}
- for(const node of e.ports||[]){try{node.port.postMessage({type:'forge-monitor',enabled:false});node.port.onmessage=e.prevHandler||null;}catch{}}
- if(e.type==='forgeott'&&e.stage?.bands)for(const b of Object.values(e.stage.bands))try{b.proc.port.postMessage({type:'forge-monitor',enabled:false});b.proc.port.onmessage=null;}catch{}
+ if(e.taps){for(const [k,src] of [['inA',e.stage?.input],['outA',e.stage?.output]])try{src?.disconnect(e.taps[k]);}catch(ignoredError){noteIgnored(ignoredError,'forge-displays · disconnect')}}
+ for(const node of e.ports||[]){try{node.port.postMessage({type:'forge-monitor',enabled:false});node.port.onmessage=e.prevHandler||null;}catch(ignoredError){noteIgnored(ignoredError,'forge-displays · port')}}
+ if(e.type==='forgeott'&&e.stage?.bands)for(const b of Object.values(e.stage.bands))try{b.proc.port.postMessage({type:'forge-monitor',enabled:false});b.proc.port.onmessage=null;}catch(ignoredError){noteIgnored(ignoredError,'forge-displays · port')}
  e.taps=null;e.stage=null;e.ports=[];
 }
 const peakOf=(a,buf)=>{a.getFloatTimeDomainData(buf);let m=0;for(let i=0;i<buf.length;i++)m=Math.max(m,Math.abs(buf[i]));return m;};

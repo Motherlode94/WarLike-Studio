@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 import {expandProjectFiles} from './project-archive.js';
 import {setDemoPlaybackLevel} from './demo-playback-level.js';
 import {installSidechainUI} from './sidechain-ui.js';
@@ -411,7 +412,7 @@ function showProjectLibrary(){
 const engine=new AudioEngine(()=>project,()=>assets);
 // Pro Tools-style buffer: small while a take is armed, monitored or running; large for playback and mixing.
 engine.latencyNeed=()=>recording||recordFinalizing||micPending||project?.audioSetup?.monitor||project?.tracks?.some(t=>t.recordArm)?'interactive':'playback';
-engine.onContextRebuilt=()=>{try{closeAllPluginWindows();}catch{}};
+engine.onContextRebuilt=()=>{try{closeAllPluginWindows();}catch(ignoredError){noteIgnored(ignoredError,'app · cleanup')}};
 const sidechainUI=installSidechainUI({getProject:()=>project,checkpoint,changed});
 const divinityUI=createDivinityUI({getProject:()=>project,getTrack:()=>currentTrack(),engine,checkpoint,changed,toast,renderMastering,renderLibrary});
 engine.onSampleStatus=({type,done,total,error})=>toast(error||((done===total?'Sons prêts : ':'Chargement des sons : ')+(ACOUSTIC_INSTRUMENTS[type]?.name||INSTRUMENTS[type]?.name||'Instruments')));
@@ -616,14 +617,14 @@ function renderMixer(){
 // Browser-local presentation preferences, never serialized into a session.
 function installPtMixSections(root){
   const ptMixSectionPrefs=installPtMixSections.prefs||={a:true,b:true,sends:true,io:true};
-  if(!installPtMixSections.loaded){installPtMixSections.loaded=true;try{const saved=JSON.parse(localStorage.getItem('warlike.pt.mix.sections')||'{}');for(const k of Object.keys(ptMixSectionPrefs))if(typeof saved?.[k]==='boolean')ptMixSectionPrefs[k]=saved[k];}catch{}}
+  if(!installPtMixSections.loaded){installPtMixSections.loaded=true;try{const saved=JSON.parse(localStorage.getItem('warlike.pt.mix.sections')||'{}');for(const k of Object.keys(ptMixSectionPrefs))if(typeof saved?.[k]==='boolean')ptMixSectionPrefs[k]=saved[k];}catch(ignoredError){noteIgnored(ignoredError,'app · localStorage')}}
   let toolbar=root.previousElementSibling;
   if(!toolbar?.classList.contains('pt-mix-visibility')){
     toolbar=document.createElement('div');toolbar.className='pt-mix-visibility';toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label','Sections du mixeur');
     root.before(toolbar);
     for(const [key,label] of [['a','Inserts A–F'],['b','Inserts G–L'],['sends','Sends'],['io','I/O']]){
       const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.ptSection=key;
-      button.addEventListener('click',()=>{ptMixSectionPrefs[key]=!ptMixSectionPrefs[key];try{localStorage.setItem('warlike.pt.mix.sections',JSON.stringify(ptMixSectionPrefs));}catch{}apply();});
+      button.addEventListener('click',()=>{ptMixSectionPrefs[key]=!ptMixSectionPrefs[key];try{localStorage.setItem('warlike.pt.mix.sections',JSON.stringify(ptMixSectionPrefs));}catch(ignoredError){noteIgnored(ignoredError,'app · localStorage')}apply();});
       toolbar.append(button);
     }
   }
@@ -1140,7 +1141,7 @@ function duplicateTrackAction(id=selectedTrack){
   form.onsubmit=e=>{
     e.preventDefault();
     const keep=Object.fromEntries(Object.keys(DUPLICATE_PARTS).map(k=>[k,form.elements[k].checked])),count=Math.max(1,Math.min(16,MAX_TRACKS-project.tracks.length,Math.round(Number(form.elements.count.value)||1)));
-    try{localStorage.setItem(DUPLICATE_TRACK_PREFS,JSON.stringify(keep));}catch{}
+    try{localStorage.setItem(DUPLICATE_TRACK_PREFS,JSON.stringify(keep));}catch(ignoredError){noteIgnored(ignoredError,'app · localStorage')}
     $('modal').close();
     if(recording||recordFinalizing||micPending)return toast('Termine la prise avant de dupliquer une piste.');
     if(!project.tracks.some(t=>t.id===id))return;
@@ -1553,7 +1554,7 @@ $('trackRows').addEventListener('pointerdown',e=>{
   dragState={fade,pointer:e.pointerId,el:clipEl,clip,tr,startX:e.clientX,startY:e.clientY,original:clone(clip),width:lane.getBoundingClientRect().width,bars:project.bars,scrollLeft:$('timelineScroll').scrollLeft,edge,items:clip.audioId?selectedAudioClips().map(({track,clip})=>({track,clip,original:clone(clip)})):[],changed:false};e.preventDefault();
 });
 document.addEventListener('pointermove',e=>{if(rangeDrag&&e.pointerId===rangeDrag.pointer){const pos=rangePosition(e,rangeDrag.r,rangeDrag.clip);timeRange.start=Math.min(pos,rangeDrag.anchor);timeRange.end=Math.max(pos,rangeDrag.anchor);updateEditSelection();e.preventDefault();return;}if(!dragState||e.pointerId!==dragState.pointer)return;const d=dragState,rawDelta=(e.clientX-d.startX+$('timelineScroll').scrollLeft-d.scrollLeft)/d.width*d.bars;let delta=rawDelta;if(Math.hypot(delta*d.width/d.bars,e.clientY-d.startY)<4&&!d.changed)return;
-  if(!d.changed){checkpoint();d.changed=true;try{d.el.setPointerCapture(e.pointerId);}catch{}}e.preventDefault();const mode=e.altKey?'slip':editMode;
+  if(!d.changed){checkpoint();d.changed=true;try{d.el.setPointerCapture(e.pointerId);}catch(ignoredError){noteIgnored(ignoredError,'app · pointer-capture')}}e.preventDefault();const mode=e.altKey?'slip':editMode;
   d.lastPointer={clientX:e.clientX,clientY:e.clientY,pointerId:e.pointerId,altKey:e.altKey,shiftKey:e.shiftKey};
   d.dropLane?.classList.remove('clip-drop-target','clip-drop-invalid');d.dropLane=null;d.dropTrack=null;d.refused=null;
   if(!d.edge&&!d.fade&&mode!=='shuffle'&&mode!=='spot'&&d.items.length<=1){

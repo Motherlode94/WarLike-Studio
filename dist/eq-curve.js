@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 import {mountCircuitEqFace,updateCircuitEqFace,circuitProportionalQ} from './circuit-eq-face.js';
 import {mountVectorEqFace} from './vector-eq-face.js';
 import {circuitEqFilters} from './circuit-eq-model.js';
@@ -15,7 +16,7 @@ export function mountEqCurve({root,id,state,definition,checkpoint,change,master=
  const spectrum=element('path',{class:'eq-spectrum'});svg.append(spectrum);
  if(getStage){let tap=null,stageRef=null,frame=0;const bins=new Float32Array(240);
   const attach=stage=>{detachTap();if(!stage?.output?.context)return;const an=stage.output.context.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=.78;an.minDecibels=-100;an.maxDecibels=0;stage.output.connect(an);tap={an,node:stage.output,data:new Float32Array(an.frequencyBinCount)};stageRef=stage;};
-  function detachTap(){if(tap){try{tap.node.disconnect(tap.an);}catch{}tap=null;}stageRef=null;}
+  function detachTap(){if(tap){try{tap.node.disconnect(tap.an);}catch(ignoredError){noteIgnored(ignoredError,'eq-curve · disconnect')}tap=null;}stageRef=null;}
   const draw=()=>{if(!svg.isConnected){detachTap();return;}frame=requestAnimationFrame(draw);
    if(!svg.getClientRects().length){if(tap)detachTap();spectrum.setAttribute('d','');return;}
    const stage=getStage();if(stage!==stageRef)attach(stage);if(!tap){spectrum.setAttribute('d','');return;}

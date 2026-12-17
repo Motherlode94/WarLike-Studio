@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 export function countInBars(value){return [1,2].includes(Number(value))?Number(value):0;}
 export function countInPlan({bars=0,bpm,startAt=0}){
  const count=countInBars(bars);
@@ -15,7 +16,7 @@ export function createRecordingCountIn(ctx,{bars,bpm,onChange=()=>{},setTimer=se
  const state=()=>{const index=Math.max(0,Math.min(plan.beats-1,Math.floor((ctx.currentTime-plan.startAt)/plan.beatSeconds)));return {status,bar:Math.floor(index/4)+1,bars:plan.bars,beat:index%4+1,beats:4,remaining:plan.beats-index};};
  function finish(next){
   if(status!=='counting')return;status=next;clearTimer(timer);
-  for(const {oscillator,gain} of voices){try{oscillator.stop();}catch{}try{oscillator.disconnect();gain.disconnect();}catch{}}
+  for(const {oscillator,gain} of voices){try{oscillator.stop();}catch(ignoredError){noteIgnored(ignoredError,'recording-count-in · stop')}try{oscillator.disconnect();gain.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'recording-count-in · disconnect')}}
   onChange(state());resolve(next==='finished');
  }
  try{
