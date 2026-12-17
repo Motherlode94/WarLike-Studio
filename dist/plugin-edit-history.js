@@ -1,6 +1,6 @@
 import {laterControl} from './control-compat.js';
 // UI-only, bounded history. Project/DSP data remains on its original track.
-import {sliceSettings} from './sampler.js?v=0.14.0';
+import {sliceSettings} from './sampler.js';
 const copy=value=>structuredClone(value),equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const ownsSampler=(track,id)=>id==='instrument'&&track.type==='sampler';
 function samplerEditState(raw={}){

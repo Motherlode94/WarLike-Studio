@@ -3,7 +3,7 @@ const ready=new WeakMap();
 export async function createPcmCapture(ctx,input,{channel='1',onError,onChunk,onComplete,retainChunks=true}={}){
   if(!ctx.audioWorklet||typeof AudioWorkletNode==='undefined')
     throw Error('L’enregistrement PCM nécessite un navigateur compatible AudioWorklet.');
-  if(!ready.has(ctx))ready.set(ctx,ctx.audioWorklet.addModule(new URL('./record-worklet.js?v=0.14.0',import.meta.url)));
+  if(!ready.has(ctx))ready.set(ctx,ctx.audioWorklet.addModule(new URL('./record-worklet.js',import.meta.url)));
   await ready.get(ctx);
   const node=new AudioWorkletNode(ctx,'chayah-pcm-recorder',{
     numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],processorOptions:{channel}

@@ -1,6 +1,6 @@
 // Original offline vocal-like synthesis: not speech, human performance or voice cloning.
 // Each style has independently composed rhythm, pitch contour, vowel movement and tone.
-import {encodeWav} from './wav.js?v=0.14.0';
+import {encodeWav} from './wav.js';
 const id=()=>Math.random().toString(36).slice(2,12);
 const VOICES={
  'vox-trap':{

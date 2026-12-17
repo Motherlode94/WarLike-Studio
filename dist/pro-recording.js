@@ -1,4 +1,4 @@
-import {recordingInputConstraints} from './recording.js?v=0.14.0';
+import {recordingInputConstraints} from './recording.js';
 // WarLike Studio recording workspace. UI-only; delegates every audio operation
 // to the existing Studio controls and never simulates track arming.
 const key='warlike.recording.workspace.v1';

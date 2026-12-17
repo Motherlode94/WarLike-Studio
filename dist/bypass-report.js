@@ -1,7 +1,7 @@
 // PLUG-S.03: plug-ins left in bypass. A session can open with every insert switched off (a session built
 // elsewhere, a chain saved in bypass): the engine rightly skips them, but nothing on screen said so
 // clearly, so the plug-ins looked active and "did nothing". This lists them, and switches them back on.
-import {effectDefinition} from './plugins.js?v=0.14.0';
+import {effectDefinition} from './plugins.js';
 const MASTER_BASE=['balance','press','peak','color','sculpt','prism','glue'];
 export function bypassedInserts(project){
  const tracks=[];let count=0;

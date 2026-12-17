@@ -1,4 +1,4 @@
-import {MAX_BARS} from './studio-model.js?v=0.14.0';
+import {MAX_BARS} from './studio-model.js';
 import {seriesTakes} from './recording-series.js';
 export function recordingRange(value){
  if(value==null)return null;

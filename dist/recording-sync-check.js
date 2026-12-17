@@ -1,5 +1,5 @@
-import {recordingInputConstraints} from './recording.js?v=0.14.0';
-import {createPcmCapture} from './pcm-capture.js?v=0.14.0';
+import {recordingInputConstraints} from './recording.js';
+import {createPcmCapture} from './pcm-capture.js';
 import {estimateStereoTransientOffset,summarizeStereoSyncTrials} from './recording-stereo-sync.js';
 
 const button=document.getElementById('recordWorkspaceSyncCheck');

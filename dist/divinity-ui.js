@@ -3,7 +3,7 @@ import {DIVINITY_BUNDLES,divinityBundlePreview,applyDivinityBundle} from './divi
 import {AI_MASTER_STYLES,LOUDNESS_TARGETS,analyzeAudioBuffer,recommendMastering,refineMasteringForTarget,applyAIMasterRecommendation} from './ai-mix-master.js';
 import {measureLoudness} from './audio-loudness.js';
 import {EFFECTS} from './plugins.js';
-import {MASTER_MODULES,masteringSettings} from './mastering.js?v=0.15.12';
+import {MASTER_MODULES,masteringSettings} from './mastering.js';
 
 const safe = s => String(s).replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const short = x => Number.isFinite(x) ? x.toFixed(1) : '—';

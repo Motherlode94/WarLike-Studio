@@ -1,8 +1,8 @@
 import {installInstrumentAudition} from './instrument-audition.js';
-import {installReferenceWorkspace} from './reference-workspace.js?v=0.15.11';
-import {openReference} from './reference-ui.js?v=0.14.0';
-import {normaliseFolders,groupTracks,musicalVariant,channelSnapshot,restoreChannelSnapshot} from './signature-model.js?v=0.14.0';
-import {ensurePlugins} from './plugins.js?v=0.14.0';
+import {installReferenceWorkspace} from './reference-workspace.js';
+import {openReference} from './reference-ui.js';
+import {normaliseFolders,groupTracks,musicalVariant,channelSnapshot,restoreChannelSnapshot} from './signature-model.js';
+import {ensurePlugins} from './plugins.js';
 const $=id=>document.getElementById(id),uid=()=>Math.random().toString(36).slice(2,11);
 export function installSignature(d){
  const p=d.getProject,engine=d.getEngine,esc=d.esc;let mode='record',comparison=null;try{mode=localStorage.getItem('warlike.workspace')||mode;}catch{}

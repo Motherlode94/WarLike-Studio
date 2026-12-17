@@ -1,8 +1,8 @@
 <!doctype html><meta charset="utf-8"><title>WarLike Studio · Diagnostic audio</title><style>body{background:#20251f;color:#e2ddc9;font:14px monospace;padding:26px}button{padding:12px}pre{white-space:pre-wrap}</style><p>Test de compatibilité audio. Les signaux sont générés hors ligne ; ton projet reste intact.</p><h1>WarLike Studio · Diagnostic audio</h1><button id="run">Vérifier le moteur audio</button><pre id="results">Prêt.</pre><script type="module">
 import {AudioEngine,emptyProject} from './audio.js';
 import {placeInsert} from './plugins.js';
-import {STUDIO_EFFECTS} from './studio-packs.js?v=0.14.0';
-import {prepareStudioContext} from './studio-pack-audio.js?v=0.14.0';
+import {STUDIO_EFFECTS} from './studio-packs.js';
+import {prepareStudioContext} from './studio-pack-audio.js';
 import {masteringSettings} from './mastering.js';
 import {samplerVoice} from './sampler.js';
 import {detectPitch} from './tune-dsp.js';

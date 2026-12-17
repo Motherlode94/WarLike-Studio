@@ -3,12 +3,12 @@ import {HARDI_INSTRUMENTS} from './hardi-suite.js';
 import {ORIGINS_INSTRUMENT} from './origins.js';
 import {GUITAR_INSTRUMENTS,SYNTH_INSTRUMENTS} from './wl-instrument-packs.js';
 import {WL_VOCAL_INSTRUMENT} from './wl-vocal-voices.js';
-import {SAMPLER_INSTRUMENT} from './sampler.js?v=0.14.0';
-import {EXO_INSTRUMENT,EXO_WAVES} from './exo.js?v=0.14.0';
-import {PACK_EFFECTS} from './packs.js?v=0.14.0';
+import {SAMPLER_INSTRUMENT} from './sampler.js';
+import {EXO_INSTRUMENT,EXO_WAVES} from './exo.js';
+import {PACK_EFFECTS} from './packs.js';
 // CHAYAH's first-party instrument and effect registry. These are Web Audio
 // processors, not native VST binaries. Each definition owns its controls/defaults.
-import {ACOUSTIC_INSTRUMENTS} from './acoustic.js?v=0.14.0';
+import {ACOUSTIC_INSTRUMENTS} from './acoustic.js';
 export const INSTRUMENTS = {
   origins:ORIGINS_INSTRUMENT,
   wlvox:WL_VOCAL_INSTRUMENT,

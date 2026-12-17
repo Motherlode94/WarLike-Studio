@@ -7,8 +7,8 @@
 //   rename and "Print" (bounce the bus output to a new audio track).
 // - Patchbay: one row per source, one column per destination; OUT sets the main output,
 //   SEND adds/removes an aux send. Loops are refused, as in a real console.
-import {routeAllowed,addAuxSend} from './studio-model.js?v=0.14.0';
-import {encodeWav} from './wav.js?v=0.14.0';
+import {routeAllowed,addAuxSend} from './studio-model.js';
+import {encodeWav} from './wav.js';
 
 export const OUTPUT_DEVICE_KEY='warlike.studio.outputDevice';
 const DEFAULT_INPUTS={'1':'IN 1','2':'IN 2'};

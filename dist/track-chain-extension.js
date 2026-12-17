@@ -1,4 +1,4 @@
-import {EFFECTS,ensurePlugins,placeInsert} from './plugins.js?v=0.14.0';
+import {EFFECTS,ensurePlugins,placeInsert} from './plugins.js';
 export const TRACK_CHAIN_ID='studio-vocal-chains';
 export const TRACK_CHAIN_SCHEMA='warlike.studio.track-chains.v1';
 export function validateTrackChains(data){

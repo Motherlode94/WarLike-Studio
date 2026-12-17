@@ -4,9 +4,9 @@ import {COMPOSITION_TEMPLATES,COMPOSITION_STYLES,createStudioComposition} from '
 import {EXPANSION_INSTRUMENTS} from './wl-expansion.js';
 import {expandFactorySong} from './full-song.js';
 import {finishFactorySong,articulateLegacyFactorySong} from './factory-song-finish.js';
-import {createFactoryArrangement,FACTORY_STYLES as LEGACY_FACTORY_STYLES} from './factory-arrangements.js?v=0.14.0';
-import {INSTRUMENTS,EFFECTS,DRUM_VOICES,ensurePlugins,NEW_TRACK_FEEL} from './plugins.js?v=0.14.0';
-import {FACTORY_PRESETS,applyFactoryPreset} from './bundle.js?v=0.14.0';
+import {createFactoryArrangement,FACTORY_STYLES as LEGACY_FACTORY_STYLES} from './factory-arrangements.js';
+import {INSTRUMENTS,EFFECTS,DRUM_VOICES,ensurePlugins,NEW_TRACK_FEEL} from './plugins.js';
+import {FACTORY_PRESETS,applyFactoryPreset} from './bundle.js';
 const id=()=>Math.random().toString(36).slice(2,11),copy=value=>JSON.parse(JSON.stringify(value));
 const pattern=hits=>Object.fromEntries(Object.keys(DRUM_VOICES).map(voice=>[voice,Array.from({length:16},(_,s)=>(hits[voice]||[]).includes(s)?1:0)]));
 const even=[0,2,4,6,8,10,12,14],all=Array.from({length:16},(_,i)=>i);

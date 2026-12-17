@@ -5,7 +5,7 @@ import {installViewOptions} from './view-options.js';
 import {installDragDrop} from './drag-drop.js';
 import {encodeMidi,decodeMidi,midiTrackClip} from './midi-file.js';
 import {normaliseTempoMap,normaliseMeterMap,hasTempoMap,hasMeterMap,tempoAtStep,secondsAtStep,barsForSeconds,refitAudioClips,musicalPosition as meterPosition,barLines,barStart,snapToBarLine,meterSegments,meterLabel} from './tempo-map.js';
-import {createMasterRackUI} from './master-rack-ui.js?v=2';
+import {createMasterRackUI} from './master-rack-ui.js';
 import {rackType,rackLeaves,rackIsSplit,rackDefinition,rackLocation,placeRackModule,removeRackItem,insertRackSplit} from './master-rack-model.js';
 import {mountSidebarBrowser} from './sidebar-browser.js';
 import {mountMusicIndustry} from './music-industry-ui.js';
@@ -88,21 +88,21 @@ import {createRecordedVocalDemoMedia} from './recorded-vocal-audio.js';
 import {beginStudioPairing,completeStudioPairing,createStudioSync} from './studio-cloud-workflow.js';
 import {readLocalProject,writeLocalProject} from './local-project-store.js';
 import {workspaceAction,handleWorkspaceAction} from './workspace-shortcuts.js';
-import {installAnnotations} from './annotations.js?v=0.14.0';
-import {fadeOverlay,installFadeHandles} from './clip-tools.js?v=0.14.0';
-import {mountEqCurve} from './eq-curve.js?v=0.14.0';
-import {installAppMenus} from './app-menus.js?v=0.15.17';
+import {installAnnotations} from './annotations.js';
+import {fadeOverlay,installFadeHandles} from './clip-tools.js';
+import {mountEqCurve} from './eq-curve.js';
+import {installAppMenus} from './app-menus.js';
 import {openContextMenu,action as contextAction,group as contextGroup} from './context-menus.js';
-import {installSignature} from './signature-ui.js?v=0.15.11';
-import {normaliseFolders} from './signature-model.js?v=0.14.0';
-import {mountSampler,sliceSettings} from './sampler.js?v=0.14.0';
-import {mountPluginPicker} from './plugin-picker.js?v=0.15.11';
+import {installSignature} from './signature-ui.js';
+import {normaliseFolders} from './signature-model.js';
+import {mountSampler,sliceSettings} from './sampler.js';
+import {mountPluginPicker} from './plugin-picker.js';
 import {capturePreset,userPresets,storePreset,removePreset,applyUserPreset} from './user-plugin-presets.js';
 const pickerPresetBanks=registry=>Object.fromEntries(Object.entries(registry).map(([id,def])=>[id,[...(FACTORY_PRESETS[id]||[]).map((p,index)=>({...p,index,source:'factory'})),...userPresets(localStorage,id,def).map(p=>({...p,source:'user'}))]]));
 function applyPickerPreset(track,id,preset){if(!preset)return;if(preset.source==='factory')applyFactoryPreset(track,id,preset.index);else{const type=id==='instrument'?track.type:effectType(id),def=id==='instrument'?instrumentDefinition(type):effectDefinition(id);applyUserPreset(id==='instrument'?track.instrument:track.effects[id],preset,type,def);}}
-import {ACOUSTIC_INSTRUMENTS} from './acoustic.js?v=0.14.0';
-import {mountAcousticBrowser} from './acoustic-ui.js?v=0.14.0';
-import {mountExoBrowser} from './exo-ui.js?v=0.14.0';
+import {ACOUSTIC_INSTRUMENTS} from './acoustic.js';
+import {mountAcousticBrowser} from './acoustic-ui.js';
+import {mountExoBrowser} from './exo-ui.js';
 import {mountExoSpace,updateExoSpaceFaces,impulseStatus} from './exo-space-face.js';
 import {upgradeProject} from './project-upgrade.js';
 import {duplicateTrack,DUPLICATE_PARTS,MAX_TRACKS} from './track-duplicate.js';
@@ -112,24 +112,24 @@ import {describeImpulse} from './impulse-file.js';
 import {mountExoFocus,updateExoFocusFaces} from './exo-focus-face.js';
 import {mountExoAir,updateExoAirFaces} from './exo-air-face.js';
 import {mountExoStrip,updateExoStripFaces} from './exo-strip-face.js';
-import {installPianoRoll} from './piano-roll.js?v=0.15.11';
-import {normalizeNotes,resolvePatternClip,writePatternChannel,resizePattern,patternBarOptions,MAX_PATTERN_BARS,MAX_PATTERN_STEPS} from './piano-model.js?v=0.14.0';
-import {installStudioWorkflow,automationParameters} from './studio-workflow.js?v=0.14.0';
-import {MAX_BARS,sessionBars,fitSession,normaliseRouting,audioAssetIds,impulseAssetIds,saveActivePlaylist,changeAudioTempo} from './studio-model.js?v=0.14.0';
-import {normaliseCurve} from './automation.js?v=0.14.0';
-import {reorderTrackList,stepTrackDestination,clampTrackVolume,installTrackReordering,removeProjectTrack,installPanEditing} from './tracks.js?v=0.14.0';
-import {snapBar as snapToGrid,musicalPosition as plainPosition,splitClip as splitClipData,trimClip,MIN_CLIP_LENGTH} from './editing.js?v=0.14.0';
+import {installPianoRoll} from './piano-roll.js';
+import {normalizeNotes,resolvePatternClip,writePatternChannel,resizePattern,patternBarOptions,MAX_PATTERN_BARS,MAX_PATTERN_STEPS} from './piano-model.js';
+import {installStudioWorkflow,automationParameters} from './studio-workflow.js';
+import {MAX_BARS,sessionBars,fitSession,normaliseRouting,audioAssetIds,impulseAssetIds,saveActivePlaylist,changeAudioTempo} from './studio-model.js';
+import {normaliseCurve} from './automation.js';
+import {reorderTrackList,stepTrackDestination,clampTrackVolume,installTrackReordering,removeProjectTrack,installPanEditing} from './tracks.js';
+import {snapBar as snapToGrid,musicalPosition as plainPosition,splitClip as splitClipData,trimClip,MIN_CLIP_LENGTH} from './editing.js';
 // With meter changes, the Bar grid follows the real bar lines and positions are counted through the meters.
 function snapBar(value,mode='grid',grid=1/16){return grid===1&&mode!=='slip'&&Number.isFinite(value)&&hasMeterMap(project)?snapToBarLine(project,value):snapToGrid(value,mode,grid);}
 function musicalPosition(bar){if(!hasMeterMap(project))return plainPosition(bar);const step=Math.max(0,bar*16),m=meterPosition(project,step),segment=meterSegments(project).findLast(s=>s.start<=step+1e-9),inBeat=((step-segment.start)%segment.barSteps)%segment.beatSteps;return String(m.bar).padStart(3,'0')+' | '+m.beat+' | '+String(Math.round(inBeat*240)).padStart(3,'0');}
-import {EFFECT_PACKS,PACK_EFFECTS,relayTimes} from './packs.js?v=0.14.0';
+import {EFFECT_PACKS,PACK_EFFECTS,relayTimes} from './packs.js';
 import {createDivinityUI} from './divinity-ui.js';
-import {AudioEngine,emptyProject,uid,noteName,bufferToWav} from './audio.js?v=0.15.12';
+import {AudioEngine,emptyProject,uid,noteName,bufferToWav} from './audio.js';
 import {bypassedInserts,enableBypassedInserts,bypassSummary} from './bypass-report.js';
-import {personalEffectPresets,saveEffectPreset,applyPersonalEffectPreset,nextPresetIndex,compareInsert,copyInsertComparison,INSTRUMENTS,EFFECTS,DRUM_VOICES,ensurePlugins,formatParam,placeInsert,moveInsert,INSERT_COUNT,effectDefinition,effectType,copyInsert,changeInstrument,instrumentDefinition} from './plugins.js?v=0.14.0';
-import {recordingSettings,createRecordingGraph,measureBuffer,normalisationGain,clampClipGain} from './recording.js?v=0.14.0';
-import {installKnobControls} from './controls.js?v=0.15.13';
-import {PluginInstances} from './plugin-instances.js?v=1';
+import {personalEffectPresets,saveEffectPreset,applyPersonalEffectPreset,nextPresetIndex,compareInsert,copyInsertComparison,INSTRUMENTS,EFFECTS,DRUM_VOICES,ensurePlugins,formatParam,placeInsert,moveInsert,INSERT_COUNT,effectDefinition,effectType,copyInsert,changeInstrument,instrumentDefinition} from './plugins.js';
+import {recordingSettings,createRecordingGraph,measureBuffer,normalisationGain,clampClipGain} from './recording.js';
+import {installKnobControls} from './controls.js';
+import {PluginInstances} from './plugin-instances.js';
 import {PluginWindowManager} from './plugin-window-manager.js';
 import {findPluginControl,scopePluginWindowIds} from './plugin-window-dom.js';
 import {PluginEditHistory,capturePluginEdit,applyPluginEdit} from './plugin-edit-history.js';
@@ -140,9 +140,9 @@ const pluginWindowTemplate=document.getElementById('pluginFloat');
 pluginWindowTemplate.remove();
 let pluginWindowSerial=0,bundleOwner=null;
 import {installFloatingWindow} from './windows.js';
-import {FACTORY_PRESETS,presetsFor,matchPreset,applyFactoryPreset,exportRack,importRack} from './bundle.js?v=0.14.0';
+import {FACTORY_PRESETS,presetsFor,matchPreset,applyFactoryPreset,exportRack,importRack} from './bundle.js';
 
-import {MASTER_MODULES,MASTER_PRESETS,masteringSettings,applyMasterPreset,matchMasterPreset,exportMasterRack,importMasterRack} from './mastering.js?v=0.15.12';
+import {MASTER_MODULES,MASTER_PRESETS,masteringSettings,applyMasterPreset,matchMasterPreset,exportMasterRack,importMasterRack} from './mastering.js';
 
 import {ROLL_TYPES,ROLL_CURVES,toggleRoll,stepHasRoll} from './drum-rolls.js';
 import {normaliseVcas} from './trim-vca.js';
@@ -157,7 +157,7 @@ import {normaliseMarkers,renderMarkerFlags,installMarkers,addMarker} from './mar
 import {normaliseGroups,linkVolume,linkState,linkAutomationMode} from './mix-groups.js';
 import {decorateGroups,installGroups} from './mix-groups-ui.js';
 import {installIoSetup,labelInputSelectors,normaliseIo,OUTPUT_DEVICE_KEY} from './io-setup.js';
-import {DRUM_GROOVES,SESSION_TEMPLATES,createContentTrack,createContentClip,createFactorySession,contentCounts,FACTORY_STYLES} from './content.js?v=0.14.0';
+import {DRUM_GROOVES,SESSION_TEMPLATES,createContentTrack,createContentClip,createFactorySession,contentCounts,FACTORY_STYLES} from './content.js';
 
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const paths={play:'<path d="m6 3 11 7-11 7Z"/>',pause:'<path d="M7 4v12M13 4v12"/>',stop:'<rect x="5" y="5" width="10" height="10" rx="1"/>',rewind:'<path d="M4 4v12m11-12-8 6 8 6Z"/>',loop:'<path d="M16 6H6a3 3 0 0 0-3 3v2m1 3h10a3 3 0 0 0 3-3V9M13 3l3 3-3 3M7 11l-3 3 3 3"/>',metronome:'<path d="m8 3-4 14h12L12 3ZM10 12l5-8M7 13h6"/>',chevron:'<path d="m6 8 4 4 4-4"/>','chevron-right':'<path d="m8 5 5 5-5 5"/>',search:'<circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/>',grid:'<rect x="3" y="3" width="5" height="5" rx="1"/><rect x="12" y="3" width="5" height="5" rx="1"/><rect x="3" y="12" width="5" height="5" rx="1"/><rect x="12" y="12" width="5" height="5" rx="1"/>',wave:'<path d="M2 10h2l2-6 3 12 3-12 3 12 2-6h1"/>',piano:'<rect x="2" y="4" width="16" height="12" rx="1"/><path d="M6 4v12m4-12v12m4-12v12M4 4v6m4-6v6m4-6v6m4-6v6"/>',drums:'<rect x="3" y="3" width="5" height="5" rx="1"/><rect x="11" y="3" width="5" height="5" rx="1"/><rect x="3" y="11" width="5" height="5" rx="1"/><rect x="11" y="11" width="5" height="5" rx="1"/>',mic:'<rect x="7" y="2" width="6" height="10" rx="3"/><path d="M4 9v1a6 6 0 0 0 12 0V9m-6 7v3m-3 0h6"/>',upload:'<path d="M10 13V3M6 7l4-4 4 4M3 12v5h14v-5"/>',download:'<path d="M10 3v10m-4-4 4 4 4-4M3 14v3h14v-3"/>',plus:'<path d="M10 4v12M4 10h12"/>',close:'<path d="m5 5 10 10M5 15 15 5"/>',undo:'<path d="M3 8h9a5 5 0 0 1 0 10M3 8l4-4M3 8l4 4"/>',redo:'<path d="M17 8H8a5 5 0 0 0 0 10M17 8l-4-4M17 8l-4 4"/>',help:'<circle cx="10" cy="10" r="7"/><path d="M8 7a2 2 0 0 1 4 0c0 2-2 2-2 4m0 3h0"/>',timeline:'<path d="M3 4h12v3H3Zm4 5h10v3H7Zm-4 5h9v3H3Z"/>',sliders:'<path d="M5 3v5m0 4v5m5-14v9m0 4v1m5-14v2m0 4v8M3 8h4v4H3Zm5 4h4v4H8Zm5-7h4v4h-4Z"/>',copy:'<rect x="7" y="7" width="10" height="10" rx="1"/><path d="M13 5V3H3v10h2"/>',trash:'<path d="M3 5h14M8 3h4M5 5l1 12h8l1-12M8 8v6m4-6v6"/>',more:'<circle cx="4" cy="10" r=".6"/><circle cx="10" cy="10" r=".6"/><circle cx="16" cy="10" r=".6"/>',power:'<path d="M10 2v7M6 4a7 7 0 1 0 8 0"/>',save:'<path d="M3 3h12l2 2v12H3ZM6 3v5h7V3M6 17v-6h8v6"/>',folder:'<path d="M2 5h6l2 2h8l-2 10H2Z"/>',check:'<path d="m4 10 4 4 8-8"/>'};
@@ -1995,7 +1995,7 @@ async function applyTune(){
   const tr=currentTrack(),clip=currentClip(),asset=assets.get(clip?.originalAudioId||clip?.audioId);if(!asset||tuneBusy)return;if(recording){toast('Termine la prise avant d’appliquer TUNE.');return;}
   if(asset.buffer.duration>180){toast('Pour cette version, TUNE traite des prises de 3 minutes maximum.');return;}
   tuneBusy=true;engine.pause();updateTransport();renderTune();const options=clone(tr.tune);let worker;
-  try{worker=new Worker(new URL('./tune-worker.js?v=0.14.0',import.meta.url),{type:'module'});const channels=Array.from({length:asset.buffer.numberOfChannels},(_,i)=>asset.buffer.getChannelData(i).slice());
+  try{worker=new Worker(new URL('./tune-worker.js',import.meta.url),{type:'module'});const channels=Array.from({length:asset.buffer.numberOfChannels},(_,i)=>asset.buffer.getChannelData(i).slice());
     const result=await new Promise((resolve,reject)=>{worker.onmessage=e=>{if(e.data.error)reject(new Error(e.data.error));else if(e.data.result)resolve(e.data.result);else{const span=$('tuneContent').querySelector('.tune-apply span');if(span)span.textContent=e.data.progress+' %';}};worker.onerror=e=>reject(new Error(e.message||'Le moteur TUNE n’a pas démarré.'));worker.postMessage({channels,sampleRate:asset.buffer.sampleRate,options},channels.map(c=>c.buffer));});
     if(!result.report.voicedFrames){toast('Aucune hauteur stable détectée. Essaie une voix seule, sans instrumental.');return;}
     if(!project.tracks.some(t=>t.id===tr.id&&t.clips.some(c=>c.id===clip.id))){toast('Le clip a changé pendant le traitement. Sélectionne-le et réessaie.');return;}

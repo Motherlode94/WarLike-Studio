@@ -27,7 +27,7 @@ try{
  // Live playback: every kick is scheduled at the time the tempo map gives.
  await page.evaluate(async()=>{
   const qa=window.tempoQA={hits:[],tempo:[]};
-  const {AudioEngine}=await import('/audio.js?v=0.15.12'),init=AudioEngine.prototype.init,drum=AudioEngine.prototype.drum;
+  const {AudioEngine}=await import('/audio.js'),init=AudioEngine.prototype.init,drum=AudioEngine.prototype.drum;
   AudioEngine.prototype.init=async function(){qa.engine=this;return init.call(this);};
   AudioEngine.prototype.drum=function(ctx,input,voice,time,live,...rest){if(live&&this===qa.engine)qa.hits.push(time-this.playStartAt);return drum.call(this,ctx,input,voice,time,live,...rest);};
  });

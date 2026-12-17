@@ -14,11 +14,11 @@ import {micColorGains} from './vox-mic-model.js';
 import {voxCleanCurve,voxGateCurve} from './vox-clean-model.js';
 import {circuitColorCurve} from './circuit-color-model.js';
 import {addCircuit,syncCircuit,circuitBindings} from './analog-circuit-audio.js';
-import {STUDIO_EFFECTS} from './studio-packs.js?v=0.14.0';
-import {createVoxBC,syncVoxBC} from './vox-bc-audio.js?v=0.14.0';
+import {STUDIO_EFFECTS} from './studio-packs.js';
+import {createVoxBC,syncVoxBC} from './vox-bc-audio.js';
 const db=x=>10**(x/20),curve=fn=>Float32Array.from({length:4097},(_,i)=>fn(i/2048-1)),prepared=new WeakMap();
 export async function prepareStudioContext(ctx){await measureOversamplingLatency();if(!ctx.audioWorklet)return;if(!prepared.has(ctx)){const task=Promise.all([
- ctx.audioWorklet.addModule(new URL('./vocal-worklet.js?v=0.14.0',import.meta.url)),
+ ctx.audioWorklet.addModule(new URL('./vocal-worklet.js',import.meta.url)),
  ctx.audioWorklet.addModule(new URL('./voice-shift-worklet.js',import.meta.url)),
  ctx.audioWorklet.addModule(new URL('./vector-limit-worklet.js',import.meta.url)),
  ctx.audioWorklet.addModule(new URL('./compressor-worklet.js',import.meta.url)),

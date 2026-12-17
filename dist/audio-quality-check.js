@@ -1,6 +1,6 @@
-import {prepareStudioContext} from './studio-pack-audio.js?v=0.14.0';
-import {createPackProcessors,syncPackProcessors} from './pack-audio.js?v=0.14.0';
-import {pluginDefaults} from './plugins.js?v=0.14.0';
+import {prepareStudioContext} from './studio-pack-audio.js';
+import {createPackProcessors,syncPackProcessors} from './pack-audio.js';
+import {pluginDefaults} from './plugins.js';
 
 const output=document.querySelector('#results');
 const button=document.querySelector('#run');

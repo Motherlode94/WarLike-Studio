@@ -1,4 +1,4 @@
-import {pluginBundle,pluginCategory,pluginSearchText} from './plugin-picker.js?v=0.15.11';
+import {pluginBundle,pluginCategory,pluginSearchText} from './plugin-picker.js';
 import {PRESET_SOURCES,presetFolder,presetFolderSearch} from './preset-folders.js';
 const normal=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 export const sidebarPath=(id,def)=>[pluginBundle(id,def),pluginCategory(id,def)];

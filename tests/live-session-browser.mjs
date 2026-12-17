@@ -49,7 +49,7 @@ try{
  await page.locator('#projectInput').setInputFiles({name:'live.chayah',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
  await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Projet importé et sauvegardé.');
  await page.locator('.reference-window-menu>summary').click();await page.locator('#studioLayoutProfile').selectOption('fl');await page.locator('.reference-window-menu>summary').click();
- await page.evaluate(async()=>{const {AudioEngine}=await import('/audio.js?v=0.15.12');const on=AudioEngine.prototype.noteOn,off=AudioEngine.prototype.noteOff;window.__liveEvents=[];AudioEngine.prototype.noteOn=function(...args){window.__liveEngine=this;window.__liveEvents.push(['on',args[0]]);return on.apply(this,args);};AudioEngine.prototype.noteOff=function(...args){window.__liveEvents.push(['off',args[0]]);return off.apply(this,args);};});
+ await page.evaluate(async()=>{const {AudioEngine}=await import('/audio.js');const on=AudioEngine.prototype.noteOn,off=AudioEngine.prototype.noteOff;window.__liveEvents=[];AudioEngine.prototype.noteOn=function(...args){window.__liveEngine=this;window.__liveEvents.push(['on',args[0]]);return on.apply(this,args);};AudioEngine.prototype.noteOff=function(...args){window.__liveEvents.push(['off',args[0]]);return off.apply(this,args);};});
  await page.keyboard.press('F7');await page.locator('.fl-piano').waitFor({state:'visible'});
  await page.locator('.pr-more-tools>summary').click();await page.locator('#prMidi').click();
  const midi=data=>page.evaluate(data=>window.__testMidi.input.onmidimessage({data}),data);

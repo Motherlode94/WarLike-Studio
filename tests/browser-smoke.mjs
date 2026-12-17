@@ -25,7 +25,7 @@ try {
    createButtonRight:document.querySelector('#libraryNew')?.getBoundingClientRect().right,
    dialogRight:document.querySelector('#modal')?.getBoundingClientRect().right
  }));
- assert.ok(activeProjectStyle.cssHref?.includes('0.14.2-project-home'),'browser must load fresh Studio CSS');
+ assert.ok(activeProjectStyle.cssHref?.endsWith('/studio.css'),'Studio CSS is loaded from its single unversioned URL');
  assert.ok(activeProjectStyle.contentWidth<=activeProjectStyle.parentWidth+1,'project home must fit modal body');
  assert.ok(activeProjectStyle.createButtonRight<=activeProjectStyle.dialogRight+1,'create action must be visible within modal');
 
