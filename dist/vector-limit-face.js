@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 // Read-only instrumentation: taps terminate in analysers, never in the audible path.
 const active=new Map(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const peakDb=peak=>peak>0?20*Math.log10(peak):-Infinity;
@@ -9,7 +10,7 @@ function tap(node){
  for(const [i,m] of meters.entries()){m.fftSize=2048;split.connect(m,i);}
  node.connect(split);
  const buffer=new Float32Array(2048);
- return {read(){let peak=0;for(const m of meters){m.getFloatTimeDomainData(buffer);for(const x of buffer)peak=Math.max(peak,Math.abs(x));}return peakDb(peak);},dispose(){try{node.disconnect(split);}catch{}split.disconnect();meters.forEach(m=>m.disconnect());}};
+ return {read(){let peak=0;for(const m of meters){m.getFloatTimeDomainData(buffer);for(const x of buffer)peak=Math.max(peak,Math.abs(x));}return peakDb(peak);},dispose(){try{node.disconnect(split);}catch(ignoredError){noteIgnored(ignoredError,'vector-limit-face · disconnect')}split.disconnect();meters.forEach(m=>m.disconnect());}};
 }
 function detach(entry){entry.input?.dispose();entry.output?.dispose();entry.input=entry.output=entry.stage=null;}
 function meterSvg(kind,label,scale){

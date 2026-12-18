@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 // What you see and hear while recording: an input meter, a live spectrum, the waveform of the take growing on its
 // track, and the microphone return (retour micro) as one visible switch instead of a box in a settings dialog.
 // Pure helpers first; installRecordMonitor wires them to the page.
@@ -44,12 +45,12 @@ export function installRecordMonitor(d){
  // The panel can be moved out of the way by its title; the place is remembered.
  {const header=hud.querySelector('header');header.style.cursor='grab';header.title='Glisse pour déplacer le panneau';
   const place=(left,top)=>{const w=hud.offsetWidth||560,h=hud.offsetHeight||300;hud.style.left=Math.max(4,Math.min(innerWidth-w-4,left))+'px';hud.style.top=Math.max(4,Math.min(innerHeight-h-4,top))+'px';hud.style.right='auto';hud.style.bottom='auto';};
-  try{const saved=JSON.parse(localStorage.getItem('warlike.recordMonitor.position')||'null');if(saved&&Number.isFinite(saved.left)&&Number.isFinite(saved.top))hud.dataset.place=JSON.stringify(saved);}catch{}
+  try{const saved=JSON.parse(localStorage.getItem('warlike.recordMonitor.position')||'null');if(saved&&Number.isFinite(saved.left)&&Number.isFinite(saved.top))hud.dataset.place=JSON.stringify(saved);}catch(ignoredError){noteIgnored(ignoredError,'record-monitor · localStorage')}
   hud.restorePlace=()=>{if(hud.dataset.place){const s=JSON.parse(hud.dataset.place);place(s.left,s.top);}};
   let grab=null;
-  header.addEventListener('pointerdown',e=>{const r=hud.getBoundingClientRect();grab={x:e.clientX-r.left,y:e.clientY-r.top,id:e.pointerId};try{header.setPointerCapture(e.pointerId);}catch{}e.preventDefault();});
+  header.addEventListener('pointerdown',e=>{const r=hud.getBoundingClientRect();grab={x:e.clientX-r.left,y:e.clientY-r.top,id:e.pointerId};try{header.setPointerCapture(e.pointerId);}catch(ignoredError){noteIgnored(ignoredError,'record-monitor · pointer-capture')}e.preventDefault();});
   header.addEventListener('pointermove',e=>{if(grab&&e.pointerId===grab.id)place(e.clientX-grab.x,e.clientY-grab.y);});
-  const drop=e=>{if(!grab||e.pointerId!==grab.id)return;grab=null;const r=hud.getBoundingClientRect(),saved={left:Math.round(r.left),top:Math.round(r.top)};hud.dataset.place=JSON.stringify(saved);try{localStorage.setItem('warlike.recordMonitor.position',JSON.stringify(saved));}catch{}};
+  const drop=e=>{if(!grab||e.pointerId!==grab.id)return;grab=null;const r=hud.getBoundingClientRect(),saved={left:Math.round(r.left),top:Math.round(r.top)};hud.dataset.place=JSON.stringify(saved);try{localStorage.setItem('warlike.recordMonitor.position',JSON.stringify(saved));}catch(ignoredError){noteIgnored(ignoredError,'record-monitor · localStorage')}};
   header.addEventListener('pointerup',drop);header.addEventListener('pointercancel',drop);}
  let time=null,freq=null,history=[],lanePeaks=[],hold=-Infinity,holdUntil=0,active=null,silentSince=0;
  const setup=()=>d.getProject().audioSetup||(d.getProject().audioSetup={});
@@ -67,7 +68,7 @@ export function installRecordMonitor(d){
  const switchMonitor=()=>{const a=setup();a.monitor=a.monitor!==true;a.monitorLevelDb=safeMonitorDb(a.monitorLevelDb);try{route();}catch(error){a.monitor=false;d.toast('Retour micro indisponible : '+error.message);}paint();d.save?.();
   d.toast(a.monitor?'Retour casque direct actif'+(d.getRecording()?'':' pour la prochaine prise')+' : utilise un casque, sinon le micro reprend les enceintes (larsen).':'Retour micro coupé.');};
  toggle.onclick=switchMonitor;q('monitor').onclick=switchMonitor;
- q('level').oninput=e=>{const a=setup();a.monitorLevelDb=a.monitorLevel2Db=safeMonitorDb(e.target.value);paint();if(a.monitor)try{route();}catch{}};
+ q('level').oninput=e=>{const a=setup();a.monitorLevelDb=a.monitorLevel2Db=safeMonitorDb(e.target.value);paint();if(a.monitor)try{route();}catch(ignoredError){noteIgnored(ignoredError,'record-monitor · cleanup')}};
  q('level').onchange=()=>d.save?.();
  // The take drawn on its track while it is being recorded.
  const laneClip=rec=>{

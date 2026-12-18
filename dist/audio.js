@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 import {butterQ,DSP_REVISION} from './filter-q.js';import {instrumentTrackIsStereo} from './stereo-instruments.js';import {seededNoise} from './seeded-noise.js';import {calibrationStage,calibrationGain} from './analog-calibration.js';import {dryAlignment,oversamplingCompensated,measureOversamplingLatency} from './oversampling-latency.js';
 import {masterRackLatency} from './master-rack-model.js';
 import {createCompressor} from './compressor-audio.js';
@@ -16,35 +17,35 @@ import {hardiInstrumentVoice} from './hardi-audio.js';
 import {playWLVocal} from './wl-vocal-voices.js';
 import {loadRecordedDrumKit,playRecordedDrum} from './recorded-drum-kits.js';
 import {instrumentVoice} from './instrument-voices.js';
-import {prepareStudioContext} from './studio-pack-audio.js?v=0.14.0';
+import {prepareStudioContext} from './studio-pack-audio.js';
 import {createReverbStage,syncAlgoReverb,disposeReverbStage} from './reverb-audio.js';
-import {bindImpulseResolver} from './exo-audio.js?v=0.14.0';
+import {bindImpulseResolver} from './exo-audio.js';
 import {usesConsoleStrip,consoleLaw} from './console-dsp.js';
 import {instrumentTrimGain,instrumentTrimDb} from './instrument-levels.js';
 import {upgradeProject} from './project-upgrade.js';
 import {createConsoleStrip,syncConsoleStrip,disposeConsoleStrip} from './console-audio.js';
 import {impulseTailSeconds} from './impulse-file.js';
-import {samplerVoice} from './sampler.js?v=0.14.0';
-import {ACOUSTIC_INSTRUMENTS} from './acoustic.js?v=0.14.0';
-import {loadAcousticBank,acousticVoice} from './acoustic-audio.js?v=0.14.0';
-import {exoVoice} from './exo-audio.js?v=0.14.0';
-import {exoArpeggiate,exoChannelMap} from './exo.js?v=0.14.0';
-import {resolvePatternClip,patternPlaybackProject} from './piano-model.js?v=0.14.0';
-import {normaliseRouting,audibleIds,compensationDelays,routingLatency,fadeValue} from './studio-model.js?v=0.14.0';
-import {bindings,automateParam,instrumentParamsAt} from './automation.js?v=0.14.0';
+import {samplerVoice} from './sampler.js';
+import {ACOUSTIC_INSTRUMENTS} from './acoustic.js';
+import {loadAcousticBank,acousticVoice} from './acoustic-audio.js';
+import {exoVoice} from './exo-audio.js';
+import {exoArpeggiate,exoChannelMap} from './exo.js';
+import {resolvePatternClip,patternPlaybackProject} from './piano-model.js';
+import {normaliseRouting,audibleIds,compensationDelays,routingLatency,fadeValue} from './studio-model.js';
+import {bindings,automateParam,instrumentParamsAt} from './automation.js';
 import {READS_CURVES,holdKey} from './automation-modes.js';
 import {trackOffsetGain} from './trim-vca.js';
 import {voicePlan,needsRender,clipStretch,elasticMode,elasticKey} from './elastic-audio.js';
 import {reaches} from './studio-model.js';
 import {noteVariance,hitVariance} from './humanize.js';
-import {encodeWav} from './wav.js?v=0.14.0';
+import {encodeWav} from './wav.js';
 import {encodeWavBlob,writeWav} from './wav-export.js';
-import {createPackProcessors,syncPackProcessors} from './pack-audio.js?v=0.14.0';
-import {packTail} from './packs.js?v=0.14.0';
-import {ensurePlugins,DRUM_VOICES,EFFECTS,pluginDefaults,effectType} from './plugins.js?v=0.14.0';
-import {clampClipGain} from './recording.js?v=0.14.0';
-import {createFactorySession,DRUM_GROOVES} from './content.js?v=0.14.0';
-import {createMasterChain,syncMasterChain,masteringSettings} from './mastering.js?v=0.15.12';
+import {createPackProcessors,syncPackProcessors} from './pack-audio.js';
+import {packTail} from './packs.js';
+import {ensurePlugins,DRUM_VOICES,EFFECTS,pluginDefaults,effectType} from './plugins.js';
+import {clampClipGain} from './recording.js';
+import {createFactorySession,DRUM_GROOVES} from './content.js';
+import {createMasterChain,syncMasterChain,masteringSettings} from './mastering.js';
 import {renderScheduled} from './offline-schedule.js';
 export const uid = () => Math.random().toString(36).slice(2, 11);
 export const dbGain = db => Math.pow(10, db / 20);
@@ -132,18 +133,18 @@ export class AudioEngine {
   // Master-rack and insert-instance channels (no master) keep the plain panner: they never pan.
   wantsConsoleStrip(ctx,master){return !!(master&&ctx.audioWorklet&&usesConsoleStrip(DSP_REVISION,this.getProject().console));}
   panStage(ctx,tr,master){
-    if(this.wantsConsoleStrip(ctx,master))try{return createConsoleStrip(ctx,{pan:tr.pan,revision:DSP_REVISION,settings:this.getProject().console});}catch{}
+    if(this.wantsConsoleStrip(ctx,master))try{return createConsoleStrip(ctx,{pan:tr.pan,revision:DSP_REVISION,settings:this.getProject().console});}catch(ignoredError){noteIgnored(ignoredError,'audio · cleanup')}
     return ctx.createStereoPanner();
   }
   disposeChannel(ch){
     disposeConsoleStrip(ch.pan);
     ch.compressor?.dispose();ch.pack?.dispose();disposeReverbStage(ch.auraAlgo);ch.auraAlgo=null;for(const child of ch.instanceChannels?.values()||[])this.disposeChannel(child);
-    for(const stage of Object.values(ch.stages||{}))for(const node of [stage.input,stage.output])try{node.disconnect();}catch{}
-    for(const send of ch.sendNodes?.values()||[])for(const node of [send.gain,send.delay])try{node.disconnect();}catch{}
-    for(const node of Object.values(ch))if(node&&typeof node.disconnect==='function')try{node.disconnect();}catch{}
+    for(const stage of Object.values(ch.stages||{}))for(const node of [stage.input,stage.output])try{node.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'audio · disconnect')}
+    for(const send of ch.sendNodes?.values()||[])for(const node of [send.gain,send.delay])try{node.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'audio · disconnect')}
+    for(const node of Object.values(ch))if(node&&typeof node.disconnect==='function')try{node.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'audio · disconnect')}
   }
   resetSession(){this.clearDirectMonitoring();this.stop();this.stopPreview();this.patternMode=null;this.clipPreview=null;this.takePreview=null;this.exoPatternCache?.clear();if(this.graph){for(const ch of this.channels.values())this.disposeChannel(ch);this.channels.clear();const master=this.graph.mastering;if(master?.press){master.pressInput.disconnect(master.press);master.press.dispose();master.press=null;}if(master?.peakProcessor){master.drive.disconnect(master.peakProcessor.input);master.peakProcessor.dispose();master.peakProcessor=null;}this.graph.routeSignature=null;}}
-  voiceScope(ctx){const nodes=[],sources=[];let remaining=0;return {node(kind){const node=ctx[kind]();nodes.push(node);return node;},watch(source){if(sources.includes(source))return;sources.push(source);remaining++;source.addEventListener('ended',()=>{if(--remaining===0)for(const node of nodes)try{node.disconnect();}catch{}});}};}
+  voiceScope(ctx){const nodes=[],sources=[];let remaining=0;return {node(kind){const node=ctx[kind]();nodes.push(node);return node;},watch(source){if(sources.includes(source))return;sources.push(source);remaining++;source.addEventListener('ended',()=>{if(--remaining===0)for(const node of nodes)try{node.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'audio · disconnect')}});}};}
   buildGraph(ctx,{captureId=null,preFader=false}={}) {
     // One engine: every session runs the current DSP (older sessions are upgraded when opened, project-upgrade.js).
     ctx.__dspRevision=DSP_REVISION;
@@ -262,7 +263,7 @@ export class AudioEngine {
     const order=tr.inserts.filter(id=>id&&e[id].enabled),signature=order.join(',');
     const live=typeof OfflineAudioContext==='undefined'||!(ch.input.context instanceof OfflineAudioContext),matched=live?order.filter(id=>this.levelMatch?.has(tr.id+'\u0000'+id)):[],routeKey=signature+'|'+matched.join(',');
     if(ch.routeSignature!==routeKey){ch.input.disconnect();for(const stage of Object.values(ch.stages))stage.output.disconnect();for(const m of ch.levelMatchNodes?.values()||[]){m.gain.disconnect();}let last=ch.input;for(const id of order){const stage=ch.stages[id];last.connect(stage.input);if(matched.includes(id)){const m=this.levelMatchNode(ch,id);last.connect(m.pre);stage.output.connect(m.post);stage.output.connect(m.gain);last=m.gain;}else last=stage.output;}
-      for(const [id,m] of ch.levelMatchNodes||[])if(!matched.includes(id)){try{m.pre.disconnect();m.post.disconnect();}catch{}ch.levelMatchNodes.delete(id);}
+      for(const [id,m] of ch.levelMatchNodes||[])if(!matched.includes(id)){try{m.pre.disconnect();m.post.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'audio · disconnect')}ch.levelMatchNodes.delete(id);}
       last.connect(ch.pan);ch.effectsOutput=last;ch.routeSignature=routeKey;}
     const drive=e.color.enabled?e.color.drive:0;
     // Since DSP revision 4 an enabled COLOR keeps a (linear) curve at drive 0, so its oversampling delay,
@@ -303,9 +304,9 @@ export class AudioEngine {
       const source=id&&id!==tr.id&&!reaches(p.tracks,tr.id,id)?graph.channels.get(id):null;
       // The key path is only wired while a source exists: an idle filter still emits a silent channel,
       // which the detector would read as a muted key.
-      if(ch.keySource!==source){if(ch.keySource){try{ch.keySource.gain.disconnect(ch.keyHP);}catch{}try{ch.keyLP.disconnect(ch.compressor);}catch{}}
+      if(ch.keySource!==source){if(ch.keySource){try{ch.keySource.gain.disconnect(ch.keyHP);}catch(ignoredError){noteIgnored(ignoredError,'audio · disconnect')}try{ch.keyLP.disconnect(ch.compressor);}catch(ignoredError){noteIgnored(ignoredError,'audio · disconnect')}}
         // Swap to the two-input (keyed) compressor only while a key exists; back to the plain one without.
-        if(ch.compressor&&ch.compressor.keyed!==!!source){const old=ch.compressor;try{ch.stages.glue.input.disconnect(old);}catch{}old.dispose();ch.compressor=createCompressor(ch.input.context,null,{keyed:!!source});ch.stages.glue.input.connect(ch.compressor);ch.compressor.connect(ch.compressWet);ch.keySource=source;this.syncEffects(ch,tr,ch.input.context.currentTime,true);}
+        if(ch.compressor&&ch.compressor.keyed!==!!source){const old=ch.compressor;try{ch.stages.glue.input.disconnect(old);}catch(ignoredError){noteIgnored(ignoredError,'audio · disconnect')}old.dispose();ch.compressor=createCompressor(ch.input.context,null,{keyed:!!source});ch.stages.glue.input.connect(ch.compressor);ch.compressor.connect(ch.compressWet);ch.keySource=source;this.syncEffects(ch,tr,ch.input.context.currentTime,true);}
         if(source){source.gain.connect(ch.keyHP);if(ch.compressor)ch.keyLP.connect(ch.compressor,0,1);}ch.keySource=source;}}
   }
   // Touch / Latch / Write: while the hand is on a control, its curve stops driving the parameter.
@@ -378,11 +379,11 @@ export class AudioEngine {
   pause() {this.stopLiveNotes();this.stopPreview();this.stopReference();this.playRequest=(this.playRequest||0)+1;if(this.playing)this.position=this.getPosition();this.playing=false;clearInterval(this.timer);this.killVoices();if(this.ctx&&this.graph)this.clearAutomation(this.graph,this.ctx.currentTime);}
   stop() {this.pause();this.position=0;}
   seek(step) {const was=this.playing;this.pause();this.position=clamp(step,0,this.getPlaybackProject().bars*16-1);if(was)this.play();}
-  killVoices() {for(const src of this.voices){try{src.stop()}catch{}}this.voices.clear();this.audioLevels.clear();}
+  killVoices() {for(const src of this.voices){try{src.stop()}catch(ignoredError){noteIgnored(ignoredError,'audio · stop')}}this.voices.clear();this.audioLevels.clear();}
   setClipGain(id,gainDb){for(const node of this.audioLevels.get(id)||[])node.gain.setTargetAtTime(dbGain(clampClipGain(gainDb)),this.ctx.currentTime,.01);}
   remember(src) {this.voices.add(src);src.addEventListener('ended',()=>{this.voices.delete(src);this.previewVoices?.delete(src);});}
   playReference(buffer,{offset=0,gainDb=0}={}){this.pause();if(!this.ctx||offset>=buffer.duration)return;this.graph.monitor.gain.setValueAtTime(0,this.ctx.currentTime);const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();source.buffer=buffer;gain.gain.value=dbGain(gainDb);source.connect(gain);gain.connect(this.ctx.destination);this.referenceSource=source;this.referenceGain=gain;source.onended=()=>this.stopReference();source.start(0,Math.max(0,offset));}
-  stopReference(){const source=this.referenceSource;this.referenceSource=null;if(source){source.onended=null;try{source.stop();source.disconnect();this.referenceGain.disconnect();}catch{}}if(this.graph?.monitor)this.graph.monitor.gain.setValueAtTime(1,this.ctx.currentTime);}
+  stopReference(){const source=this.referenceSource;this.referenceSource=null;if(source){source.onended=null;try{source.stop();source.disconnect();this.referenceGain.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'audio · disconnect')}}if(this.graph?.monitor)this.graph.monitor.gain.setValueAtTime(1,this.ctx.currentTime);}
   schedulePartialAudio(position) {
     const stepSec=this.stepDuration;
     for(const tr of this.getPlaybackProject().tracks)for(const clip of tr.clips) {
@@ -546,7 +547,7 @@ export class AudioEngine {
     const cache=this.elasticCache??=new Map(),ratio=clipStretch(tr,clip),mode=elasticMode(tr),key=elasticKey(clip,ratio,mode);
     if(cache.has(key))return Promise.resolve(cache.get(key));
     const buffer=asset.buffer,channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i).slice());
-    const job=new Promise((resolve,reject)=>{const worker=new Worker(new URL('./stretch-worker.js?v=0.14.0',import.meta.url),{type:'module'});
+    const job=new Promise((resolve,reject)=>{const worker=new Worker(new URL('./stretch-worker.js',import.meta.url),{type:'module'});
       worker.onmessage=({data})=>{if(data.progress!==undefined)return;worker.terminate();if(data.error)return reject(Error(data.error));
         const out=new AudioBuffer({numberOfChannels:data.channels.length,length:data.channels[0].length,sampleRate:buffer.sampleRate});data.channels.forEach((c,i)=>out.copyToChannel(c,i));resolve(out);};
       worker.onerror=e=>{worker.terminate();reject(Error(e.message||'Étirement impossible.'));};
@@ -581,7 +582,7 @@ export class AudioEngine {
   noteOff(token,immediate=false){const entry=this.liveNotes?.get(token);if(!entry)return;this.liveNotes.delete(token);entry.voice?.stop(immediate);}
   stopLiveNotes(){for(const token of this.liveNotes?.keys()||[])this.noteOff(token,true);for(const voice of this.liveVoicePool||[])voice.stop(true);this.liveVoicePool?.clear();}
   async preview(type,note=57,trackId=null,velocity=1) {if(this.sessionPreview?.state.status!=='idle')this.stopPreview();if(type==='instrument'){this.onSampleStatus?.({type,error:'Charge un instrument sur cette piste pour jouer les notes.'});return false;}try{await this.init();if(ACOUSTIC_INSTRUMENTS[type])await this.prepareBank(this.ctx,type);const tr=this.getProject().tracks.find(t=>trackId?t.id===trackId:t.type===type);const out=tr?this.channels.get(tr.id).input:this.previewOutput(type);if(Object.hasOwn(DRUM_VOICES,type))this.drum(this.ctx,this.master,type,this.ctx.currentTime,true);else this.synth(this.ctx,out,type,note,this.ctx.currentTime,.6,true,tr?.instrument,velocity,tr?.sampler);}catch(error){this.onSampleStatus?.({type,error:error.message});return false;}}
-  stopPreview(invalidate=true){if(invalidate){this.previewRequest=(this.previewRequest||0)+1;this.sessionPreview?.stop();}for(const source of this.previewVoices||[]){try{source.stop();}catch{}}this.previewVoices=new Set();}
+  stopPreview(invalidate=true){if(invalidate){this.previewRequest=(this.previewRequest||0)+1;this.sessionPreview?.stop();}for(const source of this.previewVoices||[]){try{source.stop();}catch(ignoredError){noteIgnored(ignoredError,'audio · stop')}}this.previewVoices=new Set();}
   // AE.04: auditions that bypass a track still hear the instrument's trim (revision 8), like playback does.
   // One gain per instrument type, kept for the context; a preview through a track is trimmed by its channel.
   previewOutput(type){

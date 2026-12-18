@@ -4,7 +4,7 @@ import {createCompressor} from './compressor-audio.js';
 import {createVectorLimiter,syncVectorLimiter} from './vector-limit-audio.js';
 import {routeMasterRack} from './master-rack-dsp.js';
 import {normalizeRack,rackType,rackLeaves,rackIsSplit} from './master-rack-model.js';
-import {EFFECTS} from './plugins.js?v=0.14.0';
+import {EFFECTS} from './plugins.js';
 // Original master-bus controls, shared by real-time playback and offline export.
 export const MASTER_BASE_MODULES={
   balance:{name:'BALANCE',subtitle:'MASTER EQUALIZER',description:'Nettoie le grave et ajuste le poids, la présence et l’air du mix.',controls:[

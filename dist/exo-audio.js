@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 import {createReverbStage,syncAlgoReverb,disposeReverbStage} from './reverb-audio.js';
 import {prepareImpulse} from './impulse-file.js';
 // AE.13: imported impulse responses come from the project's media. Each engine binds, per audio context,
@@ -20,7 +21,7 @@ import {createCompressor} from './compressor-audio.js';
 import {exoAirCurve,exoAirWet} from './exo-air-model.js';
 import {focusCurve} from './exo-focus-model.js';
 import {exoSpaceEnvelope} from './exo-space-model.js';
-import {exoSettings} from './exo.js?v=0.14.0';
+import {exoSettings} from './exo.js';
 const db=x=>10**(x/20),waveCurve=fn=>Float32Array.from({length:4097},(_,i)=>fn(i/2048-1));
 const waves=new WeakMap(),voicePools=new WeakMap(),impulses=new WeakMap();
 function customWave(ctx,index){let bank=waves.get(ctx);if(!bank)waves.set(ctx,bank=new Map());if(!bank.has(index)){const real=new Float32Array(33),imag=new Float32Array(33);for(let n=1;n<33;n++)imag[n]=index===4?(n%2?1/(n*n*.6):0):index===5?Math.sin(n*Math.PI*.23)/n:index===6?({1:1,2:.65,3:.3,4:.2,6:.1}[n]||0):0;bank.set(index,ctx.createPeriodicWave(real,imag));}return bank.get(index);}
@@ -35,8 +36,8 @@ export function exoVoice(ctx,out,midi,time,duration,raw,remember){
  }
  if(p.motion>0){const lfo=node('createOscillator'),depth=node('createGain');lfo.frequency.value=p.motionRate;depth.gain.value=p.motion*1400;lfo.connect(depth);depth.connect(filter.detune);start(lfo);}
  if(p.space>0){for(const [delaySeconds,gain,panValue] of [[.093,.26,-.8],[.157,.18,.8],[.283,.12,-.3]]){const delay=node('createDelay'),g=node('createGain'),pan=node('createStereoPanner');delay.delayTime.value=delaySeconds;g.gain.value=p.space*gain;pan.pan.value=panValue*p.width;amp.connect(delay);delay.connect(g);g.connect(pan);pan.connect(out);}}
- let pool=voicePools.get(ctx);if(!pool)voicePools.set(ctx,pool=[]);const voice={start:t,end,stop(at){const fade=Math.max(ctx.currentTime,at-.008);env.gain.cancelScheduledValues(fade);env.gain.setTargetAtTime(.00001,fade,.002);for(const o of sources)try{o.stop(at);}catch{}}};const overlapping=pool.filter(v=>v.start<=t&&v.end>t);if(overlapping.length>=24){const oldest=overlapping[0];oldest.stop(t+.008);oldest.end=t+.008;}pool.push(voice);while(pool.length>0&&pool[0].end<ctx.currentTime)pool.shift();
- let remaining=sources.length;for(const source of sources)source.addEventListener('ended',()=>{if(--remaining===0){for(const n of nodes)try{n.disconnect();}catch{}const i=pool.indexOf(voice);if(i>=0)pool.splice(i,1);}});return voice;
+ let pool=voicePools.get(ctx);if(!pool)voicePools.set(ctx,pool=[]);const voice={start:t,end,stop(at){const fade=Math.max(ctx.currentTime,at-.008);env.gain.cancelScheduledValues(fade);env.gain.setTargetAtTime(.00001,fade,.002);for(const o of sources)try{o.stop(at);}catch(ignoredError){noteIgnored(ignoredError,'exo-audio · stop')}}};const overlapping=pool.filter(v=>v.start<=t&&v.end>t);if(overlapping.length>=24){const oldest=overlapping[0];oldest.stop(t+.008);oldest.end=t+.008;}pool.push(voice);while(pool.length>0&&pool[0].end<ctx.currentTime)pool.shift();
+ let remaining=sources.length;for(const source of sources)source.addEventListener('ended',()=>{if(--remaining===0){for(const n of nodes)try{n.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'exo-audio · disconnect')}const i=pool.indexOf(voice);if(i>=0)pool.splice(i,1);}});return voice;
 }
 function impulse(ctx,decay,width){let bank=impulses.get(ctx);if(!bank)impulses.set(ctx,bank=new Map());const key=decay.toFixed(1)+':'+width.toFixed(2);if(bank.has(key))return bank.get(key);const size=Math.ceil(ctx.sampleRate*decay),buffer=ctx.createBuffer(2,size,ctx.sampleRate);let seed=901287;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2147483648-1;};const l=buffer.getChannelData(0),r=buffer.getChannelData(1);for(let i=0;i<size;i++){const envelope=exoSpaceEnvelope(i,size,ctx.sampleRate),a=random(),b=random();l[i]=a*envelope;r[i]=(a*(1-width)+b*width)*envelope;}if(bank.size>=12)bank.delete(bank.keys().next().value);bank.set(key,buffer);return buffer;}
 export function createExoEffects(ctx,scope,types=null){const modules={},node=(kind,...args)=>scope.node(kind,...args);for(const id of ['exostrip','exofocus','exoair','exospace'].filter(id=>!types||types.includes(id)))modules[id]={input:node('createGain'),output:node('createGain')};

@@ -1,4 +1,4 @@
-import {exoBindings} from './exo-audio.js?v=0.14.0';
+import {exoBindings} from './exo-audio.js';
 import {forgeBindings,FORGE_AUTOMATION} from './forge-audio.js';
 export const pointValue=(points,bar,fallback)=>{if(!points?.length)return fallback;if(bar<=points[0].bar)return points[0].value;for(let i=1;i<points.length;i++)if(bar<=points[i].bar){const a=points[i-1],b=points[i];return a.value+(b.value-a.value)*(bar-a.bar)/(b.bar-a.bar);}return points.at(-1).value;};
 export function normaliseCurve(points,min,max,bars){const unique=new Map();for(const p of Array.isArray(points)?points.slice(0,2048):[])if(Number.isFinite(p?.bar)&&Number.isFinite(p?.value))unique.set(Math.max(0,Math.min(bars,p.bar)),Math.max(min,Math.min(max,p.value)));return [...unique].map(([bar,value])=>({bar,value})).sort((a,b)=>a.bar-b.bar);}

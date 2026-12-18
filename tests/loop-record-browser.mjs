@@ -15,7 +15,7 @@ try{
  assert.match(await page.locator('#record').getAttribute('class'),/loop-record/,'the record button shows Loop Record is armed');
  await page.evaluate(async()=>{
   const qa=window.loopQA={bars:[]};
-  const {AudioEngine}=await import('/audio.js?v=0.15.12'),init=AudioEngine.prototype.init;
+  const {AudioEngine}=await import('/audio.js'),init=AudioEngine.prototype.init;
   AudioEngine.prototype.init=async function(){qa.engine=this;return init.call(this);};
   navigator.mediaDevices.getUserMedia=async()=>{const ctx=qa.engine.ctx,destination=ctx.createMediaStreamDestination(),o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=330;g.gain.value=.1;o.connect(g);g.connect(destination);o.start();return destination.stream;};
   setInterval(()=>{if(qa.engine?.playing)qa.bars.push(Math.floor(qa.engine.getPosition()/16)+1);},100);

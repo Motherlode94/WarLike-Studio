@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 // Drag and drop across Studio, modelled on the reference manuals.
 // FL Studio Browser: drop instruments on a Channel to load them, effects on Mixer tracks or FX slots,
 // and dragging over a window button brings that window to the front.
@@ -122,7 +123,7 @@ const end=()=>{payload=null;lastPlan=null;clear();hint.hidden=true;if(hint.paren
   if(!next||d.busy()||document.getElementById('modal')?.open){e.preventDefault();return;}
   payload=next;document.body.dataset.dnd=next.kind;
   e.dataTransfer.effectAllowed='copyMove';
-  try{e.dataTransfer.setData('text/plain',source.textContent.trim().replace(/\s+/g,' ').slice(0,80));}catch{}
+  try{e.dataTransfer.setData('text/plain',source.textContent.trim().replace(/\s+/g,' ').slice(0,80));}catch(ignoredError){noteIgnored(ignoredError,'drag-drop · drag-data')}
   hint.textContent={instrument:'Dépose sur une piste instrument ou un canal du Channel Rack pour changer le son · dans l’espace vide pour créer une piste',preset:next.plugin==='effect'?'Dépose le preset sur une piste ou un insert : l’effet s’insère avec ce réglage':'Dépose le preset sur une piste instrument, un canal du Channel Rack ou l’espace vide',effect:'Dépose sur une piste, une tranche du mixeur ou un insert précis',clip:'Dépose sur une piste compatible, à la mesure voulue · espace vide : nouvelle piste',insert:'Dépose sur un autre insert ou une autre piste · Alt copie'}[next.kind];
   hint.hidden=false;
  });

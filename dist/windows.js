@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 import {fitGeometry,readGeometry,writeGeometry,profileId} from './workspace-layout-model.js';
 export function constrainWindow(x,y,width,height,viewportWidth,viewportHeight) {
   const margin=8;
@@ -30,7 +31,7 @@ export function installFloatingWindow(panel,header,{onClose=()=>{},onFocus=()=>{
   const activate=()=>{raiseFloatingWindow(panel);onFocus();};
   const toggle=panel.querySelector('[data-float-minimize]');
   const geometry=()=>{if(panel.hidden||panel.classList.contains('collapsed')||panel.classList.contains('fl-piano-large')||innerWidth<=760)return null;const r=panel.getBoundingClientRect();return {x:r.left,y:r.top,width:r.width,height:r.height};};
-  const persist=()=>{const g=geometry();if(!key||!g)return;desired=g;try{writeGeometry(localStorage,currentProfile(),{...safeRead(),[key]:g});}catch{}};
+  const persist=()=>{const g=geometry();if(!key||!g)return;desired=g;try{writeGeometry(localStorage,currentProfile(),{...safeRead(),[key]:g});}catch(ignoredError){noteIgnored(ignoredError,'windows · localStorage')}};
   const owns=event=>event.target.closest('[data-floating-window]')===panel;
   listen(panel,'pointerdown',event=>{if(owns(event))activate();},{capture:true});
   listen(panel,'focusin',event=>{if(owns(event))activate();});

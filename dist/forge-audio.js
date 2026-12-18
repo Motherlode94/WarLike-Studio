@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 import {createCompressor} from './compressor-audio.js';
 import {dynamicsLatency} from './dynamics-timing.js';
 import {dryAlignment} from './oversampling-latency.js';
@@ -32,7 +33,7 @@ function worklet(ctx,scope,name){
   if(!ctx.audioWorklet||typeof AudioWorkletNode==='undefined')throw Error('FORGE demande AudioWorklet et une connexion HTTPS.');
   // TREMOR et FLANGE sortent toujours en stéréo : Width / Spread décalent la modulation droite, y compris sur une piste mono.
   const node=new AudioWorkletNode(ctx,name,{numberOfInputs:1,numberOfOutputs:1,channelCount:2,channelCountMode:'clamped-max',...(STEREO_OUT.has(name)?{outputChannelCount:[2]}:{})});
-  let disposed=false;const dispose=()=>{if(disposed)return;disposed=true;try{node.port.postMessage({type:'dispose'});node.port.close();}catch{}try{node.disconnect();}catch{}};
+  let disposed=false;const dispose=()=>{if(disposed)return;disposed=true;try{node.port.postMessage({type:'dispose'});node.port.close();}catch(ignoredError){noteIgnored(ignoredError,'forge-audio · port')}try{node.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'forge-audio · disconnect')}};
   scope.nodes.push(node);scope.cleanups.push(dispose);return node;
 }
 // Linkwitz-Riley 4th order: two cascaded Butterworth sections. Web Audio reads lowpass/highpass Q

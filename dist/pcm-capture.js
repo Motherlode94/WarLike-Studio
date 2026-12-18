@@ -1,9 +1,10 @@
+import {noteIgnored} from './ignored-errors.js';
 const ready=new WeakMap();
 
 export async function createPcmCapture(ctx,input,{channel='1',onError,onChunk,onComplete,retainChunks=true}={}){
   if(!ctx.audioWorklet||typeof AudioWorkletNode==='undefined')
     throw Error('L’enregistrement PCM nécessite un navigateur compatible AudioWorklet.');
-  if(!ready.has(ctx))ready.set(ctx,ctx.audioWorklet.addModule(new URL('./record-worklet.js?v=0.14.0',import.meta.url)));
+  if(!ready.has(ctx))ready.set(ctx,ctx.audioWorklet.addModule(new URL('./record-worklet.js',import.meta.url)));
   await ready.get(ctx);
   const node=new AudioWorkletNode(ctx,'chayah-pcm-recorder',{
     numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],processorOptions:{channel}
@@ -14,9 +15,9 @@ export async function createPcmCapture(ctx,input,{channel='1',onError,onChunk,on
     if(data.type==='chunk'&&Array.isArray(data.channels)&&data.channels.length){
       if(retainChunks)chunks.push(data.channels);
       frames+=data.channels[0].length;
-      try{onChunk?.(data.channels);}catch(error){try{onError?.(error);}catch{}}
+      try{onChunk?.(data.channels);}catch(error){try{onError?.(error);}catch(ignoredError){noteIgnored(ignoredError,'pcm-capture · onError')}}
     }
-    if(data.type==='done'&&!finished){finished=true;complete();if(data.reason==='range')try{onComplete?.();}catch(error){try{onError?.(error);}catch{}}}
+    if(data.type==='done'&&!finished){finished=true;complete();if(data.reason==='range')try{onComplete?.();}catch(error){try{onError?.(error);}catch(ignoredError){noteIgnored(ignoredError,'pcm-capture · onError')}}}
   };
   node.onprocessorerror=()=>{
     if(closed)return;
@@ -27,9 +28,9 @@ export async function createPcmCapture(ctx,input,{channel='1',onError,onChunk,on
   input.connect(node);node.connect(ctx.destination);
   function cleanup(){
     chunks.length=0;
-    try{input.disconnect(node);}catch{}
-    try{node.disconnect();}catch{}
-    try{node.port.close();}catch{}
+    try{input.disconnect(node);}catch(ignoredError){noteIgnored(ignoredError,'pcm-capture · disconnect')}
+    try{node.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'pcm-capture · disconnect')}
+    try{node.port.close();}catch(ignoredError){noteIgnored(ignoredError,'pcm-capture · close')}
   }
   function assemble(){
     if(processorFailure&&!frames)throw processorFailure;
@@ -69,7 +70,7 @@ export async function createPcmCapture(ctx,input,{channel='1',onError,onChunk,on
             })]);
           }catch(error){
             if(!frames)throw error;
-            try{onError?.(error);}catch{}
+            try{onError?.(error);}catch(ignoredError){noteIgnored(ignoredError,'pcm-capture · onError')}
           }finally{clearTimeout(timeout);}
         }
         return retainChunks?assemble():null;

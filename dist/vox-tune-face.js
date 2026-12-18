@@ -1,4 +1,4 @@
-import {SCALES} from './tune-dsp.js?v=0.14.0';
+import {SCALES} from './tune-dsp.js';
 import {detectKey} from './key-detect.js';
 export const VOX_TUNE_KEYS=Object.freeze(['Do','Do♯','Ré','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si']);
 export const VOX_TUNE_SCALES=Object.freeze(['minor','major','chromatic']);

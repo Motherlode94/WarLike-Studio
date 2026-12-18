@@ -20,6 +20,11 @@ jobs:
           node-version: '22'
       - run: npm run build
       - run: npm install --no-save playwright@1.56.1
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-1.56.1
       - run: npx playwright install chromium
       - name: Window geometry and workspace restoration
         run: |
@@ -125,6 +130,11 @@ jobs:
           node-version: '22'
       - run: npm run build
       - run: npm install --no-save playwright@1.56.1
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-1.56.1
       - run: npx playwright install chromium
       - name: Four themes, two layouts, three viewports
         run: |
@@ -156,6 +166,11 @@ jobs:
           node-version: '22'
       - run: npm run build
       - run: npm install --no-save playwright@1.56.1
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-1.56.1
       - run: npx playwright install chromium
       - name: Real routing and WAV roundtrip
         run: node tests/master-rack-dsp-browser.mjs
@@ -193,6 +208,11 @@ jobs:
           node-version: '22'
       - run: npm run build
       - run: npm install --no-save playwright@1.56.1
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-1.56.1
       - run: npx playwright install chromium
       - name: Every native editor through actual pointer gestures
         env:

@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 // AE.10 — The analog circuits (analog-circuit-dsp.js) beside a plug-in's own WaveShaper.
 //   from ─┬─ classic (gain) ─ WaveShaper ─ [calibration] ─┬─ to
 //         └─ circuit (worklet) ─ trim ────────────────────┘
@@ -13,7 +14,7 @@ export function addCircuit(ctx,node,scope,m,{from,to,mode}){
  m.classic=node('createGain');from.connect(m.classic);
  if(circuitReady(ctx)){try{
   const circuit=new AudioWorkletNode(ctx,'warlike-circuit',{numberOfInputs:1,numberOfOutputs:1,channelCount:2,channelCountMode:'clamped-max',processorOptions:{frames:oversampleFrames(mode)}});
-  const dispose=()=>{try{circuit.port.postMessage({type:'dispose'});circuit.port.close();circuit.disconnect();}catch{}};
+  const dispose=()=>{try{circuit.port.postMessage({type:'dispose'});circuit.port.close();circuit.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'analog-circuit-audio · port')}};
   scope?.nodes?.push(circuit);scope?.cleanups?.push(dispose);
   m.circuit=circuit;m.circuitTrim=node('createGain');from.connect(circuit);circuit.connect(m.circuitTrim);m.circuitTrim.connect(to);
  }catch{m.circuit=null;}}

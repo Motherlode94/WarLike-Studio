@@ -1,4 +1,4 @@
-import {detectPitch,targetNote,nearestInClasses} from './tune-dsp.js?v=0.14.0';
+import {detectPitch,targetNote,nearestInClasses} from './tune-dsp.js';
 // Vocal ranges (Hz) searched by the pitch detector; 0 keeps the historical 65 Hz - 1 kHz.
 export const VOCAL_RANGES=Object.freeze([[65,1000],[175,1000],[100,700],[65,350]]);
 // Edit Notes: a 12-bit mask of enabled pitch classes (bit 0 = C). 0 = the notes of the key and scale.

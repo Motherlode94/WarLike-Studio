@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 import {consoleSettings,consoleLaw} from './console-dsp.js';
 // AE.18: the console channel strip in a graph. It stands where the StereoPannerNode stood and keeps its
 // shape for the engine: `strip.pan` is the automatable pan AudioParam, `connect` / `disconnect` work.
@@ -12,4 +13,4 @@ export function syncConsoleStrip(node,settings,now,initial=false){
  // The worklet glides itself (~20 ms); values are set at once.
  for(const [key,value] of [['model',s.model],['drive',s.drive]]){const p=node.parameters.get(key);if(initial)p.value=value;else p.setValueAtTime(value,now);}
 }
-export function disposeConsoleStrip(node){if(!node?.consoleStrip)return;try{node.disconnect();}catch{}try{node.port.postMessage({type:'dispose'});node.port.close();}catch{}}
+export function disposeConsoleStrip(node){if(!node?.consoleStrip)return;try{node.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'console-audio · disconnect')}try{node.port.postMessage({type:'dispose'});node.port.close();}catch(ignoredError){noteIgnored(ignoredError,'console-audio · port')}}

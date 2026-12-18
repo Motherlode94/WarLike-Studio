@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 // WaveShaperNode oversampling ('2x', '4x') delays the shaped signal by the browser's resampling filters
 // (Chromium: 128 and 192 frames at every sample rate). Since DSP revision 4 that delay is declared to the
 // delay compensation and applied to the dry path of the processors that blend dry and shaped signal, so
@@ -19,6 +20,6 @@ export function measureOversamplingLatency(){
   buffer.getChannelData(0)[64]=1;source.buffer=buffer;shaper.curve=new Float32Array([-1,0,1]);shaper.oversample=mode;source.connect(shaper);shaper.connect(ctx.destination);source.start();
   const out=(await ctx.startRendering()).getChannelData(0);let peak=0,at=64;for(let i=0;i<length;i++)if(Math.abs(out[i])>peak){peak=Math.abs(out[i]);at=i;}
   if(peak>.5)frames.set(mode,at-64);
- }catch{}}})();
+ }catch(ignoredError){noteIgnored(ignoredError,'oversampling-latency · cleanup')}}})();
  return measuring;
 }

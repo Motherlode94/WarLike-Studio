@@ -1,6 +1,6 @@
 import {effectLatency} from './dynamics-timing.js';
 import {conformClip,elasticMode} from './elastic-audio.js';
-import {fadeShape} from './clip-tools.js?v=0.14.0';
+import {fadeShape} from './clip-tools.js';
 // Session, routing and audio playlists. Musical note creation is intentionally unchanged.
 export const MAX_BARS=2048;
 const copy=v=>structuredClone(v),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));

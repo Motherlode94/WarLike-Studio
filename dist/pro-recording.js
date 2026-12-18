@@ -1,4 +1,5 @@
-import {recordingInputConstraints} from './recording.js?v=0.14.0';
+import {noteIgnored} from './ignored-errors.js';
+import {recordingInputConstraints} from './recording.js';
 // WarLike Studio recording workspace. UI-only; delegates every audio operation
 // to the existing Studio controls and never simulates track arming.
 const key='warlike.recording.workspace.v1';
@@ -11,7 +12,7 @@ function setRecordingWorkspace(enabled){
   button?.setAttribute('aria-pressed',String(enabled));
   if(button)button.textContent=enabled?'Quitter Recording':'Recording';
   if(bar)bar.hidden=!enabled;
-  try{localStorage.setItem(key,enabled?'1':'0');}catch{}
+  try{localStorage.setItem(key,enabled?'1':'0');}catch(ignoredError){noteIgnored(ignoredError,'pro-recording · localStorage')}
   updateTarget();
 }
 function updateTarget(){
@@ -58,7 +59,7 @@ scroller?.addEventListener('pointermove',event=>{
 function endHandPan(event){
   if(!hand||event.pointerId!==hand.id)return;
   hand=null;scroller.classList.remove('record-hand-pan');
-  try{scroller.releasePointerCapture(event.pointerId);}catch{}
+  try{scroller.releasePointerCapture(event.pointerId);}catch(ignoredError){noteIgnored(ignoredError,'pro-recording · pointer-capture')}
 }
 scroller?.addEventListener('pointerup',endHandPan);
 scroller?.addEventListener('pointercancel',endHandPan);
@@ -101,7 +102,7 @@ function stopInputTest(){
   if(!micTest){if(testButton){testButton.textContent='Tester l’entrée';testButton.setAttribute('aria-pressed','false');}return;}
   const old=micTest;micTest=null;
   cancelAnimationFrame(old.frame);
-  try{old.source.disconnect();old.splitter.disconnect();old.analyser.disconnect();old.analyser2.disconnect();}catch{}
+  try{old.source.disconnect();old.splitter.disconnect();old.analyser.disconnect();old.analyser2.disconnect();}catch(ignoredError){noteIgnored(ignoredError,'pro-recording · disconnect')}
   old.stream.getTracks().forEach(t=>t.stop());
   old.context.close().catch(()=>{});
   if(testButton){testButton.textContent='Tester l’entrée';testButton.setAttribute('aria-pressed','false');}

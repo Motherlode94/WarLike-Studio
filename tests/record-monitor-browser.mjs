@@ -16,7 +16,7 @@ try{
  assert.equal(await page.locator('#toast').textContent(),'Projet importé et sauvegardé.');await page.locator('#modal').waitFor({state:'hidden'});
  await page.evaluate(async()=>{
   const qa=window.monitorQA={};
-  const {AudioEngine}=await import('/audio.js?v=0.15.12'),init=AudioEngine.prototype.init;
+  const {AudioEngine}=await import('/audio.js'),init=AudioEngine.prototype.init;
   AudioEngine.prototype.init=async function(){qa.engine=this;return init.call(this);};
   // A 1 kHz tone at -12 dBFS stands in for the microphone.
   navigator.mediaDevices.getUserMedia=async()=>{const ctx=qa.engine.ctx,destination=ctx.createMediaStreamDestination(),o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=1000;g.gain.value=.25;o.connect(g);g.connect(destination);o.start();return destination.stream;};

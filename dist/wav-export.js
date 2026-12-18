@@ -1,6 +1,6 @@
 // Encode the completed Web Audio render in bounded blocks. The DSP graph is
 // rendered once: delays, reverbs and compressor state never restart at a seam.
-import {encodeWav} from './wav.js?v=0.14.0';
+import {encodeWav} from './wav.js';
 import {seededTpdf} from './export-certification.js';
 
 const BLOCK_FRAMES=32768;

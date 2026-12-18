@@ -1,5 +1,5 @@
 // Five voice architectures. Existing instrument IDs and saved parameter names stay valid.
-import {INSTRUMENTS} from './plugins.js?v=0.14.0';
+import {INSTRUMENTS} from './plugins.js';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export function voiceSettings(type,values={}){return Object.fromEntries(INSTRUMENTS[type].controls.map(c=>[c.key,Number.isFinite(values[c.key])?clamp(values[c.key],c.min,c.max):c.default]));}
 // Fractional-delay Karplus–Strong string; the damping filter's delay is compensated.

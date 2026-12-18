@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 // Move track objects without recreating clips, effects, assets or audio channels.
 export function reorderTrackList(tracks, trackId, beforeId = null) {
   const source = tracks.findIndex(track => track.id === trackId);
@@ -71,7 +72,7 @@ export function installTrackReordering({onMove, canMove = () => true, onDragEnd 
     indicator.hidden = true;
     document.body.classList.remove('track-reordering');
     document.querySelectorAll('.track-drag-source').forEach(node => node.classList.remove('track-drag-source'));
-    try {if (previous.element.hasPointerCapture(previous.pointer)) previous.element.releasePointerCapture(previous.pointer);} catch {}
+    try {if (previous.element.hasPointerCapture(previous.pointer)) previous.element.releasePointerCapture(previous.pointer);} catch(ignoredError){noteIgnored(ignoredError,'tracks · pointer-capture')}
     if (previous.active) {
       onDragEnd();
       if (commit && previous.valid) onMove(previous.trackId, previous.beforeId);
@@ -90,7 +91,7 @@ export function installTrackReordering({onMove, canMove = () => true, onDragEnd 
       drag.active = true;
       drag.element.classList.add('track-drag-source');
       document.body.classList.add('track-reordering');
-      try {drag.element.setPointerCapture(event.pointerId);} catch {}
+      try {drag.element.setPointerCapture(event.pointerId);} catch(ignoredError){noteIgnored(ignoredError,'tracks · pointer-capture')}
       animate();
     }
     if (drag.active) {event.preventDefault(); showDestination();}

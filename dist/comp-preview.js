@@ -1,5 +1,5 @@
-import {compPlaylist,newPlaylist,saveActivePlaylist} from './studio-model.js?v=0.14.0';
-import {CLIP_GAIN_MIN_DB,CLIP_GAIN_MAX_DB} from './recording.js?v=0.14.0';
+import {compPlaylist,newPlaylist,saveActivePlaylist} from './studio-model.js';
+import {CLIP_GAIN_MIN_DB,CLIP_GAIN_MAX_DB} from './recording.js';
 const base=track=>JSON.stringify({activePlaylist:track.activePlaylist,clips:track.clips,comp:track.playlists?.find(l=>l.id===track.activePlaylist)?.comp??null});
 export function canContinueComp(track){const active=track.playlists?.find(l=>l.id===track.activePlaylist),meta=active?.comp;return meta?.version===1&&typeof meta.basePlaylistId==='string'&&meta.basePlaylistId!==active.id&&track.playlists.some(l=>l.id===meta.basePlaylistId);}
 function destination(track,mode){

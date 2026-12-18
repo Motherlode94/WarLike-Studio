@@ -6,16 +6,16 @@
   <meta name="theme-color" content="#171918">
   <meta name="description" content="Warlike Studio — une station de création musicale avec nos propres synthétiseurs, instruments et effets.">
   <title>Warlike Studio — Crée ta fréquence.</title>
-  <link rel="stylesheet" href="./style.css?v=0.14.0">
-  <link rel="stylesheet" href="./studio.css?v=0.14.2-project-home">
-  <link rel="stylesheet" href="./android.css?v=0.15.2-mobile-compact">
-  <link rel="stylesheet" href="./pro-recording.css?v=0.15.9">
-  <link rel="stylesheet" href="./studio-clarity.css?v=1">
-<link rel="stylesheet" href="./plugin-faces.css?v=2">
-<link rel="stylesheet" href="./circuit-bus-face.css?v=1">
-<link rel="stylesheet" href="./reference-workspace.css?v=5">
-<link rel="stylesheet" href="./view-options.css?v=1">
-<link rel="stylesheet" href="./track-editing-grab.css?v=1">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./studio.css">
+  <link rel="stylesheet" href="./android.css">
+  <link rel="stylesheet" href="./pro-recording.css">
+  <link rel="stylesheet" href="./studio-clarity.css">
+<link rel="stylesheet" href="./plugin-faces.css">
+<link rel="stylesheet" href="./circuit-bus-face.css">
+<link rel="stylesheet" href="./reference-workspace.css">
+<link rel="stylesheet" href="./view-options.css">
+<link rel="stylesheet" href="./track-editing-grab.css">
 <style>
 .warlike-workspaces{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;background:#181b20;border-bottom:1px solid #3b4548;color:#d5dedc}
 .warlike-workspaces button{border:1px solid #4c5d60;background:#252d32;color:#e4f3f1;border-radius:7px;padding:7px 11px;cursor:pointer;font:600 12px system-ui,sans-serif}
@@ -29,46 +29,46 @@
 @media(max-width:700px){.public-demo-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}.public-demo-links button{min-width:0;min-height:44px;padding:8px 3px}}
 </style>
 
-<link rel="stylesheet" href="./design-system/warlike-foundation.css?v=1.1">
-<link rel="stylesheet" href="./design-system/warlike-shell.css?v=1.1.13">
+<link rel="stylesheet" href="./design-system/warlike-foundation.css">
+<link rel="stylesheet" href="./design-system/warlike-shell.css">
 <link rel="stylesheet" href="./plugin-identity.css">
-<link rel="stylesheet" href="./vector-comp-face.css?v=1">
-<link rel="stylesheet" href="./vector-limit-face.css?v=1">
-<link rel="stylesheet" href="./vector-suite.css?v=1">
-<link rel="stylesheet" href="./circuit-eq-face.css?v=1">
-<link rel="stylesheet" href="./circuit-color-face.css?v=1">
-<link rel="stylesheet" href="./circuit-suite.css?v=1">
-<link rel="stylesheet" href="./vox-level-face.css?v=1">
-<link rel="stylesheet" href="./vox-clean-face.css?v=1">
-<link rel="stylesheet" href="./vox-tune-face.css?v=1">
-<link rel="stylesheet" href="./vox-air-face.css?v=1">
-<link rel="stylesheet" href="./vox-ambience-face.css?v=1">
-<link rel="stylesheet" href="./vox-suite.css?v=1">
-<link rel="stylesheet" href="./vox-pro-face.css?v=1">
-<link rel="stylesheet" href="./exo-space-face.css?v=1">
-<link rel="stylesheet" href="./war-console.css?v=1">
-<link rel="stylesheet" href="./exo-focus-face.css?v=1">
-<link rel="stylesheet" href="./exo-air-face.css?v=1">
-<link rel="stylesheet" href="./exo-strip-face.css?v=1">
-<link rel="stylesheet" href="./exo-suite.css?v=1">
-<link rel="stylesheet" href="./alter-face.css?v=1">
-<link rel="stylesheet" href="./instrument-audit.css?v=1">
-<link rel="stylesheet" href="./expansion-hardware.css?v=1">
-<link rel="stylesheet" href="./plugin-command-bar.css?v=1">
-<link rel="stylesheet" href="./plugin-browser.css?v=1">
+<link rel="stylesheet" href="./vector-comp-face.css">
+<link rel="stylesheet" href="./vector-limit-face.css">
+<link rel="stylesheet" href="./vector-suite.css">
+<link rel="stylesheet" href="./circuit-eq-face.css">
+<link rel="stylesheet" href="./circuit-color-face.css">
+<link rel="stylesheet" href="./circuit-suite.css">
+<link rel="stylesheet" href="./vox-level-face.css">
+<link rel="stylesheet" href="./vox-clean-face.css">
+<link rel="stylesheet" href="./vox-tune-face.css">
+<link rel="stylesheet" href="./vox-air-face.css">
+<link rel="stylesheet" href="./vox-ambience-face.css">
+<link rel="stylesheet" href="./vox-suite.css">
+<link rel="stylesheet" href="./vox-pro-face.css">
+<link rel="stylesheet" href="./exo-space-face.css">
+<link rel="stylesheet" href="./war-console.css">
+<link rel="stylesheet" href="./exo-focus-face.css">
+<link rel="stylesheet" href="./exo-air-face.css">
+<link rel="stylesheet" href="./exo-strip-face.css">
+<link rel="stylesheet" href="./exo-suite.css">
+<link rel="stylesheet" href="./alter-face.css">
+<link rel="stylesheet" href="./instrument-audit.css">
+<link rel="stylesheet" href="./expansion-hardware.css">
+<link rel="stylesheet" href="./plugin-command-bar.css">
+<link rel="stylesheet" href="./plugin-browser.css">
 <link rel="stylesheet" href="./instru-bank.css">
 <link rel="stylesheet" href="./instrument-faces.css">
 <link rel="stylesheet" href="./mix-master-templates.css">
 <link rel="stylesheet" href="./effect-faces.css">
-<link rel="stylesheet" href="./session-preview.css?v=2">
-<link rel="stylesheet" href="./recording-count-in.css?v=1">
-<link rel="stylesheet" href="./recording-range.css?v=1">
-<link rel="stylesheet" href="./take-audition.css?v=1">
-<link rel="stylesheet" href="./warlike-update-status.css?v=2"><link rel="stylesheet" href="./war-rack-browser.css?v=1">
-<link rel="stylesheet" href="./master-rack-ui.css?v=2">
-<link rel="stylesheet" href="./bundle-skins.css?v=4">
-<link rel="stylesheet" href="./plugin-compact.css?v=1">
-<link rel="stylesheet" href="./track-duplicate.css?v=1">
+<link rel="stylesheet" href="./session-preview.css">
+<link rel="stylesheet" href="./recording-count-in.css">
+<link rel="stylesheet" href="./recording-range.css">
+<link rel="stylesheet" href="./take-audition.css">
+<link rel="stylesheet" href="./warlike-update-status.css"><link rel="stylesheet" href="./war-rack-browser.css">
+<link rel="stylesheet" href="./master-rack-ui.css">
+<link rel="stylesheet" href="./bundle-skins.css">
+<link rel="stylesheet" href="./plugin-compact.css">
+<link rel="stylesheet" href="./track-duplicate.css">
 </head>
 <body class="detail-collapsed track-properties-open"><details class="warlike-update-notice"><summary>Mises à jour en cours</summary><p>WarLike évolue : améliorations et nouvelles fonctionnalités. Vous pouvez continuer à utiliser cette application normalement.</p></details>
   <header class="topbar">
@@ -150,13 +150,13 @@
   <noscript><div class="startup-error">Active JavaScript dans ton navigateur pour utiliser le studio.</div></noscript>
   <section id="trackQuickControl" class="track-quick-control" role="dialog" aria-modal="false" aria-label="Fader de piste" hidden></section>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./studio-clarity.js?v=1"></script>
-  <script type="module" src="./mobile-compact.js?v=0.15.2"></script>
-  <script type="module" src="./boot.js?v=0.15.17-view-options"></script>
-  <script type="module" src="./pro-recording.js?v=0.15.9"></script>
-  <script type="module" src="./recording-recovery-ui.js?v=0.15.10"></script>
-  <script type="module" src="./recording-validation.js?v=0.15.11"></script>
-  <script type="module" src="./recording-sync-check.js?v=0.15.12"></script>
-<script type="module" src="./studio-theme.js?v=1"></script>
+  <script type="module" src="./studio-clarity.js"></script>
+  <script type="module" src="./mobile-compact.js"></script>
+  <script type="module" src="./boot.js"></script>
+  <script type="module" src="./pro-recording.js"></script>
+  <script type="module" src="./recording-recovery-ui.js"></script>
+  <script type="module" src="./recording-validation.js"></script>
+  <script type="module" src="./recording-sync-check.js"></script>
+<script type="module" src="./studio-theme.js"></script>
 </body>
 </html>

@@ -6,3 +6,7 @@
   Cache-Control: no-cache
 /*.css
   Cache-Control: no-cache
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-+p6ufhrYnl0mn8UNAI3YW3LOExR8uzyo8pry/FmJGeE=' 'sha256-/fAsz/TTqnOMr8P5Y0poGbqt0tnBEJE6CE3QJF0il+0=' 'sha256-LVyfo+6/IdSzS/ztEGhCk0NkndGkiOZLYGaw7PgLiKA=' 'sha256-cr+cayagmOck/DIhGdVf+zf2PeGD0kyxqN5qLsQvffM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

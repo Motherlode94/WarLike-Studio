@@ -1,5 +1,5 @@
-import {INSTRUMENTS,pluginDefaults} from './plugins.js?v=0.14.0';
-import {FACTORY_PRESETS} from './bundle.js?v=0.14.0';
+import {INSTRUMENTS,pluginDefaults} from './plugins.js';
+import {FACTORY_PRESETS} from './bundle.js';
 export function installInstrumentAudition(d){
  const button=document.createElement('button');button.type='button';button.id='compareInstruments';button.className='outline-btn';button.textContent='Écoute A/B des instruments';
  (document.querySelector('.bank-filters')||document.querySelector('.studio-more-panel'))?.append(button);

@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 import {captureWindowGeometry,applyWindowGeometry,focusManagedWindow,openManagedWindows,closeManagedWindows,managedWindowLabel} from './windows.js';
 import {readLayouts,saveLayout,deleteLayout} from './workspace-layout-model.js';
 // One Edit/Mix navigation. Move existing controls, never recreate their handlers.
@@ -11,8 +12,8 @@ export function installReferenceWorkspace({bar,onView,setDetailOpen,setView,show
  const layout=document.createElement('label');layout.textContent='Disposition';
  const choice=document.createElement('select');choice.id='studioLayoutProfile';choice.setAttribute('aria-label','Disposition du studio');
  for(const [value,name] of [['pt','Pro Tools'],['fl','FL Studio']]){const option=document.createElement('option');option.value=value;option.textContent=name;choice.append(option);}
- let saved;try{saved=localStorage.getItem('warlike.layoutProfile');}catch{}
- const apply=value=>{const profile=layoutProfile(value);document.body.dataset.layoutProfile=profile;choice.value=profile;updateEditLabels(profile);try{localStorage.setItem('warlike.layoutProfile',profile);}catch{}};
+ let saved;try{saved=localStorage.getItem('warlike.layoutProfile');}catch(ignoredError){noteIgnored(ignoredError,'reference-workspace · localStorage')}
+ const apply=value=>{const profile=layoutProfile(value);document.body.dataset.layoutProfile=profile;choice.value=profile;updateEditLabels(profile);try{localStorage.setItem('warlike.layoutProfile',profile);}catch(ignoredError){noteIgnored(ignoredError,'reference-workspace · localStorage')}};
  const editbar=document.getElementById('studioEditbar');
  const advanced=document.querySelector('.studio-edit-options-content');
  const flAdvanced=document.createElement('div');flAdvanced.className='fl-advanced-edit';flAdvanced.setAttribute('role','group');flAdvanced.setAttribute('aria-label','Montage avancé');if(advanced)advanced.prepend(flAdvanced);

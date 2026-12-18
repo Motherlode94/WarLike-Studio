@@ -3,10 +3,10 @@ import {HARDI_INSTRUMENT_PRESETS} from './hardi-suite.js';
 import {ORIGINS_PRESETS} from './origins.js';
 import {WL_INSTRUMENT_PRESETS} from './wl-instrument-presets.js';
 import {producerFactoryPresets,producerEffectPresets} from './producer-banks.js';
-import {ACOUSTIC_PRESETS} from './acoustic.js?v=0.14.0';
-import {EXO_PRESETS} from './exo.js?v=0.14.0';
-import {packPresetBank} from './packs.js?v=0.14.0';
-import {INSTRUMENTS,EFFECTS,ensurePlugins,addEffectInsert,effectType,effectDefinition} from './plugins.js?v=0.14.0';
+import {ACOUSTIC_PRESETS} from './acoustic.js';
+import {EXO_PRESETS} from './exo.js';
+import {packPresetBank} from './packs.js';
+import {INSTRUMENTS,EFFECTS,ensurePlugins,addEffectInsert,effectType,effectDefinition} from './plugins.js';
 export const FACTORY_PRESETS={
   origins:ORIGINS_PRESETS,
   sampler:[{name:"Mon sample",values:{}}],

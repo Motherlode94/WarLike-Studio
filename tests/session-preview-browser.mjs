@@ -25,7 +25,7 @@ try{
  // Observe the actual production renderer and buffer sources, while retaining its DSP.
  await page.evaluate(async()=>{
   const {DSP_REVISION}=await import('/filter-q.js'),{routingLatency}=await import('/studio-model.js'),{masterRackLatency}=await import('/master-rack-model.js'),{masteringSettings}=await import('/mastering.js');
-  const {AudioEngine}=await import('/audio.js?v=0.15.12'),render=AudioEngine.prototype.renderRange,start=AudioBufferSourceNode.prototype.start;
+  const {AudioEngine}=await import('/audio.js'),render=AudioEngine.prototype.renderRange,start=AudioBufferSourceNode.prototype.start;
   window.sessionPreviewQA={metrics:[],attempts:0,completed:0,sources:[],hold:false,fail:false};
   AudioEngine.prototype.renderRange=async function(options){
    const q=window.sessionPreviewQA;if(!options.project?.demo)return render.call(this,options);q.attempts++;

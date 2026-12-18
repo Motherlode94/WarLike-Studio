@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 import {createLiveMidi} from './live-midi.js';
 import {humanizeNotes,HUMANIZE_PRESETS} from './humanize.js';
 import {openChordTool} from './chord-progression-ui.js';
@@ -8,11 +9,11 @@ import {normalizeExpression} from './note-expression.js';
 import {midiHorizon,midiNoteLength} from './midi-horizon.js';
 import {installFloatingWindow} from './windows.js';
 import {shredMidi,NZAMBE_PRESETS} from './nzambe-midi.js';
-import {mountRackSteps} from './rack-steps.js?v=0.14.0';
-import {INSTRUMENTS,DRUM_VOICES,ensurePlugins,changeInstrument,instrumentDefinition} from './plugins.js?v=0.14.0';
-import {FACTORY_PRESETS,applyFactoryPreset} from './bundle.js?v=0.14.0';
-import {normalizeNotes,snapStep,snapPitch,quantizeNotes,moveNotes,chordNotes,resolvePatternClip,writePatternChannel,resizePattern,patternBarOptions,SCALES,MAX_PATTERN_BARS} from './piano-model.js?v=0.14.0';
-import {fitSession} from './studio-model.js?v=0.14.0';
+import {mountRackSteps} from './rack-steps.js';
+import {INSTRUMENTS,DRUM_VOICES,ensurePlugins,changeInstrument,instrumentDefinition} from './plugins.js';
+import {FACTORY_PRESETS,applyFactoryPreset} from './bundle.js';
+import {normalizeNotes,snapStep,snapPitch,quantizeNotes,moveNotes,chordNotes,resolvePatternClip,writePatternChannel,resizePattern,patternBarOptions,SCALES,MAX_PATTERN_BARS} from './piano-model.js';
+import {fitSession} from './studio-model.js';
 const $=id=>document.getElementById(id),uid=()=>Math.random().toString(36).slice(2,11),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],noteName=n=>names[n%12]+(Math.floor(n/12)-1),black=n=>[1,3,6,8,10].includes(n%12);
 import {openContextMenu,action as contextAction,group as contextGroup} from './context-menus.js';
@@ -159,7 +160,7 @@ export function installPianoRoll(d){const project=d.getProject,engine=d.getEngin
       ],{anchor:gridNode,busy:()=>midiRecord||d.busy?.()});
     };
     gridNode.onpointerdown=e=>{if(e.button!==0)return;rootNode.focus({preventScroll:true});const hit=e.target.closest('[data-pr-note]'),pos=coordinate(e);if(hit&&tool==='mute'){const n=c.notes.find(n=>n.id===hit.dataset.prNote);d.checkpoint();const value=!n.muted;for(const x of selected.has(n.id)?chosen():[n]){if(value)x.muted=true;else delete x.muted;}commit();return;}
-      if(tool==='paint'){d.checkpoint();const len=Math.min(lastLength,steps-pos.step),note={id:uid(),step:pos.step,midi:pos.midi,len,velocity:.8};if(e.shiftKey)c.notes=c.notes.filter(x=>x.step+x.len<=note.step||x.step>=note.step+len);c.notes.push(note);selected=new Set([note.id]);drag={kind:'paint',pointer:e.pointerId,next:pos.step+len,mono:e.shiftKey};renderNotes();try{gridNode.setPointerCapture(e.pointerId);}catch{}return;}
+      if(tool==='paint'){d.checkpoint();const len=Math.min(lastLength,steps-pos.step),note={id:uid(),step:pos.step,midi:pos.midi,len,velocity:.8};if(e.shiftKey)c.notes=c.notes.filter(x=>x.step+x.len<=note.step||x.step>=note.step+len);c.notes.push(note);selected=new Set([note.id]);drag={kind:'paint',pointer:e.pointerId,next:pos.step+len,mono:e.shiftKey};renderNotes();try{gridNode.setPointerCapture(e.pointerId);}catch(ignoredError){noteIgnored(ignoredError,'piano-roll · pointer-capture')}return;}
       if(hit){const n=c.notes.find(n=>n.id===hit.dataset.prNote);if(tool==='erase'){d.checkpoint();c.notes=c.notes.filter(a=>a!==n);commit();return;}if(e.ctrlKey||e.metaKey){selected.has(n.id)?selected.delete(n.id):selected.add(n.id);renderNotes();return;}if(!selected.has(n.id)){selected.clear();selected.add(n.id);}d.checkpoint();if(e.shiftKey){const copies=chosen().map(n=>({...n,id:uid()}));c.notes.push(...copies);selected=new Set(copies.map(n=>n.id));}const resize=e.clientX>hit.getBoundingClientRect().right-8;drag={kind:resize?'resize':'move',pointer:e.pointerId,x:e.clientX,y:e.clientY,pos,notes:chosen().map(n=>({...n}))};lastLength=n.len;}
       else if(tool==='select'||e.ctrlKey||e.metaKey){selected.clear();drag={kind:'select',pointer:e.pointerId,pos};}
       else if(tool==='draw'){d.checkpoint();const note={id:uid(),step:pos.step,midi:pos.midi,len:Math.min(lastLength,steps-pos.step),velocity:.8};c.notes.push(note);selected=new Set([note.id]);drag={kind:'new',pointer:e.pointerId,pos,note};commit();}

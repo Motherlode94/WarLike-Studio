@@ -1,0 +1,74 @@
+name: Studio browser scenarios
+# Scenarios that existed in tests/ without a workflow, plus the Content-Security-Policy check.
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: verify (${{ matrix.test }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        test:
+          - bypass-notice-browser
+          - consolidate-browser
+          - demo-day-smoke-browser
+          - eq-spectrum-browser
+          - extension-chain-packs-browser
+          - forge-displays-browser
+          - forge-ride-low-tab-browser
+          - low-latency-monitoring-browser
+          - tempo-tools-browser
+          - csp-browser
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: warlike-studio
+      # extension-chain-packs-browser reads the published chain packs from the sibling repository.
+      - if: matrix.test == 'extension-chain-packs-browser'
+        uses: actions/checkout@v4
+        with:
+          repository: Motherlode94/WarLike-Asset-Stores
+          path: warlike-asset-stores
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build
+        working-directory: warlike-studio
+      - run: npm install --no-save playwright@1.56.1
+        working-directory: warlike-studio
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-1.56.1
+      - run: npx playwright install chromium
+        working-directory: warlike-studio
+      - name: ${{ matrix.test }}
+        working-directory: warlike-studio
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory dist >/tmp/studio-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:8765/ -o /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8765/ -o /dev/null
+          node tests/${{ matrix.test }}.mjs
+      - name: Reports and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.test }}
+          path: warlike-studio/artifacts/
+          if-no-files-found: ignore

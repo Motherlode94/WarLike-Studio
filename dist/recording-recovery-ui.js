@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 import {listRecoverableRecordings,discardRecoverableRecording} from './recording-recovery.js';
 import {exportRecoveryWav} from './recording-wav-stream.js';
 const button=document.getElementById('recordWorkspaceRecover');
@@ -56,7 +57,7 @@ async function refresh(){
             else downloadBlob(result.blob,filename);
             exportButton.textContent='WAV exporté ('+Math.round(result.bytes/1048576)+' Mo)';
           }catch(error){
-            if(writable)try{await writable.abort();}catch{}
+            if(writable)try{await writable.abort();}catch(ignoredError){noteIgnored(ignoredError,'recording-recovery-ui · abort')}
             throw error;
           }
         }catch(error){exportButton.textContent=error?.name==='AbortError'?'Export annulé':'Échec : '+error.message;}

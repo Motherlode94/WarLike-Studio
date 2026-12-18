@@ -1,8 +1,8 @@
 <!doctype html><meta charset="utf-8"><title>WarLike Flow · Audio QA</title><style>body{background:#20251f;color:#e2ddc9;font:14px monospace;padding:26px}button{padding:12px}pre{white-space:pre-wrap}</style><h1>WarLike Flow · Traitements réels</h1><button id="run">Tester les nouveaux processeurs</button><pre id="results">Prêt.</pre><script type="module">
 import {AudioEngine,emptyProject} from '../dist/audio.js';
 import {placeInsert} from '../dist/plugins.js';
-import {STUDIO_EFFECTS} from '../dist/studio-packs.js?v=0.14.0';
-import {prepareStudioContext} from '../dist/studio-pack-audio.js?v=0.15.12';
+import {STUDIO_EFFECTS} from '../dist/studio-packs.js';
+import {prepareStudioContext} from '../dist/studio-pack-audio.js';
 import {masteringSettings} from '../dist/mastering.js';
 import {samplerVoice} from '../dist/sampler.js';
 import {detectPitch} from '../dist/tune-dsp.js';

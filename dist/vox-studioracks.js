@@ -1,7 +1,7 @@
 // VOX STUDIORACKS — real insert-chain presets; not a decorative plugin.
 // Each stage is an existing Web Audio processor. Studio's normal inserts
 // retain responsibility for Play, bypass, automation, persistence and WAV export.
-import {EFFECTS,ensurePlugins,placeInsert,moveInsert} from './plugins.js?v=0.14.0';
+import {EFFECTS,ensurePlugins,placeInsert,moveInsert} from './plugins.js';
 import {STUDIORACK_MIX_PRESETS,STUDIORACK_CATEGORIES} from './studiorack-mix-presets.js';
 import {GENRE_RACK_PRESETS,GENRE_RACK_CATEGORIES} from './genre-rack-presets.js';
 export const RACK_CATEGORIES=Object.freeze([...GENRE_RACK_CATEGORIES,...STUDIORACK_CATEGORIES]);

@@ -1,3 +1,4 @@
+import {noteIgnored} from './ignored-errors.js';
 /**
  * WarLike Studio cloud project API transport.
  * This module deliberately DOES NOT create accounts or trust a client-provided owner ID.
@@ -51,7 +52,7 @@ export class StudioCloudClient {
     }
     if (!response.ok) {
       let code;
-      try { const errorBody = await response.json(); if (errorBody && typeof errorBody === 'object' && !Array.isArray(errorBody) && typeof errorBody.code === 'string') code = errorBody.code; } catch {}
+      try { const errorBody = await response.json(); if (errorBody && typeof errorBody === 'object' && !Array.isArray(errorBody) && typeof errorBody.code === 'string') code = errorBody.code; } catch(ignoredError){noteIgnored(ignoredError,'studio-cloud-client · response-json')}
       if([401,403,428].includes(response.status)&&account===this.#account)this.clearIdentity();
       throw fail(response.status, code);
     }
@@ -106,7 +107,7 @@ export class StudioCloudClient {
       if(signal?.aborted)throw cause;
       throw new StudioCloudError('Envoi audio interrompu : copie locale conservée.',0,'NETWORK');
     }
-    if(!response.ok){let code;try{code=(await response.json())?.code}catch{}if([401,403,428].includes(response.status)&&account===this.#account)this.clearIdentity();throw fail(response.status,code);}
+    if(!response.ok){let code;try{code=(await response.json())?.code}catch(ignoredError){noteIgnored(ignoredError,'studio-cloud-client · response-json')}if([401,403,428].includes(response.status)&&account===this.#account)this.clearIdentity();throw fail(response.status,code);}
     let asset;
     try { asset=await response.json(); }
     catch { throw new StudioCloudError('Réponse d’envoi audio invalide.',502,'INVALID_RESPONSE'); }
@@ -124,7 +125,7 @@ export class StudioCloudClient {
       if(signal?.aborted)throw cause;
       throw new StudioCloudError('Téléchargement audio interrompu.',0,'NETWORK');
     }
-    if(!response.ok){let code;try{code=(await response.json())?.code}catch{}if([401,403,428].includes(response.status)&&account===this.#account)this.clearIdentity();throw fail(response.status,code);}
+    if(!response.ok){let code;try{code=(await response.json())?.code}catch(ignoredError){noteIgnored(ignoredError,'studio-cloud-client · response-json')}if([401,403,428].includes(response.status)&&account===this.#account)this.clearIdentity();throw fail(response.status,code);}
     return response.arrayBuffer();
   }
 

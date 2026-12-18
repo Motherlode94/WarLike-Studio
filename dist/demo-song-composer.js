@@ -6,7 +6,7 @@
 // 3. produces the song with Studio plugins and automation once the buses exist (producePublicDemoSong):
 //    transient shaping, saturation, modulation, echo throws, filter moves, a fade.
 // Everything is deterministic: the same demo always gives the same song.
-import {ensurePlugins,placeInsert} from './plugins.js?v=0.14.0';
+import {ensurePlugins,placeInsert} from './plugins.js';
 
 const uid=()=>globalThis.crypto?.randomUUID?.().replaceAll('-','')||Math.random().toString(36).slice(2,12);
 // [section name, bars, fixture block]. Verses of the vocal demos alternate both written verses (see blockFor).

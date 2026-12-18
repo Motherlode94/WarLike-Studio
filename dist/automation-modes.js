@@ -1,7 +1,7 @@
 // Pro Tools style automation write passes (Write, Touch, Latch).
 // Pure data helpers: the UI calls them with bar positions, the engine holds the
 // touched parameter so existing curves do not fight the hand during a pass.
-import {pointValue,putPoint} from './automation.js?v=0.14.0';
+import {pointValue,putPoint} from './automation.js';
 
 export const AUTOMATION_MODES=Object.freeze(['off','read','touch','latch','write']);
 export const READS_CURVES=new Set(['read','touch','latch','write']);
