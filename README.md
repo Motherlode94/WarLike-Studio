@@ -7,6 +7,7 @@ Tout l’audio est traité sur l’appareil. Les projets sont enregistrés dans 
 - **Nouveautés et détail des fonctions** : [CHANGELOG.md](CHANGELOG.md)
 - **Documentation par sujet** : [docs/](docs/)
 - **Propriété et licences** : [PROPRIETARY.md](PROPRIETARY.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+- **Règles du dépôt** : [AGENTS.md](AGENTS.md)
 
 ## Démarrer en local
 
