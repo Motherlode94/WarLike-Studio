@@ -11,7 +11,7 @@ Pour démarrer, tester ou déployer, voir le [README](README.md).
 - **Tampon d’écoute de 100 ms** au lieu d’environ 20 ms. Il passe à 200 ms à la lecture suivante si le navigateur a compté des coupures, et Studio le signale. La tête de lecture suit ce qui est entendu.
 - L’enregistrement et le retour micro gardent le petit tampon ; un instrument sélectionné garde l’ancien tampon de lecture, pour le jeu en direct. Le rendu et l’export ne changent pas.
 
-Mesure (Chromium, machine à deux cœurs surchargée exprès, AMA SOUL avec 146 clips) : 1285 coupures en une minute avant, 0 après. Pas vérifié sur une vraie carte son.
+Mesure (Chromium, deux cœurs) : avec de brefs à-coups du système (40 ms) pendant 45 s, AMA SOUL passe de 73 coupures à 0, et la prod seule de 0 puis 11 (deux essais) à 0 et 0. Si le processeur est saturé en continu, des coupures restent possibles : le tampon ne remplace pas la puissance. Pas vérifié sur une vraie carte son.
 
 ### Micro-coupures de 10 ms dans les prises
 
