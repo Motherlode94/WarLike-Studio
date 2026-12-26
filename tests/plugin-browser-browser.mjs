@@ -39,7 +39,7 @@ try{
  await tree.locator('[data-picker-node="all"]').click();await page.screenshot({path:'artifacts/plugin-browser/desktop.png'});
  // Mobile: the tree folds into a compact folder list, the list stays usable.
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(300);assert.equal(await tree.isVisible(),false,'tree folds on phones');const pick=page.locator('#pickerTreeSelect');const box=await pick.boundingBox();assert.ok(box&&box.x>=0&&box.x+box.width<=391,'compact folder list fits '+JSON.stringify(box));
-await pick.selectOption({label:'VOX LAB (10)'});await page.waitForTimeout(100);assert.equal(await rows.count(),10,'compact folder list filters');assert.match(await pick.locator('option:checked').textContent(),/VOX LAB/);
+await pick.selectOption({label:'VOX LAB (11)'});await page.waitForTimeout(100);assert.equal(await rows.count(),11,'compact folder list filters');assert.match(await pick.locator('option:checked').textContent(),/VOX LAB/);
  await page.screenshot({path:'artifacts/plugin-browser/mobile.png'});
  assert.deepEqual(errors,[]);console.log('PASS: REAPER-style plug-in browser (tree, list, favorites, recent, keyboard, mobile)');
 }finally{await browser.close();}

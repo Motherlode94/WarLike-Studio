@@ -358,10 +358,11 @@ export function installStudioWorkflow(d){
         d.toast('Retour casque direct actif · effets et compensation réservés à la lecture. La latence dépend du navigateur et de l’interface audio.');
       }
       const telemetryId=uid();
-      const options=clone(series?{...a,keepTakes:true}:a);
+      const options=clone(series?{...a,keepTakes:true}:a);let compensation='';
       if(!options.latencyMs){
         options.latencyMs=estimatedRecordingLatency({outputLatency:engine().ctx.outputLatency,baseLatency:engine().ctx.baseLatency,inputLatency:stream.getAudioTracks()[0]?.getSettings?.().latency});
-        if(options.latencyMs)d.toast('Compensation automatique : prise avancée de '+options.latencyMs+' ms (estimation du navigateur). Réglable dans Enregistrement audio.');
+        // Said with the start message below: a toast of its own would hide the one about direct monitoring.
+        if(options.latencyMs)compensation=' Compensation automatique : prise avancée de '+options.latencyMs+' ms (estimation du navigateur), réglable dans Enregistrement audio.';
       }
       const rec={telemetryId,stream,graph,capture,journal,signalDiagnostics,track:targets[0].track,assignments:targets,start,originalPosition,window,previousLoop,series,seriesIndex:series?.state.current,options,captureMode:mode,autoLevel:recordingSettings(p().recording).autoLevel,loopRecord};
       activeRec=rec;pendingRecord=null;d.setRecording(rec);d.setFlags({micPending:false});engine().recordingTrackId=targets[0].track.id;
@@ -398,7 +399,7 @@ export function installStudioWorkflow(d){
         if(seconds>900&&!rec.warned15){rec.warned15=true;d.toast('Prise de 15 minutes : termine bientôt la prise et vérifie la sauvegarde.');}
         if(seconds>1200){d.toast('Prise arrêtée après 20 minutes.');void stopRecording();}
       },500);
-      d.updateTransport();d.toast(loopRecord?'Enregistrement en boucle : chaque passage devient une prise. Stop termine.':targets.length>1?'Capture PCM synchronisée sur deux entrées.':'Capture PCM active. Stop termine la prise.');
+      d.updateTransport();d.toast((loopRecord?'Enregistrement en boucle : chaque passage devient une prise. Stop termine.':targets.length>1?'Capture PCM synchronisée sur deux entrées.':'Capture PCM active. Stop termine la prise.')+compensation);
     }catch(error){
       series?.cancel();if(recordingSeries===series)recordingSeries=null;
       const owned=activeRec?d.getRecordState().recording===activeRec:pendingRecord===request;
