@@ -2,6 +2,7 @@
 // the source, then place the threshold under its level, cut and boost where its spectrum asks for it.
 // Fixed presets cannot do this: a threshold of −24 dB compresses one take hard and never touches another.
 // Pure functions; app.js measures the track at the plug-in's input and applies the result.
+import {VOX_MIX_LEVEL,VOX_MIX_PRESETS,VOX_MIX_STYLES} from './vox-mix-model.js';
 import {VOCAL_TONE_TARGET,toneMatchGains,toneMatchEq} from './vocal-tone.js';
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v)),round=(v,step=.1)=>Math.round(v/step)*step,r1=v=>Math.round(v*10)/10;
 const f=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1).replace('.',',');
@@ -36,7 +37,7 @@ export const studioStyle=id=>STUDIO_STYLES.find(s=>s.id===id)||STUDIO_STYLES[0];
 export const STUDIO_SETTINGS=Object.freeze({
  vectoreq:{}, voxaireq:{}, sibil:{sibilance:true}, voxclean:{sibilance:true},
  hush:{}, forgeclean:{},
- vectorcomp:{makeup:'output'}, circuitbus:{makeup:'output'}, glue:{makeup:'makeup'}, voxlevel:{makeup:'output'}
+ voxmix:{makeup:'output'}, vectorcomp:{makeup:'output'}, circuitbus:{makeup:'output'}, glue:{makeup:'makeup'}, voxlevel:{makeup:'output'}
 });
 export const hasStudioSetting=type=>Object.hasOwn(STUDIO_SETTINGS,type);
 export const SYLLABLE_PEAK=8;
@@ -47,6 +48,9 @@ export function studioSetting(type,m,styleId){
  // Compressors detect peaks: the syllables of a voice peak about 8 dB above its average level, so a threshold
  // `depth` dB under those syllable peaks takes roughly depth × (1 − 1/ratio) dB off them.
  const P=Number.isFinite(m.peak)?m.peak:m.loudness+12,L=m.loudness+SYLLABLE_PEAK;
+ // The channel is written for a voice at VOX_MIX_LEVEL: bring the take there. A style also loads its preset; without
+ // one ('keep') the current tone stays.
+ if(type==='voxmix'){const row=VOX_MIX_PRESETS[VOX_MIX_STYLES[styleId]],input=r1(clamp(VOX_MIX_LEVEL-m.loudness,-18,24));return {values:{...(row?row[1]:{}),input,output:0},summary:(row?'preset « '+row[0]+' », ':'')+'prise mesurée à '+f(m.loudness)+' LUFS, entrée '+f(input)+' dB'};}
  if(type==='vectoreq'){
   if(!m.tone)return null;const gains=toneMatchGains(m.tone,{amount:.8}).map((g,i)=>r1(clamp(g+style.tone[i],-6,9)));
   return {values:toneMatchEq(gains),summary:'égalisation calée sur le spectre de la prise : '+['125 Hz','300 Hz','700 Hz','1,6 kHz','3,6 kHz','9 kHz'].map((n,i)=>Math.abs(gains[i])>=1?n+' '+f(gains[i])+' dB':'').filter(Boolean).join(', ')};

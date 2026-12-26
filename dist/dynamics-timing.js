@@ -9,6 +9,8 @@ const OVERSAMPLED={color:'2x',ember:'2x',circuitcolor:'2x',harditape:'2x',voxwar
 export function effectLatency(id,rate=48000,revision=1){
  const type=String(id||'').split('__')[0];
  if((revision||1)>=OVERSAMPLING_REVISION&&OVERSAMPLED[type])return oversampleFrames(type==='ember'?emberOversample(revision):OVERSAMPLED[type])/rate;
+ // VOX MIX: its two compressors, then its 4x oversampled saturation.
+ if(type==='voxmix')return dynamicsLatency(rate,2)+((revision||1)>=OVERSAMPLING_REVISION?oversampleFrames('4x')/rate:0);
  if(['voxlevel','elianaguard'].includes(type))return dynamicsLatency(rate,2);
  if(['peak','vectorlimit','press','glue','circuitbus','vectorcomp','exostrip','hardibus','hardivocalcomp','hardideess','elianaembrace','forgebands'].includes(type))return dynamicsLatency(rate);
  if(type==='forgeclean')return 1024/rate;

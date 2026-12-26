@@ -33,6 +33,8 @@ import {pluginIdentity} from './plugin-identity.js';
 import {mountVectorComp,updateVectorCompFaces} from './vector-comp-face.js';
 import {mountCircuitBus,updateCircuitBusFaces} from './circuit-bus-face.js';
 import {mountVoxLevel,updateVoxLevelFaces} from './vox-level-face.js';
+import {mountVoxMix,updateVoxMixFaces} from './vox-mix-face.js';
+import {voxMixPresetIndex} from './vox-mix-model.js';
 import {mountVoxClean,updateVoxCleanFaces} from './vox-clean-face.js';
 import {mountVoxTune,updateVoxTuneFaces} from './vox-tune-face.js';
 import {mountAutoKey} from './autokey-face.js';
@@ -900,7 +902,7 @@ async function applyStudioSetting(trackId,id,styleId){
  checkpoint();Object.assign(tr.effects[id],values,{enabled:true});changed(true);renderPlugins();renderFloatingPlugin();
  const style=STUDIO_STYLES.find(s=>s.id===styleId)||STUDIO_STYLES[0],report={track:tr.name,plugin:type,style:style.id,values,input,summary:setting.summary,bars:[startBar+1,endBar]};
  window.dispatchEvent(new CustomEvent('warlike:studio-setting',{detail:report}));
- toast(effectDefinition(id).name+' · '+style.name+' · '+setting.summary+matched+'.');
+ toast(effectDefinition(id).name+' · '+(styleId==='keep'?'':style.name+' · ')+setting.summary+matched+'.');
 }
 // Studio returns: each send is set so its return sits at a known distance under the dry vocal bus, measured on the audio.
 async function calibrateVocalStudio(made,template){
@@ -1771,7 +1773,7 @@ function frame(now){workflow.updateFrame();piano?.updateFrame();if(engine.sessio
     document.querySelectorAll('.step.current,.note-cell.current').forEach(el=>el.classList.remove('current'));
     if(inside&&engine.playing){document.querySelectorAll(`[data-step="${rel%16}"],[data-nstep="${rel%32}"]`).forEach(el=>el.classList.add('current'));}
   }}
-  if(now-lastMeter>65){lastMeter=now;updateExpansionHardware();updateInstrumentFaces();updateEffectFaces();updateAlterFaces();updateExoStripFaces();updateExoAirFaces();updateExoFocusFaces();updateExoSpaceFaces();updateVoxProFaces();updateVoxAmbienceFaces();updateVoxAirFaces();updateVoxTuneFaces();updateVoxCleanFaces();updateVoxLevelFaces();updateCircuitColorFaces();updateCircuitBusFaces();updateVectorCompFaces();updateVectorLimitFaces();updateMasterMeters();updatePtStereoMeters();const mic=recording?.graph||micPreview,peak=mic?micPeak(mic.analyser):null;updateMicMeter(peak);const rms=recording?(peak||0):meter(engine.masterAnalyser),dbv=rms>0?20*Math.log10(rms):-100,level=Math.max(0,Math.min(100,(dbv+60)/60*100));$('masterLevel').style.width=level+'%';$('peakLabel').textContent=dbv<-60?'−∞ dB':dbv.toFixed(1)+' dB';if($('mixerMasterMeter'))$('mixerMasterMeter').style.height=level+'%';for(const [id,ch] of engine.channels){const els=document.querySelectorAll(`[data-meter="${id}"]`);if(els.length){const v=meter(ch.analyser);for(const el of els)el.style.height=Math.max(0,Math.min(100,((v>0?20*Math.log10(v):-100)+60)/60*100))+'%';}}
+  if(now-lastMeter>65){lastMeter=now;updateExpansionHardware();updateInstrumentFaces();updateEffectFaces();updateAlterFaces();updateExoStripFaces();updateExoAirFaces();updateExoFocusFaces();updateExoSpaceFaces();updateVoxProFaces();updateVoxAmbienceFaces();updateVoxAirFaces();updateVoxTuneFaces();updateVoxCleanFaces();updateVoxLevelFaces();updateVoxMixFaces();updateCircuitColorFaces();updateCircuitBusFaces();updateVectorCompFaces();updateVectorLimitFaces();updateMasterMeters();updatePtStereoMeters();const mic=recording?.graph||micPreview,peak=mic?micPeak(mic.analyser):null;updateMicMeter(peak);const rms=recording?(peak||0):meter(engine.masterAnalyser),dbv=rms>0?20*Math.log10(rms):-100,level=Math.max(0,Math.min(100,(dbv+60)/60*100));$('masterLevel').style.width=level+'%';$('peakLabel').textContent=dbv<-60?'−∞ dB':dbv.toFixed(1)+' dB';if($('mixerMasterMeter'))$('mixerMasterMeter').style.height=level+'%';for(const [id,ch] of engine.channels){const els=document.querySelectorAll(`[data-meter="${id}"]`);if(els.length){const v=meter(ch.analyser);for(const el of els)el.style.height=Math.max(0,Math.min(100,((v>0?20*Math.log10(v):-100)+60)/60*100))+'%';}}
     document.querySelectorAll('[data-pack-meter]').forEach(node=>{const [trackId,id]=node.dataset.packMeter.split(':'),monitor=engine.channels.get(trackId)?.pack?.modules?.[id]?.monitor;let reduction=0;if(monitor){monitor.getFloatTimeDomainData(packMeterData);const avg=packMeterData.reduce((sum,v)=>sum+v,0)/packMeterData.length,value=id==='sibil'?1+avg:avg;reduction=20*Math.log10(Math.max(.0001,value));}node.textContent=Math.min(0,reduction).toFixed(1)+' dB';});
     document.querySelectorAll('[data-gr-track]').forEach(node=>{const ch=engine.channels.get(node.dataset.grTrack);node.textContent=(ch?.compressor?.reduction||0).toFixed(1)+' dB';});
     if(recording&&position>=MAX_BARS*16-.5){stopRecording();toast('Limite maximale de session atteinte.');}
@@ -2036,6 +2038,10 @@ function renderPluginView(instance){
     applyKey:(root,scale)=>{if(recording||recordFinalizing||micPending)return toast('Termine la prise avant de changer la tonalité.');$('sessionRoot').value=String(root);$('sessionScale').value=scale;$('sessionRoot').onchange();toast('Tonalité de la session mise à jour.');}});
   if(effectType(id)==='voxtune')mountVoxTune(panel,{checkpoint,state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getStage:()=>engine.channels.get(trackId)?.stages?.[id]});
   if(effectType(id)==='voxclean')mountVoxClean(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getStage:()=>engine.channels.get(trackId)?.stages?.[id]});
+  // A vocal preset is a starting point: when the track has sound, it is then set to the level of the take.
+  if(effectType(id)==='voxmix')mountVoxMix(panel,{esc,state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getStage:()=>engine.channels.get(trackId)?.stages?.[id],
+    presets:options.map(p=>p.name),current:voxMixPresetIndex(tr.effects[id]),
+    choose:index=>{checkpoint();const name=applyFactoryPreset(tr,id,index);tr.effects[id].enabled=true;changed(true);toast('Preset '+name+'.');if(tr.type!=='bus'&&tr.clips.some(c=>!c.muted&&c.audioId))applyStudioSetting(trackId,id,'keep').catch(error=>toast('Mise à niveau impossible : '+error.message));}});
   if(effectType(id)==='voxlevel')mountVoxLevel(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getStage:()=>engine.channels.get(trackId)?.stages?.[id]});
   if(effectType(id)==='circuitbus')mountCircuitBus(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getReduction:()=>engine.channels.get(trackId)?.stages?.[id]?.comp?.reduction??0});
   if(effectType(id)==='vectorcomp')mountVectorComp(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getReduction:()=>{const t=project.tracks.find(t=>t.id===trackId);return !t?.effects[id]?.enabled?0:engine.channels.get(trackId)?.stages?.[id]?.comp?.reduction??0;}});
