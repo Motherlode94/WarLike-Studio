@@ -3,6 +3,16 @@
 Notes de version et descriptions détaillées des fonctions, de la plus récente à la plus ancienne.
 Pour démarrer, tester ou déployer, voir le [README](README.md).
 
+## 0.18.4 — Micro-coupures de 10 ms dans les prises
+
+- Quand un bloc du micro arrive en retard, le navigateur insère 10 ms de silence dans la capture : la voix s’arrête net puis reprend où elle en était, ce qui s’entend comme un craquement. Studio comble ce trou à l’ouverture du projet et en fin de prise, à partir du son des deux côtés.
+- Le fichier audio enregistré n’est pas modifié, la durée et le calage des clips non plus. Les prises déjà enregistrées en profitent à la prochaine ouverture ; la barre d’état indique le nombre de trous comblés.
+- Les vraies pauses ne sont pas touchées : il faut un silence numérique exact de 10, 20 ou 30 ms entre deux passages audibles qui se raccordent.
+
+Limites : le contenu exact des 10 ms est reconstitué, pas retrouvé. Une prise saturée à l’enregistrement (0 dBFS) le reste.
+
+Validation : `npm test` ; `tests/capture-gap-browser.mjs` dans Chromium ; essai sur deux passages réels de prises.
+
 ## 0.18.3 — Reprise des transferts cloud interrompus
 
 - La restauration retrouve le projet privé incomplet correspondant à la sauvegarde, vérifie les octets des médias déjà transférés et ne renvoie que ceux qui manquent.

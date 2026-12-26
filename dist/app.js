@@ -87,6 +87,7 @@ import {routePublicDemoGroups} from './demo-group-buses.js';
 import {mixPublicDemoInstruments} from './demo-instrument-mix.js';
 import {balancePublicDemo,stagePublicDemoMix} from './demo-gain-staging.js';
 import {createRecordedVocalDemoMedia} from './recorded-vocal-audio.js';
+import {wavForDecoding} from './capture-gap-repair.js';
 import {beginStudioPairing,completeStudioPairing,createStudioSync} from './studio-cloud-workflow.js';
 import {readLocalProject,writeLocalProject} from './local-project-store.js';
 import {workspaceAction,handleWorkspaceAction} from './workspace-shortcuts.js';
@@ -247,8 +248,8 @@ async function chooseProject(id){return exclusive(async()=>{
   await flushCurrent();
   const state=await readLocalProject(db,id);if(!state)throw Error('Projet absent.');
   const next=clone(state.project);validateProject(next);
-  const media=new Map(),context=new AudioContext();try{for(const a of state.assets||[])media.set(a.id,{...a,buffer:await context.decodeAudioData(a.data.slice(0))});}finally{await context.close();}
-  engine.resetSession();project=next;assets=media;activeProjectId=id;engine.masterVolume=state.masterVolume??0;selectedTrack=next.tracks[0].id;selectedClip=next.tracks[0].clips[0]?.id;history=[];future=[];closeAllPluginWindows();render();updateUndo();$('saveStatus').textContent='Enregistré sur cet appareil';$('modal').close();showBypassNotice();
+  const media=new Map(),context=new AudioContext();let repaired=0;try{for(const a of state.assets||[]){const source=wavForDecoding(a.data);repaired+=source.repaired;media.set(a.id,{...a,buffer:await context.decodeAudioData(source.data)});}}finally{await context.close();}
+  engine.resetSession();project=next;assets=media;activeProjectId=id;engine.masterVolume=state.masterVolume??0;selectedTrack=next.tracks[0].id;selectedClip=next.tracks[0].clips[0]?.id;history=[];future=[];closeAllPluginWindows();render();updateUndo();$('saveStatus').textContent='Enregistré sur cet appareil'+(repaired?' · '+repaired+' micro-coupure'+(repaired>1?'s':'')+' de prise réparée'+(repaired>1?'s':'')+' à la lecture':'');$('modal').close();showBypassNotice();
 });}
 // PLUG-S.03: a session that opens with plug-ins in bypass says so, and offers to switch them on.
 function showBypassNotice(){
