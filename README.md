@@ -1,6 +1,6 @@
 # WarLike Studio
 
-Station de création musicale qui tourne entièrement dans le navigateur : instruments, effets, enregistrement, mixage, mastering et export WAV, avec les processeurs de la CHAYAH Suite. Version **0.18.1**.
+Station de création musicale qui tourne entièrement dans le navigateur : instruments, effets, enregistrement, mixage, mastering et export WAV, avec les processeurs de la CHAYAH Suite. Version **0.18.2**.
 
 Tout l’audio est traité sur l’appareil. Les projets sont enregistrés dans le navigateur (IndexedDB) et peuvent être téléchargés en fichier portable `.chayah` ; la sauvegarde Studio Cloud est facultative.
 

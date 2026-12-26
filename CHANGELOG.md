@@ -3,6 +3,12 @@
 Notes de version et descriptions détaillées des fonctions, de la plus récente à la plus ancienne.
 Pour démarrer, tester ou déployer, voir le [README](README.md).
 
+## 0.18.2 — Restauration directe de sauvegardes cloud
+
+- Import explicite des fichiers .chayah et archives ZIP dans le compte cloud connecté, sans exiger une copie IndexedDB supplémentaire.
+- Validation des sessions et des médias avant envoi ; les sauvegardes originales, les copies locales et les projets cloud existants restent intacts.
+- Progression de l'envoi et bilan par projet. Les versions numérotées explicites restent identifiables.
+
 ## 0.18.1 — Lecture stable et sortie audio vérifiable
 
 - Reprise des clips audio longs après un retard du planificateur, même sans boucle ; les événements périmés ne sont pas rejoués en rafale.

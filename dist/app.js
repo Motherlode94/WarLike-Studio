@@ -1,5 +1,6 @@
 import {noteIgnored} from './ignored-errors.js';
 import {expandProjectFiles} from './project-archive.js';
+import {readCloudBackup,restoreCloudBackups} from './cloud-import.js';
 import {setDemoPlaybackLevel} from './demo-playback-level.js';
 import {installSidechainUI} from './sidechain-ui.js';
 import {installViewOptions} from './view-options.js';
@@ -204,7 +205,8 @@ async function uploadActiveProject(){
 async function listCloudProjects(){
  const cloud=getStudioCloud();studioCloudIdentity=await cloud.connect();updateCloudAccount();
  const projects=await cloud.list();
- modal('Mes projets cloud','<p class="modal-body-copy">Projets privés du compte connecté. Chaque morceau appartient exclusivement à ton compte WarLike. Les fiches publiées ne contiennent pas les pistes sources.</p>'+(projects.map(p=>'<div class="project-home-card"><strong>'+esc(p.name)+'</strong><div class="project-home-card-actions"><button class="primary-btn" data-cloud-open="'+esc(p.id)+'">Télécharger et ouvrir</button><button class="outline-btn" data-cloud-publish="'+esc(p.id)+'">Publier la fiche</button></div></div>').join('')||'<p>Aucun projet cloud.</p>'),'WARLIKE / CLOUD');
+ modal('Mes projets cloud','<p class="modal-body-copy">Projets privés du compte connecté. Chaque morceau appartient exclusivement à ton compte WarLike. Les fiches publiées ne contiennent pas les pistes sources.</p><div class="project-home-footer"><button type="button" class="primary-btn" id="cloudImportBackup">Importer directement dans le cloud</button></div><p id="cloudImportProgress" role="status"></p>'+(projects.map(p=>'<div class="project-home-card"><strong>'+esc(p.name)+'</strong><div class="project-home-card-actions"><button class="primary-btn" data-cloud-open="'+esc(p.id)+'">Télécharger et ouvrir</button><button class="outline-btn" data-cloud-publish="'+esc(p.id)+'">Publier la fiche</button></div></div>').join('')||'<p>Aucun projet cloud.</p>'),'WARLIKE / CLOUD');
+ $('cloudImportBackup').onclick=()=>{if(openingProject||recording||recordFinalizing||micPending)return toast('Studio occupé. Termine la prise ou le chargement.');$('cloudImportInput').click();};
  document.querySelectorAll('[data-cloud-publish]').forEach(b=>b.onclick=async()=>{
   if(!studioCloudIdentity?.userId)return toast('Connecte ton compte WarLike.');
   const item=projects.find(p=>p.id===b.dataset.cloudPublish);
@@ -1442,6 +1444,23 @@ $('projectInput').onchange=async e=>{
   toast(synced+' / '+newIds.length+' projets synchronisés. Copies locales conservées.');
   if(failures.length){const report=document.createElement('p');report.style.whiteSpace='pre-wrap';report.textContent=failures.join('\n');document.querySelector('.project-home')?.prepend(report);}
  }
+};
+$('cloudImportInput').onchange=async e=>{
+ const input=e.target,files=Array.from(input.files||[]);input.value='';if(!files.length)return;
+ if(openingProject||recording||recordFinalizing||micPending)return toast('Studio occupé.');
+ const cloud=getStudioCloud(),owner=studioCloudIdentity?.userId;
+ if(!owner)return toast('Connecte ton compte WarLike.');
+ if(!confirm('Importer les sauvegardes sélectionnées comme nouvelles copies privées dans le compte '+(studioCloudIdentity.displayName||owner)+' ? Aucun projet existant ne sera remplacé.'))return;
+ const progress=$('cloudImportProgress'),button=$('cloudImportBackup');if(button)button.disabled=true;
+ openingProject=true;input.disabled=true;
+ let decoder;
+ try{
+  const result=await restoreCloudBackups({files,cloud,owner,read:file=>readCloudBackup(file,{decodeAudio:async bytes=>{decoder??=new AudioContext();await decoder.decodeAudioData(bytes);}}),onProgress:({index,total,name,part})=>{const message=index+'/'+total+' · '+name+(part?' · '+part.name+' '+part.part+'/'+part.total:'');if(progress)progress.textContent=message;}});
+  await listCloudProjects();
+  const report=$('cloudImportProgress');if(report){report.style.whiteSpace='pre-wrap';report.textContent=result.done.length+' / '+result.total+' projets sauvegardés directement dans le cloud. Les fichiers sources et les projets locaux sont conservés.'+(result.failed.length?'\n'+result.failed.map(x=>x.file+' : '+x.error+(x.pendingId?' (transfert incomplet)':'')).join('\n'):'');}
+  toast(result.done.length+' / '+result.total+' projets enregistrés dans le cloud.');
+ }catch(error){toast('Import cloud : '+error.message);if(progress)progress.textContent=error.message;}
+ finally{if(decoder)try{await decoder.close();}catch(error){noteIgnored(error,'cloud import · decoder');}openingProject=false;input.disabled=false;if(button?.isConnected)button.disabled=false;}
 };
 $('reaperInput').onchange=async e=>{await beginReaperImport(e.target.files);e.target.value='';};
 $('editorTab').onclick=()=>{detail='editor';setDetailOpen(true);renderDetail();};$('pluginsTab').onclick=()=>{detail='plugins';setDetailOpen(true);renderDetail();};
