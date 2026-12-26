@@ -17,6 +17,8 @@ Limites : délai d’environ 12 ms, compensé en lecture ; pendant une prise ave
 ## 0.19.0 — AUTOKEY et projets cloud en fichier
 
 - **FORGE AUTOKEY**, un nouvel insert : il lit le tempo et la tonalité de l’instrumental de la piste (ou de la prod de la session), avec moitié / double, et les applique à la session d’un clic. L’analyse se fait sur l’appareil, sur l’audio d’origine du clip ; le son n’est pas modifié. La lecture est une estimation, à vérifier à l’oreille.
+- **Voix en retard sur l’instru** : tant que la compensation d’enregistrement vaut 0, la prise est avancée de la latence annoncée par le navigateur (estimation, ajustable). Appuyer sur Enregistrer pendant la lecture ne garde plus le grand tampon d’écoute.
+- **Recaler les prises voix…** (menu Clip) : avance ou recule la prise sélectionnée, les prises d’une piste ou toutes les prises déjà enregistrées.
 - **Mes projets cloud › Télécharger en fichier** : enregistre directement un `.chayah` avec ses sons, sans ouvrir le projet ni créer de copie dans le navigateur.
 
 ## 0.18.5 — Projets cloud visibles et téléchargement fiable

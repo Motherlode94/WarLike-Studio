@@ -14,7 +14,7 @@ for(let i=0;i<length;i++){const t=i/rate,chord=chords[Math.floor(t/2.4)%4],phase
 const wav=Buffer.from(encodeWav({numberOfChannels:1,sampleRate:rate,length,getChannelData:()=>data},{bits:16}));
 const project=emptyProject();project.name='Instru cloud';project.bpm=120;project.bars=16;
 const track=project.tracks.find(t=>t.type==='audio')||project.tracks[0];track.type='audio';ensurePlugins(track);
-track.clips=[{id:'beat1',audioId:'voice1',name:'beat',start:0,length:12,sourceOffset:0}];placeInsert(track,0,'forgekey');
+track.clips=[{id:'beat1',audioId:'voice1',name:'beat',start:1,length:12,sourceOffset:0,recorded:true}];placeInsert(track,0,'forgekey');
 const projectId='11111111-1111-4111-8111-111111111111',assetId='22222222-2222-4222-8222-222222222222';
 project.__cloudAssets={voice1:assetId};
 const origin='https://warlike-studio.pages.dev',mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.wav':'audio/wav','.png':'image/png'};
@@ -40,6 +40,12 @@ try{
  console.log('PASS cloud project saved to a file with its audio');
  await page.locator('[data-cloud-open]').click();await page.getByText('Projet téléchargé depuis le cloud.').waitFor();
  if(await page.locator('#modal').isVisible())await page.locator('#closeModal').click();
+ // Recorded takes are moved together: 100 ms earlier at 120 BPM is 0.05 bar.
+ await page.locator('[data-clip="beat1"]').click({button:'right'});await page.getByText('Recaler les prises voix…').click();
+ await page.locator('#realignMs').fill('100');await page.locator('#realignApply').click();
+ await page.getByText('1 prise(s) recalée(s) de 100 ms',{exact:false}).waitFor();
+ assert.match(await page.locator('#modal').isVisible()?'open':'closed',/closed/);
+ console.log('PASS recorded takes are moved together');
  await page.getByRole('button',{name:'Mix',exact:true}).first().click();
  await page.locator('#mixerView [data-insert-open="forgekey"]').first().click();
  await page.getByRole('button',{name:'Détecter tonalité et BPM'}).click();
