@@ -36,6 +36,8 @@ import {mountVoxLevel,updateVoxLevelFaces} from './vox-level-face.js';
 import {mountVoxClean,updateVoxCleanFaces} from './vox-clean-face.js';
 import {mountVoxTune,updateVoxTuneFaces} from './vox-tune-face.js';
 import {mountAutoKey} from './autokey-face.js';
+import {realignTakes} from './realign-takes.js';
+import {estimatedRecordingLatency} from './pcm-capture.js';
 import {mountForgeDisplay,FORGE_DISPLAY_KINDS} from './forge-displays.js';
 import {mountVoxAir,updateVoxAirFaces} from './vox-air-face.js';
 import {mountVoxAmbience,updateVoxAmbienceFaces} from './vox-ambience-face.js';
@@ -1180,6 +1182,23 @@ function duplicateClip(){const c=currentClip(),tr=currentTrack();if(!c)return;co
   const start=c.start+c.length;if(start+c.length>MAX_BARS)return;checkpoint();const next={...clone(c),id:uid(),start};project.bars=fitSession(project.bars,start+c.length);tr.clips.push(next);selectedClip=next.id;changed(true);}
 // Pro Tools « Mute Clips » (Ctrl+M) / FL Studio mute tool: the clip stays in place, greyed out, and is skipped by playback and export.
 function toggleClipMute(){if(recording||recordFinalizing||micPending)return toast('Termine la prise avant cette action.');const ids=multiClips.size?new Set(multiClips):new Set([selectedClip]);const clips=project.tracks.flatMap(t=>t.frozenTrack?[]:t.clips.filter(c=>ids.has(c.id)));if(!clips.length)return toast('Sélectionne un clip à muter.');checkpoint();const mute=!clips.every(c=>c.muted);for(const c of clips){if(mute)c.muted=true;else delete c.muted;}changed(true);toast(mute?(clips.length>1?clips.length+' clips mutés.':'Clip muté · Ctrl+M pour le réactiver.'):(clips.length>1?clips.length+' clips réactivés.':'Clip réactivé.'));}
+// Every recorded take late by the same delay: moved together, undone with one Ctrl+Z.
+function openRealignTakes(){
+ const chosen=new Set(selectedAudioClips().map(item=>item.clip.id));
+ if(recording||recordFinalizing||micPending)return toast('Termine la prise avant cette action.');
+ const current=currentTrack(),guess=project.audioSetup?.latencyMs||estimatedRecordingLatency({outputLatency:engine.ctx?.outputLatency,baseLatency:engine.ctx?.baseLatency})||100;
+ modal('Recaler les prises voix','<div class="io-setup"><p class="io-note">Recale la prise sélectionnée, une piste, ou toutes les prises d’un coup. Valeur positive : la voix arrive plus tôt ; négative : plus tard. Écoute, puis ajuste en relançant avec une petite valeur. Ctrl+Z annule.</p><div class="workflow-form"><label>Décalage (ms)<input id="realignMs" type="number" min="-1000" max="1000" step="1" value="'+Math.round(guess)+'"></label><label>Quoi recaler<select id="realignScope">'+(chosen.size?'<option value="clips">'+(chosen.size>1?chosen.size+' clips sélectionnés':'Le clip sélectionné seulement')+'</option>':'')+'<option value="">Toutes les prises</option>'+(current?'<option value="'+esc(current.id)+'">'+esc(current.name)+' : toutes ses prises</option>':'')+'</select></label><label class="workflow-check"><input id="realignKeep" type="checkbox" checked> Utiliser ce retard pour les prochaines prises</label></div><div class="io-actions"><button type="button" class="primary-btn" id="realignApply">Recaler</button></div></div>','WARLIKE / PRISES');
+ $('realignApply').onclick=()=>{
+  const ms=Number($('realignMs').value);if(!Number.isFinite(ms)||!ms||Math.abs(ms)>1000)return toast('Entre un décalage entre -1000 et 1000 ms.');
+  const scope=$('realignScope').value,options=scope==='clips'?{clipIds:chosen}:{trackId:scope||null};
+  const result=realignTakes(clone(project),ms,options);
+  if(!result.moved)return toast('Aucune prise enregistrée à recaler.');
+  checkpoint();realignTakes(project,ms,options);
+  // One take corrected alone says nothing about the setup: only a group correction feeds the next takes.
+  if(scope!=='clips'&&$('realignKeep').checked){project.audioSetup??={deviceId:'',channel:'1',monitor:false,keepTakes:true};if(!project.audioSetup.latencyMs)project.audioSetup.latencyMs=Math.max(-500,Math.min(1000,ms));}
+  $('modal').close();changed(true);toast(result.moved+' prise(s) recalée(s) de '+ms+' ms. Ctrl+Z pour annuler.');
+ };
+}
 // Pro Tools Solo Safe: Ctrl / Cmd-click a Solo button. The track keeps playing when other tracks are soloed.
 function toggleSoloSafe(tr){if(!tr)return;checkpoint();if(tr.soloSafe)delete tr.soloSafe;else{tr.soloSafe=true;tr.solo=false;}changed(true);toast(tr.soloSafe?tr.name+' : Solo Safe · reste audible quand une autre piste est en solo.':tr.name+' : Solo Safe retiré.');}
 // Pro Tools Options > Loop Record (Alt+L): with a loop defined, every pass of the loop becomes a take.
@@ -2351,6 +2370,7 @@ document.addEventListener('contextmenu',e=>{
    A('clip-consolidate','Consolider le clip (Alt+Maj+3)',()=>consolidate.run(),!clip.audioId),
    A('clip-tempo','Détecter le tempo…',()=>tempoTools.detect(),!clip.audioId),
    A('clip-analyse','Analyser : tempo, tonalité, accords…',()=>tempoTools.analyse(),!clip.audioId),
+   A('clip-realign','Recaler les prises voix…',openRealignTakes,!clip.audioId),
    A('clip-mute',clip.muted?'Réactiver le clip':'Muter le clip',toggleClipMute,!!tr.frozenTrack,'Ctrl+M'),
    A('clip-delete','Supprimer le clip',deleteClip,false,'Suppr')
   ],clipNode);return;
@@ -2427,7 +2447,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-group-clips]'))
 $('sessionRoot').innerHTML=['Do','Do♯','Ré','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'].map((name,i)=>`<option value="${i}">${name}</option>`).join('');
 for(const id of ['sessionRoot','sessionScale'])$(id).onchange=()=>{checkpoint();project.pianoKey=Number($('sessionRoot').value);project.pianoScale=$('sessionScale').value;delete project.keyName;changed(true);toast('Tonalité mise à jour pour le piano roll. Les notes existantes restent à leur hauteur.');};
 function copySelectedClip(){if(!currentClip())return;const items=selectedAudioClips();clipClipboard=items.length>1?{group:items.map(a=>({trackId:a.track.id,clip:clone(a.clip)})),origin:Math.min(...items.map(a=>a.clip.start))}:{clip:clone(currentClip()),type:currentTrack().type};toast('Clip copié.');}
-installAppMenus({command:action=>{if(recording||recordFinalizing)return toast('Termine la prise avant cette action.');const buttons={new:'newProject',open:'openProject',save:'saveProject',import:'importBtn',export:'exportWav'};if(buttons[action]){$(buttons[action]).click();return;}({demo:()=>demoMode.toggle(),detectTempo:()=>tempoTools.detect(),analyseBeat:()=>tempoTools.analyse(),duplicates:()=>openDuplicateClips(),tapTempo:()=>tempoTools.tap(),consolidate:()=>consolidate.run(),stripSilence:()=>stripSilence.open(),io:()=>ioSetup.open(),markers:()=>markers.open(),undo:()=>undo(),redo:()=>undo(true),copy:copySelectedClip,cut:()=>{copySelectedClip();deleteClip();},paste:pasteClip,importMidi:()=>midiInput.click(),exportMidi,loopRecord:toggleLoopRecord,tempoMap:openTempoMap,duplicate:duplicateClip,duplicateTrack:()=>duplicateTrackAction(),muteClip:toggleClipMute,delete:deleteClip})[action]?.();}});
+installAppMenus({command:action=>{if(recording||recordFinalizing)return toast('Termine la prise avant cette action.');const buttons={new:'newProject',open:'openProject',save:'saveProject',import:'importBtn',export:'exportWav'};if(buttons[action]){$(buttons[action]).click();return;}({demo:()=>demoMode.toggle(),detectTempo:()=>tempoTools.detect(),analyseBeat:()=>tempoTools.analyse(),realignTakes:openRealignTakes,duplicates:()=>openDuplicateClips(),tapTempo:()=>tempoTools.tap(),consolidate:()=>consolidate.run(),stripSilence:()=>stripSilence.open(),io:()=>ioSetup.open(),markers:()=>markers.open(),undo:()=>undo(),redo:()=>undo(true),copy:copySelectedClip,cut:()=>{copySelectedClip();deleteClip();},paste:pasteClip,importMidi:()=>midiInput.click(),exportMidi,loopRecord:toggleLoopRecord,tempoMap:openTempoMap,duplicate:duplicateClip,duplicateTrack:()=>duplicateTrackAction(),muteClip:toggleClipMute,delete:deleteClip})[action]?.();}});
 installFadeHandles({getProject:()=>project,currentTrack,selectTrack,checkpoint,changed,busy:()=>recording||recordFinalizing});
 signature=installSignature({getProject:()=>project,getAssets:()=>assets,getEngine:()=>engine,currentTrack,currentClip,esc,modal,toast,checkpoint,changed,save,selectTrack,addTrack,setView,setDetailOpen,showTrackProperties,updateTransport,busy:()=>recording||recordFinalizing});
 installAnnotations({toast});
