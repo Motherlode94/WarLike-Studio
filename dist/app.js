@@ -236,7 +236,10 @@ function bindCloudOpen(cloud,status){
 }
 // Two account checks can cross (coming back to the window, opening the library twice): the older one is dropped by
 // the client. That is not a failure of the account: ask again.
-async function connectCloud(){
+// Callers share one check; at startup, everyone waits for the account being linked (cookie not set before that).
+let cloudConnecting=null,cloudPairing=Promise.resolve();
+const connectCloud=()=>cloudConnecting??=cloudPairing.then(connectCloudOnce).finally(()=>{cloudConnecting=null;});
+async function connectCloudOnce(){
  const cloud=getStudioCloud();
  for(let attempt=1;;attempt++)try{studioCloudIdentity=await cloud.connect();updateCloudAccount();return cloud;}
  catch(error){if(attempt>=5||!['SUPERSEDED','ACCOUNT_CHANGED'].includes(error.code)||error.code==='ACCOUNT_CHANGED'&&attempt>1)throw error;await new Promise(done=>setTimeout(done,150*attempt));}
@@ -486,13 +489,15 @@ async function persist(){
 }
 async function restore(){
  try{db=await openDB();projectIndex=await dbRead('project-index')||[];if(!Array.isArray(projectIndex))projectIndex=[]}catch{toast('Stockage local indisponible.')}
- loaded=true;project.tracks.forEach(ensurePlugins);render();$('saveStatus').textContent='Choisir un projet';document.documentElement.dataset.appReady='true';$('bootError').hidden=true;signature?.activate();if(db)showProjectLibrary();
+ loaded=true;project.tracks.forEach(ensurePlugins);render();$('saveStatus').textContent='Choisir un projet';document.documentElement.dataset.appReady='true';$('bootError').hidden=true;signature?.activate();
+ const secure=location.protocol==='https:',pairingRequested=location.hash.includes('warlike_studio_pair'),pairing=secure?completeStudioPairing():null;
+ if(pairing)cloudPairing=pairing.then(()=>{},()=>{});
+ if(db)showProjectLibrary();
  const requestedDemo=new URLSearchParams(location.search).get('demo')?.toLowerCase();
  if(requestedDemo&&Object.hasOwn(PUBLIC_DEMOS,requestedDemo))await launchPublicDemo(requestedDemo);
- if(location.protocol==='https:'){
-  const pairingRequested=location.hash.includes('warlike_studio_pair');
-  completeStudioPairing().then(async paired=>{
-   studioCloudIdentity=await getStudioCloud().connect();updateCloudAccount();
+ if(pairing){
+  pairing.then(async paired=>{
+   await connectCloud();
    if(paired)cloudSessionChannel?.postMessage('changed');
    if(paired){toast('Compte WarLike associé. Choisis un projet à synchroniser.');showProjectLibrary();}
   }).catch(error=>{if(pairingRequested)toast(error.message);});

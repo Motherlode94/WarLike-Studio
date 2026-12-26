@@ -12,6 +12,7 @@ try{
  const context=await browser.newContext({viewport:{width:1440,height:900}}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await context.route('**/*',async route=>{
   const url=new URL(route.request().url()),p=url.pathname;if(url.origin!==origin)return route.abort();
+  if(p==='/api/studio/session'){await new Promise(done=>setTimeout(done,500));connected=true;return route.fulfill({json:{connected:true}});}
   if(p.startsWith('/api/studio/')){
    if(!connected)return route.fulfill({status:401,json:{error:'Connexion WarLike requise'}});
    if(down||++calls%3===0){drops++;return route.fulfill({status:503,json:{error:'Connexion WarLike Server indisponible'}});}
@@ -32,5 +33,10 @@ try{
  await page.locator('#projectMenuBtn').click();await page.locator('#myProjects').click();await page.locator('[data-session-tab="open"]').click();
  assert.match(await page.locator('.project-home').innerText(),/Mes projets locaux 1/);await page.getByText(/déjà sur cet appareil/).waitFor();
  connected=false;await page.reload();await page.locator('#modal').waitFor();await page.locator('[data-session-tab="open"]').click();await page.locator('[data-cloud-connect]').waitFor();
+ // Coming back from « Associer mon compte »: the list waits for the account to be linked.
+ await page.evaluate(()=>sessionStorage.setItem('warlike-studio-pkce',JSON.stringify({verifier:'v'.repeat(43),state:'s'.repeat(32),createdAt:Date.now()})));
+ await page.goto(origin+'/?back=1#warlike_studio_pair='+'c'.repeat(43)+'&state='+'s'.repeat(32));
+ await page.locator('[data-session-tab="open"]').click();await page.locator('#openCloudProjects [data-cloud-open]').waitFor();
+ await page.locator('[data-session-tab="cloud"]').click();await page.getByText('Compte cloud : QA',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);console.log('PASS: cloud projects are listed in Open and download through '+drops+' dropped calls');
 }finally{await browser.close();}
