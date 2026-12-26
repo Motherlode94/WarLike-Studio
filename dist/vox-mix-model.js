@@ -7,7 +7,7 @@ export const VOX_MIX_CONTROLS=[
  c('comp','Compression',0,1,.01,.5,'%'),c('character','Caractère',0,1,1,0,'levelchar'),
  c('body','Corps',-6,6,.5,0),c('mud','Boue',0,9,.5,2),c('presence','Présence',-6,9,.5,2),c('air','Air',-6,9,.5,2.5),c('warm','Chaleur',0,1,.01,.25,'%'),
  c('double','Doublage',0,1,.01,0,'%'),c('echo','Écho',0,1,.01,.15,'%'),c('beats','Temps écho',.125,2,.125,.5,'beat'),c('space','Espace',0,1,.01,.25,'%'),c('decay','Durée',.5,5,.1,1.6,'s'),
- c('output','Sortie',-18,18,.1,0)];
+ c('output','Sortie',-18,18,.1,3.1)]; // +3.1: the default setting keeps the level of the recorded voices too
 // The thresholds are written for a voice arriving at this level (LUFS); « Mesurer la piste et régler » brings it there.
 export const VOX_MIX_LEVEL=-18;
 export const VOX_MIX_PARTS=Object.freeze(['voxclean','voxlevel','circuiteq','voxwarm','voxdoubler','alterecho','exospace']);
