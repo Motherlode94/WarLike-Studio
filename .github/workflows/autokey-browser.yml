@@ -1,0 +1,30 @@
+name: AUTOKEY and cloud file browser
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  autokey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          npm install --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - run: node tests/autokey-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: autokey-evidence
+          path: artifacts/autokey/
+          if-no-files-found: warn
+          retention-days: 7

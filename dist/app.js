@@ -1,6 +1,6 @@
 import {noteIgnored} from './ignored-errors.js';
 import {expandProjectFiles} from './project-archive.js';
-import {readCloudBackup,restoreCloudBackups} from './cloud-import.js';
+import {readCloudBackup,restoreCloudBackups,cloudBackupFile} from './cloud-import.js';
 import {setDemoPlaybackLevel} from './demo-playback-level.js';
 import {installSidechainUI} from './sidechain-ui.js';
 import {installViewOptions} from './view-options.js';
@@ -35,6 +35,7 @@ import {mountCircuitBus,updateCircuitBusFaces} from './circuit-bus-face.js';
 import {mountVoxLevel,updateVoxLevelFaces} from './vox-level-face.js';
 import {mountVoxClean,updateVoxCleanFaces} from './vox-clean-face.js';
 import {mountVoxTune,updateVoxTuneFaces} from './vox-tune-face.js';
+import {mountAutoKey} from './autokey-face.js';
 import {mountForgeDisplay,FORGE_DISPLAY_KINDS} from './forge-displays.js';
 import {mountVoxAir,updateVoxAirFaces} from './vox-air-face.js';
 import {mountVoxAmbience,updateVoxAmbienceFaces} from './vox-ambience-face.js';
@@ -63,7 +64,7 @@ import {installRecordMonitor} from './record-monitor.js';
 import {findDuplicateClips,summariseDuplicates,duplicateKey,describePair,muteDuplicateCopies,DUPLICATE_ADVICE} from './duplicate-clips.js';
 let knownDuplicates=new Set(),duplicateProject=null,duplicateNotice=null;
 import {analyseHarmony} from './key-detect.js';
-import {pickProdClip,tunerValuesForKey,chainOverlap} from './session-helpers.js';
+import {pickProdClip,autoKeySource,tunerValuesForKey,chainOverlap} from './session-helpers.js';
 import {STUDIO_STYLES,STUDIO_SETTINGS,hasStudioSetting,studioSetting,sibilancePeak,matchedOutput} from './plugin-studio-setting.js';
 let studioStyleChoice='pop-lead';
 import {refineMasteringForTarget} from './ai-mix-master.js';
@@ -206,7 +207,7 @@ async function uploadActiveProject(){
 async function listCloudProjects(){
  const cloud=getStudioCloud();studioCloudIdentity=await cloud.connect();updateCloudAccount();
  const projects=await cloud.list();
- modal('Mes projets cloud','<p class="modal-body-copy">Projets privés du compte connecté. Chaque morceau appartient exclusivement à ton compte WarLike. Les fiches publiées ne contiennent pas les pistes sources.</p><div class="project-home-footer"><button type="button" class="primary-btn" id="cloudImportBackup">Importer / reprendre dans le cloud</button></div><p id="cloudImportProgress" role="status"></p>'+(projects.map(p=>'<div class="project-home-card"><strong>'+esc(p.name)+'</strong><div class="project-home-card-actions"><button class="primary-btn" data-cloud-open="'+esc(p.id)+'">Télécharger et ouvrir</button><button class="outline-btn" data-cloud-publish="'+esc(p.id)+'">Publier la fiche</button></div></div>').join('')||'<p>Aucun projet cloud.</p>'),'WARLIKE / CLOUD');
+ modal('Mes projets cloud','<p class="modal-body-copy">Projets privés du compte connecté. Chaque morceau appartient exclusivement à ton compte WarLike. Les fiches publiées ne contiennent pas les pistes sources.</p><div class="project-home-footer"><button type="button" class="primary-btn" id="cloudImportBackup">Importer / reprendre dans le cloud</button></div><p id="cloudImportProgress" role="status"></p>'+(projects.map(p=>'<div class="project-home-card"><strong>'+esc(p.name)+'</strong><div class="project-home-card-actions"><button class="primary-btn" data-cloud-open="'+esc(p.id)+'">Télécharger et ouvrir</button><button type="button" class="outline-btn" data-cloud-file="'+esc(p.id)+'">Télécharger en fichier</button><button class="outline-btn" data-cloud-publish="'+esc(p.id)+'">Publier la fiche</button></div></div>').join('')||'<p>Aucun projet cloud.</p>'),'WARLIKE / CLOUD');
  $('cloudImportBackup').onclick=()=>{if(openingProject||recording||recordFinalizing||micPending)return toast('Studio occupé. Termine la prise ou le chargement.');$('cloudImportInput').click();};
  document.querySelectorAll('[data-cloud-publish]').forEach(b=>b.onclick=async()=>{
   if(!studioCloudIdentity?.userId)return toast('Connecte ton compte WarLike.');
@@ -221,6 +222,11 @@ async function listCloudProjects(){
    toast('Fiche publiée · morceau source toujours privé.');
   }catch(error){toast(error.message);}finally{b.disabled=false;}
  });
+ document.querySelectorAll('[data-cloud-file]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{
+  toast('Téléchargement depuis le cloud…');
+  const file=cloudBackupFile(await cloud.fetchProject(b.dataset.cloudFile));
+  download(file.text,file.name,'application/json');toast('Fichier « '+file.name+' » créé dans tes téléchargements.');
+ }catch(error){toast(error.message);}finally{b.disabled=false;}});
  document.querySelectorAll('[data-cloud-open]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{
   const remote=await cloud.fetchProject(b.dataset.cloudOpen);
   const id=await createProjectLocal(remote.project.name,remote.project,remote.media);
@@ -1983,6 +1989,11 @@ function renderPluginView(instance){
   if(effectType(id)==='voxambience')mountVoxAmbience(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id]});
   if(effectType(id)==='voxaireq')mountVoxAir(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id]});
   if(FORGE_DISPLAY_KINDS[effectType(id)])mountForgeDisplay(panel,{id,state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getStage:()=>engine.channels.get(trackId)?.stages?.[id],trackKey:()=>({key:project.pianoKey??9,scale:{major:1,chromatic:2}[project.pianoScale]??0})});
+  if(effectType(id)==='forgekey')mountAutoKey(panel,{key:trackId+':'+id,toast,esc,
+    length:()=>project.tracks.find(t=>t.id===trackId)?.effects[id]?.length??75,
+    source:()=>{const t=project.tracks.find(t=>t.id===trackId);if(!t)return null;const pick=autoKeySource(project,t,audioId=>assets.get(audioId)?.buffer?.duration||0);if(!pick)return null;return {buffer:assets.get(pick.clip.audioId).buffer,name:pick.clip.name,from:pick.clip.sourceOffset||0,stretch:clipStretch(pick.track,pick.clip)};},
+    applyBpm:value=>{const input=$('bpm');input.value=String(Math.round(Math.max(40,Math.min(240,value))));input.dispatchEvent(new Event('change'));},
+    applyKey:(root,scale)=>{if(recording||recordFinalizing||micPending)return toast('Termine la prise avant de changer la tonalité.');$('sessionRoot').value=String(root);$('sessionScale').value=scale;$('sessionRoot').onchange();toast('Tonalité de la session mise à jour.');}});
   if(effectType(id)==='voxtune')mountVoxTune(panel,{checkpoint,state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getStage:()=>engine.channels.get(trackId)?.stages?.[id]});
   if(effectType(id)==='voxclean')mountVoxClean(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getStage:()=>engine.channels.get(trackId)?.stages?.[id]});
   if(effectType(id)==='voxlevel')mountVoxLevel(panel,{state:()=>project.tracks.find(t=>t.id===trackId)?.effects[id],getStage:()=>engine.channels.get(trackId)?.stages?.[id]});

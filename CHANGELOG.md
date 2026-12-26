@@ -3,6 +3,11 @@
 Notes de version et descriptions détaillées des fonctions, de la plus récente à la plus ancienne.
 Pour démarrer, tester ou déployer, voir le [README](README.md).
 
+## 0.19.0 — AUTOKEY et projets cloud en fichier
+
+- **FORGE AUTOKEY**, un nouvel insert : il lit le tempo et la tonalité de l’instrumental de la piste (ou de la prod de la session), avec moitié / double, et les applique à la session d’un clic. L’analyse se fait sur l’appareil, sur l’audio d’origine du clip ; le son n’est pas modifié. La lecture est une estimation, à vérifier à l’oreille.
+- **Mes projets cloud › Télécharger en fichier** : enregistre directement un `.chayah` avec ses sons, sans ouvrir le projet ni créer de copie dans le navigateur.
+
 ## 0.18.4 — Coupures et craquements à l’écoute
 
 ### Lecture
