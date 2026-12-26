@@ -195,7 +195,7 @@ async function rememberCloudState(id,result){
 }
 async function uploadActiveProject(){
  if(!activeProjectId)throw Error('Ouvre un projet local pour le synchroniser.');
- const cloud=getStudioCloud();studioCloudIdentity=await cloud.connect();updateCloudAccount();
+ const cloud=await connectCloud();
  await flushCurrent();
  const id=activeProjectId,meta=projectIndex.find(p=>p.id===id),state=await readLocalProject(db,id);
  if(!state)throw Error('Projet local introuvable.');
@@ -204,8 +204,7 @@ async function uploadActiveProject(){
  await rememberCloudState(id,result);toast('Projet sauvegardé dans ton cloud WarLike.');
 }
 async function listCloudProjects(){
- const cloud=getStudioCloud();studioCloudIdentity=await cloud.connect();updateCloudAccount();
- const projects=await cloud.list();
+ const cloud=await connectCloud(),projects=await cloud.list();
  modal('Mes projets cloud','<p class="modal-body-copy">Projets privés du compte connecté. Chaque morceau appartient exclusivement à ton compte WarLike. Les fiches publiées ne contiennent pas les pistes sources.</p><div class="project-home-footer"><button type="button" class="primary-btn" id="cloudImportBackup">Importer / reprendre dans le cloud</button></div><p id="cloudImportProgress" role="status"></p>'+(projects.map(p=>'<div class="project-home-card"><strong>'+esc(p.name)+'</strong><div class="project-home-card-actions"><button class="primary-btn" data-cloud-open="'+esc(p.id)+'">Télécharger et ouvrir</button><button class="outline-btn" data-cloud-publish="'+esc(p.id)+'">Publier la fiche</button></div></div>').join('')||'<p>Aucun projet cloud.</p>'),'WARLIKE / CLOUD');
  $('cloudImportBackup').onclick=()=>{if(openingProject||recording||recordFinalizing||micPending)return toast('Studio occupé. Termine la prise ou le chargement.');$('cloudImportInput').click();};
  document.querySelectorAll('[data-cloud-publish]').forEach(b=>b.onclick=async()=>{
@@ -221,11 +220,43 @@ async function listCloudProjects(){
    toast('Fiche publiée · morceau source toujours privé.');
   }catch(error){toast(error.message);}finally{b.disabled=false;}
  });
- document.querySelectorAll('[data-cloud-open]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{
-  const remote=await cloud.fetchProject(b.dataset.cloudOpen);
+ bindCloudOpen(cloud,$('cloudImportProgress'));
+}
+// Download a cloud project and open it, saying where it is: a session can weigh 100 MB.
+function bindCloudOpen(cloud,status){
+ const buttons=document.querySelectorAll('[data-cloud-open]');
+ buttons.forEach(b=>b.onclick=async()=>{const say=text=>{if(status?.isConnected)status.textContent=text;};buttons.forEach(x=>x.disabled=true);
+ try{
+  say('Préparation du téléchargement…');
+  const remote=await cloud.fetchProject(b.dataset.cloudOpen,{onProgress:({done,total})=>say(total?'Téléchargement : fichier '+Math.min(done+1,total)+' sur '+total+'…':'Téléchargement…')});
+  say('Ouverture du projet…');
   const id=await createProjectLocal(remote.project.name,remote.project,remote.media);
   await rememberCloudState(id,remote);toast('Projet téléchargé depuis le cloud.');
- }catch(error){toast(error.message);b.disabled=false;}});
+ }catch(error){say('Téléchargement impossible : '+error.message);toast(error.message);buttons.forEach(x=>x.disabled=false);}});
+}
+// Two account checks can cross (coming back to the window, opening the library twice): the older one is dropped by
+// the client. That is not a failure of the account: ask again.
+async function connectCloud(){
+ const cloud=getStudioCloud();
+ for(let attempt=1;;attempt++)try{studioCloudIdentity=await cloud.connect();updateCloudAccount();return cloud;}
+ catch(error){if(attempt>=5||!['SUPERSEDED','ACCOUNT_CHANGED'].includes(error.code)||error.code==='ACCOUNT_CHANGED'&&attempt>1)throw error;await new Promise(done=>setTimeout(done,150*attempt));}
+}
+// The cloud projects of the connected account, listed next to the local ones.
+async function showCloudInOpenTab(host){
+ const status=host.querySelector('[role=status]'),list=host.querySelector('.project-home-list');
+ status.textContent='Recherche de tes projets cloud…';list.innerHTML='';
+ try{
+  const cloud=await connectCloud();
+  const projects=await cloud.list();if(!host.isConnected)return;
+  const here=new Set(projectIndex.map(p=>p.cloudId).filter(Boolean));
+  status.textContent=projects.length+' projet'+(projects.length>1?'s':'')+' dans ton cloud.';
+  list.innerHTML=projects.map(p=>'<article class="project-home-card"><div class="project-home-card-info"><strong>'+esc(p.name)+'</strong><small>Modifié le '+new Date(p.updated_at).toLocaleString('fr-FR')+(here.has(p.id)?' · déjà sur cet appareil':'')+'</small></div><div class="project-home-card-actions"><button type="button" class="primary-btn" data-cloud-open="'+esc(p.id)+'">Télécharger et ouvrir</button></div></article>').join('');
+  bindCloudOpen(cloud,status);
+ }catch(error){
+  if(!host.isConnected)return;
+  if([401,403,428].includes(error.status)){status.textContent='Compte cloud non connecté sur cet appareil.';list.innerHTML='<button type="button" class="primary-btn" data-cloud-connect>Associer mon compte</button>';list.firstChild.onclick=()=>beginStudioPairing().catch(e=>toast(e.message));}
+  else{status.textContent='Liste cloud indisponible : '+error.message;list.innerHTML='<button type="button" class="outline-btn" data-cloud-retry>Réessayer</button>';list.firstChild.onclick=()=>showCloudInOpenTab(host);}
+ }
 }
 function cloudProgress(id,{name,part,total}){if(id===activeProjectId)$('saveStatus').textContent='Copie locale enregistrée · Cloud : '+name+' · '+part+'/'+total;}
 function scheduleAutoCloud(id,copy,media){
@@ -382,8 +413,10 @@ function showProjectLibrary(){
  const home=document.querySelector('.project-home');
  const [banner,demos,form,libraryPanel,footer,cloud]=Array.from(home.children);
  mountProjectCompositions(demos,{stop:()=>engine.stopPreview(),sync:syncSessionPreview,publicDemos:Object.entries(PUBLIC_DEMOS).map(([id,c])=>({id,label:c.label,name:c.name,bpm:c.bpm,description:c.description,group:c.vocal?'voices':c.beat?'beats':'short'})),producerDemos:Object.entries(PRODUCER_DEMOS).map(([id,c])=>({id,...c}))});
+ const cloudPanel=document.createElement('section');cloudPanel.className='project-home-section';cloudPanel.id='openCloudProjects';
+ cloudPanel.innerHTML='<h3>Mes projets cloud</h3><p class="modal-body-copy" role="status"></p><div class="project-home-list"></div>';home.append(cloudPanel);let cloudListed=false;
  const tabs=document.createElement('nav');tabs.className='session-dashboard-tabs';tabs.setAttribute('aria-label','Sessions');
- const panels={create:[form,footer],open:[libraryPanel,banner],demos:[demos],cloud:[cloud]};
+ const panels={create:[form,footer],open:[libraryPanel,cloudPanel,banner],demos:[demos],cloud:[cloud]};
  const pager=document.createElement('div');pager.className='session-dashboard-pager';
  pager.innerHTML='<button class="outline-btn" type="button" data-page="-1">Précédent</button><span>Page '+(projectHomePage+1)+' / '+pages+'</span><button class="outline-btn" type="button" data-page="1">Suivant</button>';
  libraryPanel.append(pager);
@@ -396,6 +429,7 @@ function showProjectLibrary(){
  }
  function applyTab(){for(const [key,nodes] of Object.entries(panels))for(const node of nodes)node.hidden=key!==projectHomeTab;
   tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sessionTab===projectHomeTab)));
+  if(projectHomeTab==='open'&&!cloudListed){cloudListed=true;showCloudInOpenTab(cloudPanel);}
  }
  home.prepend(tabs);home.classList.add('session-dashboard');applyTab();
  $('projectHomeCreate').onsubmit=async e=>{e.preventDefault();const button=$('libraryNew');button.disabled=true;try{await createProjectLocal($('libraryName').value.trim()||'Nouveau morceau');}catch(error){toast(error.message);button.disabled=false;}};
@@ -427,7 +461,8 @@ const currentClip=()=>selectedClip===null?piano?.draft(selectedTrack):currentTra
 const clone=v=>JSON.parse(JSON.stringify(v));
 function parameterTrack(element){const owner=element.closest('[data-plugin-track]');return owner?project.tracks.find(t=>t.id===owner.dataset.pluginTrack):currentTrack();}
 
-function toast(message){$('toast').textContent=message;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),4000);}
+// An open dialog covers the rest of the page: the message has to be shown inside it.
+function toast(message){const layer=$('modal').open?$('modal'):document.body;if($('toast').parentNode!==layer)layer.append($('toast'));$('toast').textContent=message;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),4000);}
 function checkpoint(){pluginEditGroup++;history.push(clone(project));if(history.length>40)history.shift();future=[];updateUndo();}
 function updateUndo(){$('undo').disabled=!history.length;$('redo').disabled=!future.length;}
 function undo(redo=false){if(recording||recordFinalizing||micPending){toast('Termine la prise avant Annuler/Rétablir.');return;}const from=redo?future:history,to=redo?history:future;if(!from.length)return;engine.pause();to.push(clone(project));project=from.pop();pluginEdits.clear();project.tracks.forEach(ensurePlugins);if(!project.tracks.some(t=>t.id===selectedTrack)){selectedTrack=project.tracks[0]?.id;selectedClip=null;}if(!currentTrack()?.clips.some(c=>c.id===selectedClip))selectedClip=currentTrack()?.clips[0]?.id;engine.sync();render();save();}

@@ -21,6 +21,9 @@ const fail = (status, code, retryAfter) => {
   if (status === 409) return new StudioCloudError('Conflit de révision : recharge ou conserve une copie locale avant de fusionner.', status, code);
   return new StudioCloudError('Service de synchronisation indisponible (' + status + ').', status, code);
 };
+// A read has no side effect: when the service drops a call (overload, network), it is asked again before giving up.
+export const READ_ATTEMPTS=6;
+const dropped=error=>error instanceof StudioCloudError&&(error.status===0||error.status>=500);
 function projectId(id) {
   if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new TypeError('Identifiant de projet invalide.');
   return encodeURIComponent(id);
@@ -30,7 +33,9 @@ export class StudioCloudClient {
   #fetch;
   #account=null;
   #identityRequest=0;
-  constructor({ baseUrl, fetchImpl = fetch } = {}) {
+  #wait;
+  constructor({ baseUrl, fetchImpl = fetch, wait = ms=>new Promise(resolve=>setTimeout(resolve,ms)) } = {}) {
+    this.#wait=wait;
     if (typeof baseUrl !== 'string' || !/^https:\/\//.test(baseUrl)) throw new TypeError('Une API HTTPS authentifiée est requise.');
     const url = new URL(baseUrl);
     if (url.username || url.password || url.search || url.hash || url.pathname !== '/' || url.port || url.hostname.endsWith('.')) throw new TypeError('Adresse API invalide.');
@@ -38,7 +43,19 @@ export class StudioCloudClient {
     // Window.fetch must not receive the StudioCloudClient instance as its receiver.
     this.#fetch = (...args)=>fetchImpl(...args);
   }
-  async #request(path, { method = 'GET', payload, signal, unscoped=false,expectedAccount=this.#account } = {}) {
+  async #read(task,signal){
+    for(let attempt=1;;attempt++){
+      try{return await task();}
+      catch(error){if(attempt>=READ_ATTEMPTS||!dropped(error)||signal?.aborted)throw error;}
+      await this.#wait(Math.min(4000,250*2**(attempt-1)));
+      if(signal?.aborted)throw signal.reason;
+    }
+  }
+  async #request(path,options={}){
+    const expectedAccount=options.expectedAccount??this.#account,once=()=>this.#send(path,{...options,expectedAccount});
+    return (options.method||'GET')==='GET'?this.#read(once,options.signal):once();
+  }
+  async #send(path, { method = 'GET', payload, signal, unscoped=false,expectedAccount=this.#account } = {}) {
     const account=expectedAccount;
     const options = { method, mode:'cors', credentials:'include', cache:'no-store', headers:{Accept:'application/json',...(!unscoped&&account?{'X-Warlike-Studio-Account':account}:{})}, signal };
     if (payload !== undefined) {
@@ -115,7 +132,8 @@ export class StudioCloudClient {
     if(!asset||typeof asset!=='object'||Array.isArray(asset)||typeof asset.id!=='string'||!asset.id)throw new StudioCloudError('Confirmation audio invalide.',502,'INVALID_RESPONSE');
     return asset;
   }
-  async downloadAsset(project,assetId,{signal,expectedAccount=this.#account}={}){
+  async downloadAsset(project,assetId,{signal,expectedAccount=this.#account}={}){return this.#read(()=>this.#download(project,assetId,{signal,expectedAccount}),signal);}
+  async #download(project,assetId,{signal,expectedAccount}){
     const account=expectedAccount;
     let response;
     try {
@@ -127,7 +145,9 @@ export class StudioCloudClient {
       throw new StudioCloudError('Téléchargement audio interrompu.',0,'NETWORK');
     }
     if(!response.ok){let code;try{code=(await response.json())?.code}catch(ignoredError){noteIgnored(ignoredError,'studio-cloud-client · response-json')}if([401,403,428].includes(response.status)&&account===this.#account)this.clearIdentity();throw fail(response.status,code,response.headers?.get?.('Retry-After'));}
-    return response.arrayBuffer();
+    // The connection can also drop halfway through the file.
+    try{return await response.arrayBuffer();}
+    catch(cause){if(signal?.aborted)throw cause;throw new StudioCloudError('Téléchargement audio interrompu.',0,'NETWORK');}
   }
 
 }
