@@ -85,19 +85,51 @@ export function parseReaperRpp(source,{name='REAPER import'}={}){
  return {project:{version:1,name:String(name).replace(/\.rpp(?:-bak)?$/i,'').slice(0,60),bpm,bars:Math.min(2048,bars),swing:0,masterVolume:0,
    recording:{gainDb:0,autoLevel:true},mastering:{inserts:[]},tracks},assets:[...assets].map(([path,audioId])=>({path,audioId})),warnings:[...new Set(warnings)],fxReport,clipCount};
 }
+const mediaSegments=path=>String(path||'').replace(/\\/g,'/').toLowerCase().split('/').filter(part=>part&&part!=='.');
+const sharedTail=(a,b)=>{let n=0;while(n<a.length&&n<b.length&&a[a.length-1-n]===b[b.length-1-n])n++;return n;};
+// files: File objects, or {file,path} when the path comes from a folder scan.
+// A source is found by its file name wherever it sits under the chosen folders. When several files carry
+// that name, the one whose folders match the .rpp path best wins, then the one nearest to the chosen
+// folder; equal candidates of the same size are taken as copies. Anything else stays ambiguous.
 export function matchReaperMedia(refs,files){
- const byPath=new Map(),byName=new Map();
- for(const file of files){
-  const path=String(file.webkitRelativePath||file.name||'').replace(/\\/g,'/').toLowerCase().replace(/^\.\//,'');
-  byPath.set(path,file);
-  const base=reaperBasename(path),list=byName.get(base)||[];list.push(file);byName.set(base,list);
+ const byName=new Map();
+ for(const item of files){
+  const file=item?.file||item,parts=mediaSegments(item?.path||file?.webkitRelativePath||file?.name);if(!parts.length)continue;
+  const name=parts[parts.length-1];if(!byName.has(name))byName.set(name,[]);byName.get(name).push({file,parts});
  }
- const matched=[],missing=[],ambiguous=[];
+ const matched=[],missing=[],ambiguous=[],guessed=[];
  for(const ref of refs){
-  const path=ref.path.replace(/\\/g,'/').toLowerCase().replace(/^\.\//,'');
-  let file=byPath.get(path);
-  if(!file){const choices=byName.get(reaperBasename(path))||[];if(choices.length===1)file=choices[0];else if(choices.length>1)ambiguous.push(ref.path);}
+  const parts=mediaSegments(ref.path),choices=byName.get(parts[parts.length-1])||[];
+  let file=null;
+  if(choices.length===1)file=choices[0].file;
+  else if(choices.length>1){
+   const scored=choices.map(c=>({...c,score:sharedTail(parts,c.parts)})),best=Math.max(...scored.map(c=>c.score));
+   let top=scored.filter(c=>c.score===best);
+   if(top.length>1){const shortest=Math.min(...top.map(c=>c.parts.length));top=top.filter(c=>c.parts.length===shortest);}
+   const copies=top.every(c=>Number.isFinite(c.file?.size)&&c.file.size===top[0].file.size);
+   if(top.length===1||copies){file=top[0].file;if(new Set(choices.map(c=>c.parts.join('/'))).size>1)guessed.push(ref.path);}
+   else ambiguous.push(ref.path);
+  }
   if(file)matched.push({...ref,file});else if(!ambiguous.includes(ref.path))missing.push(ref.path);
  }
- return {matched,missing,ambiguous};
+ return {matched,missing,ambiguous,guessed};
 }
+// Lower-case file names the project still needs: a folder scan only opens these.
+export function reaperWantedNames(refs){return new Set(refs.map(ref=>reaperBasename(ref.path)).filter(Boolean));}
+// Walks a folder picked with showDirectoryPicker(), sub-folders included, and returns {file,path} for the
+// wanted names only. Nothing else in the folder is read.
+export async function collectReaperMedia(directory,wanted,{maxDepth=16,maxEntries=200000}={}){
+ const found=[];let seen=0,truncated=false;
+ async function walk(handle,prefix,depth){
+  for await(const [name,entry] of handle.entries()){
+   if(++seen>maxEntries){truncated=true;return;}
+   if(entry.kind==='file'){if(wanted.has(name.toLowerCase()))found.push({file:await entry.getFile(),path:prefix+name});}
+   else if(depth<maxDepth)await walk(entry,prefix+name+'/',depth+1);
+   else truncated=true;
+   if(truncated&&seen>maxEntries)return;
+  }
+ }
+ await walk(directory,(directory.name||'')+'/',0);
+ return {found,seen,truncated};
+}
+

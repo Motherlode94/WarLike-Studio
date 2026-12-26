@@ -27,6 +27,7 @@ jobs:
           - forge-displays-browser
           - forge-ride-low-tab-browser
           - low-latency-monitoring-browser
+          - reaper-folder-import-browser
           - sound-card-browser
           - tempo-tools-browser
           - csp-browser

@@ -71,7 +71,7 @@ import {encodeWav as encodeCertificationWav} from './wav.js';
 import {installedTrackChains,applyTrackChain} from './track-chain-extension.js';
 import {MIX_TEMPLATES,MASTER_TEMPLATES,TEMPLATE_GENRES,mixTemplatePreview,masterTemplatePreview,applyMixTemplate,applyMasterTemplate} from './mix-master-templates.js';
 import {VOX_STUDIORACKS,RACK_CATEGORIES,rackCapacity,planVoxStudioRack,applyVoxStudioRack,shiftVoxStudioInsert,bypassVoxStudioInsert} from './vox-studioracks.js';
-import {parseReaperRpp,matchReaperMedia,reaperBasename} from './reaper-rpp.js';
+import {parseReaperRpp,matchReaperMedia,reaperBasename,reaperWantedNames,collectReaperMedia} from './reaper-rpp.js';
 import {NATIVE_CHAINS,nativeEffectsForNames,applyNativeChain,nativeChainCapacity} from './native-vocal-chains.js';
 import {VOCAL_DEMOS,createVocalDemoSession} from './vocal-demo-sessions.js';
 import {NEW_GENRE_DEMOS,createGenreDemoSession} from './genre-demo-sessions.js';
@@ -1266,26 +1266,57 @@ function showNativeChains(){
    checkpoint();applyNativeChain(tr,selected,{replace});changed(true);$('modal').close();toast('Chaîne FX WarLike appliquée à '+tr.name+'.');
  }catch(error){toast(error.message);}};
 }
+// Adds scanned or selected media to the pending REAPER import, once per path and size.
+function addReaperMedia(items,folder,scan){
+ if(!reaperSelection)return;
+ const {parsed,files}=reaperSelection,before=matchReaperMedia(parsed.assets,files).matched.length;
+ const key=item=>String(item?.path||item?.webkitRelativePath||item?.name||'').toLowerCase()+'|'+((item?.file||item)?.size??''),known=new Set(files.map(key));
+ for(const item of items)if(!known.has(key(item))){known.add(key(item));files.push(item);}
+ const found=matchReaperMedia(parsed.assets,files).matched.length-before,left=parsed.assets.length-before-found;
+ if(folder){reaperSelection.folders??=[];if(!reaperSelection.folders.includes(folder))reaperSelection.folders.push(folder);}
+ renderReaperImport();
+ if(folder)toast((found?found+' audio(s) retrouvé(s) dans « '+folder+' »':'Aucun audio manquant dans « '+folder+' »')+(left>0?' · il en manque encore '+left+'.':found?' · tout est là.':'.')+(scan?.truncated?' Dossier très volumineux : recherche arrêtée avant la fin.':''));
+}
+async function pickReaperFolder(){
+ if(!reaperSelection)return;
+ const wanted=reaperWantedNames(reaperSelection.parsed.assets);
+ // Without the folder picker (Firefox, Safari) the browser's own folder selection does the same job.
+ if(typeof window.showDirectoryPicker!=='function'){$('reaperFolderInput').click();return;}
+ let directory;
+ try{directory=await window.showDirectoryPicker({id:'reaper-media',mode:'read'});}
+ catch(error){if(error?.name!=='AbortError')toast('Dossier inaccessible : '+error.message);return;}
+ const button=$('reaperPickFolder');if(button){button.disabled=true;button.textContent='Recherche dans « '+directory.name+' »…';}
+ try{const scan=await collectReaperMedia(directory,wanted);addReaperMedia(scan.found,directory.name,scan);}
+ catch(error){toast('Lecture du dossier impossible : '+error.message);renderReaperImport();}
+}
 function renderReaperImport(){
  if(!reaperSelection)return;
- const {parsed,files}=reaperSelection,media=matchReaperMedia(parsed.assets,files);
- const notices=[...parsed.warnings];
- if(media.missing.length)notices.push(media.missing.length+' audio(s) introuvable(s) : '+media.missing.slice(0,10).map(reaperBasename).join(', '));
- if(media.ambiguous.length)notices.push('Noms audio ambigus : '+media.ambiguous.slice(0,10).map(reaperBasename).join(', ')+'. Sélectionne des fichiers ayant des chemins distincts.');
+ const {parsed,files,folders=[]}=reaperSelection,media=matchReaperMedia(parsed.assets,files);
+ const notices=[...parsed.warnings],names=list=>list.map(reaperBasename).map(esc).join(', ');
+ if(media.ambiguous.length)notices.push('Même nom, contenus différents : '+media.ambiguous.slice(0,10).map(reaperBasename).join(', ')+'. Ajoute le bon fichier à la main.');
+ if(media.guessed.length)notices.push(media.guessed.length+' audio(s) en plusieurs exemplaires : la copie la plus proche du chemin indiqué par REAPER est utilisée.');
  const desc=parsed.fxReport.flatMap(t=>t.plugins.map(name=>{
    const candidate=nativeEffectsForNames([name])[0];return '<li>'+esc(t.track)+' · '+esc(name)+' → '+esc(candidate?.replacement||'Aucun équivalent automatique')+'</li>';
  })).slice(0,40).join('');
+ const complete=!media.missing.length&&!media.ambiguous.length;
  modal('Importer un projet REAPER',
  '<div class="project-home"><p class="modal-body-copy"><strong>'+esc(parsed.project.name)+'</strong> · '+parsed.project.tracks.length+' pistes · '+parsed.clipCount+' clips audio · '+parsed.project.bpm+' BPM (4/4)</p>'+
- '<p class="modal-body-copy">Sélectionne les fichiers audio associés au .rpp. Les médias restent sur cet appareil tant que tu ne synchronises pas explicitement le projet.</p>'+
- '<label>Fichiers audio complémentaires <input id="reaperMediaFiles" type="file" multiple accept="audio/*,.wav,.mp3,.ogg,.flac,.aif,.aiff,.m4a"></label>'+
- '<p class="modal-body-copy">Fichiers résolus : '+media.matched.length+' / '+parsed.assets.length+'</p>'+
+ (parsed.assets.length?'<div class="reaper-media"><p class="reaper-media-count '+(complete?'ok':'')+'" id="reaperMediaCount"><strong>'+media.matched.length+' / '+parsed.assets.length+'</strong> audios retrouvés'+(folders.length?' · cherché dans '+folders.map(f=>'« '+esc(f)+' »').join(', '):'')+'</p>'+
+ (complete?'':'<p class="modal-body-copy">Choisis le dossier du projet REAPER : les audios manquants sont cherchés dans ce dossier et dans tous ses sous-dossiers, puis copiés dans le projet WarLike. Le navigateur demande ton accord pour lire le dossier. Les médias restent sur cet appareil tant que tu ne synchronises pas explicitement le projet.</p>')+
+ '<div class="reaper-media-actions"><button type="button" class="'+(complete?'outline-btn':'primary-btn')+'" id="reaperPickFolder">'+(folders.length?'Chercher dans un autre dossier':'Choisir le dossier du projet')+'</button><button type="button" class="outline-btn" id="reaperAddFiles">Ajouter des fichiers</button><input id="reaperMediaFiles" type="file" multiple accept="audio/*,.wav,.mp3,.ogg,.flac,.aif,.aiff,.m4a" hidden><input id="reaperFolderInput" type="file" webkitdirectory multiple hidden></div>'+
+ (media.missing.length?'<details class="reaper-missing" '+(media.missing.length<=12?'open':'')+'><summary>'+media.missing.length+' audio(s) encore introuvable(s)</summary><p>'+names(media.missing)+'</p></details>':'')+'</div>':'')+
  (notices.length?'<ul class="reaper-import-notices">'+notices.slice(0,18).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+
  (desc?'<details><summary>Effets REAPER non convertis ('+parsed.fxReport.reduce((n,x)=>n+x.plugins.length,0)+')</summary><ul class="reaper-import-notices">'+desc+'</ul></details>':'')+
- (desc?'<label class="reaper-fx-checkbox"><input type="checkbox" id="reaperUseNativeFx"> Proposer des traitements WarLike analogues sur les pistes (réglages d’origine non transférés)</label>':'')+
- '<div class="modal-actions"><button class="outline-btn" id="cancelReaper">Annuler</button><button class="primary-btn" id="confirmReaper"'+(media.missing.length||media.ambiguous.length?' disabled':'')+'>Créer le projet WarLike</button></div></div>','WARLIKE / REAPER');
+ (desc?'<label class="reaper-fx-checkbox"><input type="checkbox" id="reaperUseNativeFx"'+(reaperSelection.nativeFx?' checked':'')+'> Proposer des traitements WarLike analogues sur les pistes (réglages d’origine non transférés)</label>':'')+
+ '<div class="modal-actions"><button class="outline-btn" id="cancelReaper">Annuler</button><button class="primary-btn" id="confirmReaper"'+(complete?'':' disabled')+'>Créer le projet WarLike</button></div></div>','WARLIKE / REAPER');
  $('cancelReaper').onclick=()=>{reaperSelection=null;$('modal').close();};
- $('reaperMediaFiles').onchange=e=>{files.push(...e.target.files);renderReaperImport();};
+ if($('reaperUseNativeFx'))$('reaperUseNativeFx').onchange=e=>{reaperSelection.nativeFx=e.target.checked;};
+ if($('reaperPickFolder')){
+  $('reaperAddFiles').onclick=()=>$('reaperMediaFiles').click();
+  $('reaperPickFolder').onclick=pickReaperFolder;
+  $('reaperMediaFiles').onchange=e=>addReaperMedia([...e.target.files]);
+  $('reaperFolderInput').onchange=e=>{const wanted=reaperWantedNames(parsed.assets),all=[...e.target.files],folder=(all[0]?.webkitRelativePath||'').split('/')[0]||'dossier choisi';addReaperMedia(all.filter(f=>wanted.has(f.name.toLowerCase())).map(file=>({file,path:file.webkitRelativePath||file.name})),folder);};
+ }
  $('confirmReaper').onclick=async()=>{const button=$('confirmReaper');button.disabled=true;try{
   if(recording||recordFinalizing||micPending)throw Error('Termine la prise avant l’import.');
   const ready=matchReaperMedia(parsed.assets,files);

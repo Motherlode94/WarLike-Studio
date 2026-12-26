@@ -219,3 +219,8 @@ body.demo-mode .warlike-update-notice{display:none}
 .bypass-notice strong{color:#e2a93b;white-space:nowrap}.bypass-notice span{flex:1}
 .bypass-notice button{border:1px solid #6b5a33;border-radius:4px;background:#2d2618;color:inherit;padding:6px 10px;cursor:pointer;white-space:nowrap}
 .bypass-notice button.primary{background:#e2a93b;color:#1a1608;border-color:#e2a93b;font-weight:700}
+/* REAPER import: folder search for the missing media. */
+.reaper-media{display:grid;gap:12px}
+.reaper-media-count{margin:0;font-size:12px}.reaper-media-count strong{font-size:17px;font-weight:600;margin-right:4px}.reaper-media-count.ok strong{color:#3f9a5c}
+.reaper-media-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.reaper-missing{font-size:11px}.reaper-missing summary{cursor:pointer}.reaper-missing p{margin:8px 0 0;max-height:110px;overflow:auto;line-height:1.6;overflow-wrap:anywhere;opacity:.85}

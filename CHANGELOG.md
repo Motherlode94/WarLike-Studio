@@ -3,7 +3,9 @@
 Notes de version et descriptions détaillées des fonctions, de la plus récente à la plus ancienne.
 Pour démarrer, tester ou déployer, voir le [README](README.md).
 
-## 0.18.0 — Raccourci Carte son
+## 0.18.0 — Raccourci Carte son, import REAPER par dossier
+
+### Carte son
 
 Choisir sa carte son ne demande plus de passer par deux menus.
 
@@ -17,6 +19,18 @@ Choisir sa carte son ne demande plus de passer par deux menus.
 Limites : le navigateur ne montre le nom des cartes qu’une fois le micro autorisé (un bouton le demande). Le choix de la sortie demande Chrome ou Edge ; ailleurs le son suit la sortie du système. Le format des projets ne change pas.
 
 Validation : `npm test` (regroupement testé sur une liste Windows type) ; `tests/sound-card-browser.mjs` dans Chromium avec des périphériques simulés. Pas vérifié sur une vraie carte son.
+
+### Import REAPER : les audios retrouvés dans le dossier du projet
+
+- **Choisir le dossier du projet** : un bouton dans la fenêtre d’import. Les audios que le `.rpp` référence sont cherchés dans ce dossier et dans tous ses sous-dossiers, puis copiés dans le projet WarLike. Plus besoin de sélectionner les fichiers un par un.
+- **Recherche par nom de fichier** : un audio est retrouvé même si le `.rpp` garde un ancien chemin (autre disque, dossier déplacé) et quelle que soit la casse du nom.
+- **Même nom dans plusieurs dossiers** : le fichier dont les dossiers correspondent le mieux au chemin du `.rpp` est pris, et la fenêtre le signale. Deux fichiers de même nom et de tailles différentes que rien ne départage restent à choisir à la main.
+- **Seuls les fichiers attendus sont ouverts** : le reste du dossier n’est pas lu. Rien ne quitte l’appareil.
+- Plusieurs dossiers peuvent être cherchés à la suite ; la liste complète des audios encore manquants est affichée ; la case des traitements WarLike analogues reste cochée d’une recherche à l’autre.
+
+Limite : un navigateur ne peut pas lire un dossier sans accord, il faut donc le désigner une fois. Chrome et Edge ouvrent leur sélecteur de dossier ; Firefox et Safari passent par leur sélection de dossier, qui parcourt tout le dossier avant de trier.
+
+Validation : `npm test` ; `tests/reaper-folder-import-browser.mjs` dans Chromium (4 sources réparties sur trois niveaux de dossiers, par les deux voies, jusqu’à la création du projet). Pas vérifié avec ton projet REAPER réel.
 
 ## Non publié — Durcissement après audit
 

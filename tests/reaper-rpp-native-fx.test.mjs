@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseReaperRpp,matchReaperMedia,reaperBasename} from '../dist/reaper-rpp.js';
+import {parseReaperRpp,matchReaperMedia,reaperBasename,reaperWantedNames,collectReaperMedia} from '../dist/reaper-rpp.js';
 import {NATIVE_CHAINS,suggestNativeReplacement,nativeEffectsForNames,applyNativeChain,nativeChainCapacity} from '../dist/native-vocal-chains.js';
 
 const sample=`<REAPER_PROJECT 0.1 "7.5" 1700000000
@@ -117,4 +117,33 @@ test('repeated native inserts create distinct instances without overwriting thei
  assert.notEqual(active[0],active[1]);
  assert.equal(tr.effects[active[0]].ratio,2);
  assert.equal(tr.effects[active[1]].ratio,5);
+});
+// A folder as showDirectoryPicker() hands it over: name, entries() and getFile().
+const fakeFile=(name,size)=>({kind:'file',name,getFile:async()=>({name,size})});
+const fakeDir=(name,children)=>({kind:'directory',name,async *entries(){for(const child of children)yield [child.name,child];}});
+test('a folder scan opens only the audio the .rpp still needs, sub-folders included',async()=>{
+ const opened=[];const track=f=>({...f,getFile:async()=>{opened.push(f.name);return f.getFile();}});
+ const dir=fakeDir('BABYGIRL',[track(fakeFile('notes.txt',10)),track(fakeFile('champagne contracts 2.mp3',900)),
+  fakeDir('Media',[track(fakeFile('02-REC-260501_0037.wav',400)),track(fakeFile('other.wav',50)),fakeDir('Takes',[track(fakeFile('02-rec-260430_2047.wav',300))])])]);
+ const refs=[{path:'champagne contracts 2.mp3',audioId:'a'},{path:'Media\\02-rec-260501_0037.wav',audioId:'b'},{path:'C:\\Old\\Disk\\02-rec-260430_2047.wav',audioId:'c'},{path:'Media/absent.wav',audioId:'d'}];
+ const scan=await collectReaperMedia(dir,reaperWantedNames(refs));
+ assert.deepEqual(opened.sort(),['02-REC-260501_0037.wav','02-rec-260430_2047.wav','champagne contracts 2.mp3']);
+ assert.deepEqual(scan.found.map(x=>x.path).sort(),['BABYGIRL/Media/02-REC-260501_0037.wav','BABYGIRL/Media/Takes/02-rec-260430_2047.wav','BABYGIRL/champagne contracts 2.mp3']);
+ assert.equal(scan.truncated,false);
+ const media=matchReaperMedia(refs,scan.found);
+ assert.deepEqual(media.matched.map(m=>m.audioId),['a','b','c']);assert.deepEqual(media.missing,['Media/absent.wav']);assert.deepEqual(media.guessed,[]);
+ const shallow=await collectReaperMedia(dir,reaperWantedNames(refs),{maxDepth:1});
+ assert.equal(shallow.truncated,true);assert.equal(shallow.found.length,2);
+});
+test('same file name in several folders: the .rpp path decides, copies are accepted, the rest stays ambiguous',()=>{
+ const f=(path,size)=>({path,file:{name:path.split('/').pop(),size}});
+ const files=[f('Proj/Audio/lead.wav',100),f('Proj/Backup/Audio/lead.wav',222),f('Proj/Old/lead.wav',333)];
+ const byPath=matchReaperMedia([{path:'Audio/lead.wav',audioId:'a'}],files);
+ assert.equal(byPath.matched[0].file.size,100);assert.deepEqual(byPath.guessed,['Audio/lead.wav']);
+ const copies=matchReaperMedia([{path:'D:/gone/lead.wav',audioId:'a'}],[f('Proj/A/lead.wav',100),f('Proj/B/lead.wav',100)]);
+ assert.equal(copies.matched.length,1);assert.deepEqual(copies.ambiguous,[]);
+ const different=matchReaperMedia([{path:'D:/gone/lead.wav',audioId:'a'}],[f('Proj/A/lead.wav',100),f('Proj/B/lead.wav',101)]);
+ assert.deepEqual(different.ambiguous,['D:/gone/lead.wav']);assert.deepEqual(different.matched,[]);
+ const browserFolder=matchReaperMedia([{path:'Audio/lead.wav',audioId:'a'}],[{name:'lead.wav',webkitRelativePath:'Proj/Audio/lead.wav',size:1}]);
+ assert.equal(browserFolder.matched.length,1);
 });
