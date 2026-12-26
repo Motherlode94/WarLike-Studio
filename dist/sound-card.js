@@ -87,7 +87,7 @@ export function installSoundCard(d){
     if(!button)return;
     const {cards,needsPermission}=found||await scan(),now=state(),card=currentCard(cards,now),missing=inputMissing(cards,needsPermission,now.inputId);
     const name=missing?'Carte absente':card?card.name:'Système';
-    button.querySelector('[data-sc-name]').textContent=name;button.classList.toggle('missing',missing);
+    button.querySelector('[data-sc-name]').textContent=name;button.classList.toggle('missing',missing);button.classList.toggle('named',missing||!!card);
     button.title=(missing?'La carte son choisie n’est plus branchée':'Carte son : '+(card?card.name:'celle du système'))+' — changer (F4)';
   }
   const isOpen=()=>$('modal').open&&!!document.querySelector('.sound-card');

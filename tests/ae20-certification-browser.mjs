@@ -11,6 +11,8 @@ const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:8765/',{waitUntil:'load'});
+ // The studio fills the shared modal with its session list while it starts: wait, or it overwrites the export dialog.
+ await page.locator('html[data-app-ready=true]').waitFor({state:'attached'});await page.locator('#modal .session-dashboard').waitFor({state:'attached'});
  const r=await page.evaluate(async()=>{
   const {AudioEngine,emptyProject}=await import('/audio.js');const {installStudioWorkflow}=await import('/studio-workflow.js');
   const {ensurePlugins,placeInsert}=await import('/plugins.js');const {addAuxSend}=await import('/studio-model.js');const {masteringSettings}=await import('/mastering.js');

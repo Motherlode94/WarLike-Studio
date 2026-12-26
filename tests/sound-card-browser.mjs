@@ -36,7 +36,9 @@ try{
  const button=page.locator('#soundCard'),modal=page.locator('#modal'),cards=page.locator('.sc-card'),toast=page.locator('#toast');
  const input=()=>page.evaluate(async()=>(await import('/project-validation.js'),document.querySelector('#recordWorkspaceBar')?.dataset.deviceId));
  const stored=()=>page.evaluate(()=>localStorage.getItem('warlike.studio.outputDevice'));
- await button.waitFor();assert.match(await button.innerText(),/CARTE SON\s*Système/);
+ await button.waitFor();assert.equal((await button.innerText()).trim(),'CARTE SON');
+ // The transport must still fit a 1440 px window with the button in it.
+ assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth+1),'no horizontal overflow at 1440 px');
  // F4 opens the list; before permission it says why it is empty and offers the way out.
  await page.keyboard.press('F4');await page.locator('.sound-card').waitFor();
  assert.equal(await page.locator('#modalTitle').innerText(),'Carte son');
@@ -54,7 +56,7 @@ try{
  await cards.nth(2).click();await page.waitForFunction(()=>document.querySelectorAll('.sc-card')[2]?.getAttribute('aria-pressed')==='true');
  assert.match(await toast.innerText(),/Scarlett 2i2 USB · entrée et sortie réglées/);
  assert.equal(await input(),'in-scar');assert.equal(await stored(),'out-scar');
- assert.match(await button.innerText(),/Scarlett 2i2 USB/);
+ assert.equal((await button.innerText()).trim(),'Scarlett 2i2 USB');assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth+1),'no overflow with a card name');
  assert.equal(await page.locator('.sc-pickers select').count(),0,'a card with one input and one output needs no second menu');
  // A card with two inputs shows only its own inputs.
  await cards.nth(1).click();await page.locator('[data-sc-input]').waitFor();

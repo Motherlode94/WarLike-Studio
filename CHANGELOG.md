@@ -9,7 +9,7 @@ Pour démarrer, tester ou déployer, voir le [README](README.md).
 
 Choisir sa carte son ne demande plus de passer par deux menus.
 
-- **Bouton CARTE SON** dans la barre de transport, à côté des réglages micro, et **touche F4** : une seule liste, une ligne par carte son. Le bouton affiche la carte en cours.
+- **Bouton CARTE SON** dans la barre de transport, à côté des réglages micro, et **touche F4** : une seule liste, une ligne par carte son. Le bouton affiche le nom de la carte choisie.
 - **Une carte, un clic** : l’entrée d’enregistrement et la sortie d’écoute MASTER 1–2 passent ensemble sur la carte choisie. Une carte sans sortie (webcam, micro USB) ne change que l’entrée.
 - **Liste rangée** : les entrées et les sorties que le navigateur liste séparément sont regroupées par carte ; les doublons « Par défaut » et « Communications » disparaissent, comme les identifiants USB dans les noms. La carte utilisée par le système est indiquée.
 - Une carte à plusieurs entrées ou sorties propose seulement les siennes dans un second menu.

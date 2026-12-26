@@ -1,6 +1,7 @@
 /* Sound card shortcut: transport button and its list (dist/sound-card.js). */
-.sound-card-btn{width:auto!important;min-width:0;max-width:150px;padding:0 8px;gap:6px;display:inline-flex;align-items:center;font:700 9px/1 system-ui,sans-serif;letter-spacing:.06em;white-space:nowrap}
-.sound-card-btn b{font-weight:700;opacity:.62}
+.sound-card-btn{width:auto!important;min-width:0;max-width:86px;padding:0 8px;gap:6px;display:inline-flex;align-items:center;font:700 9px/1 system-ui,sans-serif;letter-spacing:.06em;white-space:nowrap}
+/* One text at a time: the transport has no room for both at 1440 px. */
+.sound-card-btn b{font-weight:700}.sound-card-btn.named b,.sound-card-btn:not(.named) span{display:none}
 .sound-card-btn span{overflow:hidden;text-overflow:ellipsis;font-weight:600;letter-spacing:0}
 .sound-card-btn.missing{box-shadow:inset 0 -2px #e0763f}.sound-card-btn.missing span{color:#c2501c}
 .sound-card{display:flex;flex-direction:column;gap:12px;min-width:min(460px,78vw)}
@@ -17,4 +18,4 @@
 .sc-pickers{display:grid;gap:8px}.sc-pickers label{display:grid;gap:4px;font-size:10px;color:#a2b38f}
 .sc-pickers select{background:#2d3826;border:1px solid #4d5f3e;border-radius:4px;padding:6px 7px;font-size:11px;width:100%}
 .sc-actions{display:flex;flex-wrap:wrap;gap:8px}
-@media(max-width:900px){.sound-card-btn b{display:none}.sound-card-btn{max-width:96px}}
+@media(max-width:900px){.sound-card-btn{max-width:72px}}
