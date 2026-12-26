@@ -3,6 +3,10 @@
 Notes de version et descriptions détaillées des fonctions, de la plus récente à la plus ancienne.
 Pour démarrer, tester ou déployer, voir le [README](README.md).
 
+## 0.21.0 — Export MP3
+
+- **Exporter › Format** : MP3 à 128, 192, 256 ou 320 kbit/s, en plus du WAV, pour le mix, une piste ou les stems (ZIP). L’encodage se fait sur l’appareil avec LAME (lamejs, LGPL-3.0). En MP3, pas de 96 kHz ni de certificat AE.20.
+
 ## 0.20.0 — VOX MIX, la tranche vocale complète
 
 - **VOX MIX** : un seul insert pour mixer une voix. Coupe-bas et sifflantes, deux compresseurs en série, égalisation, saturation, doublage, écho calé au tempo et réverbération, avec 16 réglages.

@@ -21,6 +21,7 @@ jobs:
           npm install --no-save playwright@1.56.1
           npx playwright install --with-deps chromium
       - run: node tests/autokey-browser.mjs
+      - run: node tests/mp3-export-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
