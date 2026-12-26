@@ -3,6 +3,26 @@
 Notes de version et descriptions détaillées des fonctions, de la plus récente à la plus ancienne.
 Pour démarrer, tester ou déployer, voir le [README](README.md).
 
+## 0.18.4 — Coupures et craquements à l’écoute
+
+### Lecture
+
+- **Une piste armée ne met plus l’écoute en petit tampon.** Il suffisait d’une piste restée armée pour lire toute la session avec le tampon d’enregistrement (10 ms) : au moindre à-coup de l’ordinateur le son coupait, même avec une prod seule et aucun plugin.
+- **Tampon d’écoute de 100 ms** au lieu d’environ 20 ms. Il passe à 200 ms à la lecture suivante si le navigateur a compté des coupures, et Studio le signale. La tête de lecture suit ce qui est entendu.
+- L’enregistrement et le retour micro gardent le petit tampon ; un instrument sélectionné garde l’ancien tampon de lecture, pour le jeu en direct. Le rendu et l’export ne changent pas.
+
+Mesure (Chromium, deux cœurs) : avec de brefs à-coups du système (40 ms) pendant 45 s, AMA SOUL passe de 73 coupures à 0, et la prod seule de 0 puis 11 (deux essais) à 0 et 0. Si le processeur est saturé en continu, des coupures restent possibles : le tampon ne remplace pas la puissance. Pas vérifié sur une vraie carte son.
+
+### Micro-coupures de 10 ms dans les prises
+
+- Quand un bloc du micro arrive en retard, le navigateur insère 10 ms de silence dans la capture : la voix s’arrête net puis reprend où elle en était, ce qui s’entend comme un craquement. Studio comble ce trou à l’ouverture du projet et en fin de prise, à partir du son des deux côtés.
+- Le fichier audio enregistré n’est pas modifié, la durée et le calage des clips non plus. Les prises déjà enregistrées en profitent à la prochaine ouverture ; la barre d’état indique le nombre de trous comblés.
+- Les vraies pauses ne sont pas touchées : il faut un silence numérique exact de 10, 20 ou 30 ms entre deux passages audibles qui se raccordent.
+
+Limites : le contenu exact des 10 ms est reconstitué, pas retrouvé. Une prise saturée à l’enregistrement (0 dBFS) le reste.
+
+Validation : `npm test` ; `tests/capture-gap-browser.mjs` dans Chromium ; essai sur deux passages réels de prises.
+
 ## 0.18.3 — Reprise des transferts cloud interrompus
 
 - La restauration retrouve le projet privé incomplet correspondant à la sauvegarde, vérifie les octets des médias déjà transférés et ne renvoie que ceux qui manquent.

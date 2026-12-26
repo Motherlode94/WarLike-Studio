@@ -87,6 +87,7 @@ import {routePublicDemoGroups} from './demo-group-buses.js';
 import {mixPublicDemoInstruments} from './demo-instrument-mix.js';
 import {balancePublicDemo,stagePublicDemoMix} from './demo-gain-staging.js';
 import {createRecordedVocalDemoMedia} from './recorded-vocal-audio.js';
+import {wavForDecoding} from './capture-gap-repair.js';
 import {beginStudioPairing,completeStudioPairing,createStudioSync} from './studio-cloud-workflow.js';
 import {readLocalProject,writeLocalProject} from './local-project-store.js';
 import {workspaceAction,handleWorkspaceAction} from './workspace-shortcuts.js';
@@ -247,8 +248,8 @@ async function chooseProject(id){return exclusive(async()=>{
   await flushCurrent();
   const state=await readLocalProject(db,id);if(!state)throw Error('Projet absent.');
   const next=clone(state.project);validateProject(next);
-  const media=new Map(),context=new AudioContext();try{for(const a of state.assets||[])media.set(a.id,{...a,buffer:await context.decodeAudioData(a.data.slice(0))});}finally{await context.close();}
-  engine.resetSession();project=next;assets=media;activeProjectId=id;engine.masterVolume=state.masterVolume??0;selectedTrack=next.tracks[0].id;selectedClip=next.tracks[0].clips[0]?.id;history=[];future=[];closeAllPluginWindows();render();updateUndo();$('saveStatus').textContent='Enregistré sur cet appareil';$('modal').close();showBypassNotice();
+  const media=new Map(),context=new AudioContext();let repaired=0;try{for(const a of state.assets||[]){const source=wavForDecoding(a.data);repaired+=source.repaired;media.set(a.id,{...a,buffer:await context.decodeAudioData(source.data)});}}finally{await context.close();}
+  engine.resetSession();project=next;assets=media;activeProjectId=id;engine.masterVolume=state.masterVolume??0;selectedTrack=next.tracks[0].id;selectedClip=next.tracks[0].clips[0]?.id;history=[];future=[];closeAllPluginWindows();render();updateUndo();$('saveStatus').textContent='Enregistré sur cet appareil'+(repaired?' · '+repaired+' micro-coupure'+(repaired>1?'s':'')+' de prise réparée'+(repaired>1?'s':'')+' à la lecture':'');$('modal').close();showBypassNotice();
 });}
 // PLUG-S.03: a session that opens with plug-ins in bypass says so, and offers to switch them on.
 function showBypassNotice(){
@@ -412,7 +413,10 @@ function showProjectLibrary(){
 
 const engine=new AudioEngine(()=>project,()=>assets);
 // Pro Tools-style buffer: small while a take is armed, monitored or running; large for playback and mixing.
-engine.latencyNeed=()=>recording||recordFinalizing||micPending||project?.audioSetup?.monitor||project?.tracks?.some(t=>t.recordArm)?'interactive':'playback';
+// An armed track is not a take in progress: record() asks for the small buffer itself when the take starts. Listening
+// uses the large one, unless an instrument is selected (played live, it cannot wait 100 ms).
+engine.latencyNeed=()=>recording||recordFinalizing||micPending||project?.audioSetup?.monitor?'interactive':['audio','bus'].includes(project?.tracks?.find(t=>t.id===selectedTrack)?.type??'audio')?'stable':'playback';
+engine.onDropouts=({cuts,buffer,widened})=>toast(cuts+' coupures de la sortie audio pendant l’écoute (tampon '+Math.round(buffer*1000)+' ms).'+(widened?' La prochaine lecture utilise un tampon plus grand.':''));
 engine.onContextRebuilt=()=>{try{closeAllPluginWindows();}catch(ignoredError){noteIgnored(ignoredError,'app · cleanup')}};
 const sidechainUI=installSidechainUI({getProject:()=>project,checkpoint,changed});
 const divinityUI=createDivinityUI({getProject:()=>project,getTrack:()=>currentTrack(),engine,checkpoint,changed,toast,renderMastering,renderLibrary});
@@ -1710,7 +1714,7 @@ document.addEventListener('click',e=>{
 });
 function meter(analyser){if(!analyser)return 0;analyser.getByteTimeDomainData(meterData);let sum=0;for(let i=0;i<meterData.length;i++){const x=(meterData[i]-128)/128;sum+=x*x;}return Math.sqrt(sum/meterData.length);}
 function frame(now){workflow.updateFrame();piano?.updateFrame();if(engine.sessionPreview.state.status==='playing')syncSessionPreview();
-  const position=engine.getPosition(),counted=meterPosition(project,position),bar=counted.bar,beat=counted.beat,sixteenth=counted.sixteenth;updateTempoReadout(position,counted);
+  const position=engine.getHeardPosition(),counted=meterPosition(project,position),bar=counted.bar,beat=counted.beat,sixteenth=counted.sixteenth;updateTempoReadout(position,counted);
   $('positionDisplay').innerHTML=`${String(bar).padStart(3,'0')}<span>.</span>${beat}<span>.</span>${sixteenth}`;
   const sec=hasTempoMap(project)&&!engine.patternMode&&!engine.clipPreview?secondsAtStep(project,position):position*engine.stepDuration;$('secondsDisplay').textContent=`${String(Math.floor(sec/60)).padStart(2,'0')}:${(sec%60).toFixed(2).padStart(5,'0')}`;
   const lane=$('ruler');if(lane){const offset=lane.offsetLeft+position/(project.bars*16)*lane.clientWidth,ph=$('playhead');ph.style.left=offset+'px';if(engine.playing&&view==='arrange')viewOptions?.follow(offset);
