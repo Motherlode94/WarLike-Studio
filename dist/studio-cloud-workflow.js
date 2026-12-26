@@ -130,18 +130,21 @@ export function createStudioSync({baseUrl=typeof location==='undefined'?'https:/
   knownAssets.set(id,mapping);knownRevision.set(id,value.revision);
   return {cloudId:id,revision:value.revision,ownerId:userId,cloudAssets:mapping};
  }
- async function fetchProject(id){
+ async function fetchProject(id,{onProgress=()=>{}}={}){
   if(!identity)throw Error('Connexion requise.');
   const session=generation,userId=identity.userId;
   const check=()=>{if(session!==generation||identity?.userId!==userId)throw Error('Compte cloud modifié. Téléchargement interrompu.');};
   const result=await checked(()=>client.getProject(id,{signal:controller.signal,expectedAccount:userId}),session),project=result.project;check();
   if(project?.__cloudUploadPending)throw Error('Transfert audio incomplet. Termine la synchronisation depuis la copie locale avant de télécharger ce projet.');
   const media=[];
-  for(const [assetId,remoteId] of Object.entries(project.__cloudAssets||{})){
+  const entries=Object.entries(project.__cloudAssets||{});
+  for(const [assetId,remoteId] of entries){
+   onProgress({done:media.length,total:entries.length});
    const download=async remote=>{check();const data=await checked(()=>client.downloadAsset(id,remote,{signal:controller.signal,expectedAccount:userId}),session);check();return data;};
    const data=typeof remoteId==='string'?await download(remoteId):await restoreWavParts(remoteId,download);
    media.push({id:assetId,name:typeof remoteId==='object'?remoteId.name||'Prise.wav':'Enregistrement '+assetId+'.wav',data});
   }
+  onProgress({done:entries.length,total:entries.length});
   return {project,media,cloudId:id,cloudRevision:result.revision,cloudOwner:userId,cloudAssets:structuredClone(project.__cloudAssets||{})};
  }
  const verifyIdentity=()=>{

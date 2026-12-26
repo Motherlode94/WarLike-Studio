@@ -38,4 +38,5 @@ jobs:
           curl -fsS http://127.0.0.1:8765/ -o /dev/null
           node tests/playback-stall-browser.mjs
           node tests/capture-gap-browser.mjs
+          node tests/cloud-download-browser.mjs
 

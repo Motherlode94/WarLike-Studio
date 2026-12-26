@@ -3,6 +3,15 @@
 Notes de version et descriptions détaillées des fonctions, de la plus récente à la plus ancienne.
 Pour démarrer, tester ou déployer, voir le [README](README.md).
 
+## 0.18.5 — Projets cloud visibles et téléchargement fiable
+
+- **Onglet « Ouvrir »** : les projets du compte cloud connecté y sont listés sous les projets de l’appareil, avec « Télécharger et ouvrir ». Sans compte connecté, un bouton propose de l’associer.
+- **Téléchargement repris** : un appel de lecture coupé par le serveur ou le réseau est redemandé, jusqu’à 6 fois. Avant, un seul appel coupé faisait échouer tout le projet. Les écritures ne sont jamais rejouées.
+- **Progression et erreurs visibles** : « fichier 3 sur 17 », et les messages s’affichent dans la fenêtre ouverte au lieu d’être cachés derrière.
+- Deux vérifications de compte simultanées ne font plus échouer la liste.
+
+Validation : `npm test` ; `tests/cloud-download-browser.mjs` (17 fichiers, un appel sur trois coupé).
+
 ## 0.18.4 — Coupures et craquements à l’écoute
 
 ### Lecture

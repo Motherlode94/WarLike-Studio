@@ -99,3 +99,15 @@ test('browser fetch is invoked without binding its receiver to the transport obj
  }});
  assert.deepEqual(await client.listProjects(),[]);
 });
+test('dropped reads are asked again; writes, refusals and rate limits are not',async()=>{
+ const {READ_ATTEMPTS}=await import('../dist/studio-cloud-client.js');
+ const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';let calls=0,script=[];
+ const client=new StudioCloudClient({baseUrl:'https://example.test',wait:async()=>{},fetchImpl:async()=>{const next=script[Math.min(calls++,script.length-1)];if(next==='network')throw TypeError('network');return next===200?Response.json({projects:[]}):Response.json({error:'x'},{status:next});}});
+ const run=async(list,task)=>{calls=0;script=list;try{await task();return [200,calls];}catch(error){return [error.status,calls];}};
+ assert.deepEqual(await run([503,'network',502,200],()=>client.listProjects()),[200,4]);
+ assert.deepEqual(await run([503,503,200],()=>client.downloadAsset(id,id)),[200,3]);
+ assert.deepEqual(await run([503],()=>client.listProjects()),[503,READ_ATTEMPTS]);
+ for(const status of [401,403,404,429])assert.deepEqual(await run([status],()=>client.listProjects()),[status,1]);
+ assert.deepEqual(await run([503],()=>client.createProject({name:'x'})),[503,1],'a write could have been applied');
+ assert.deepEqual(await run([503],()=>client.saveProject(id,{name:'x'},1)),[503,1]);
+});
