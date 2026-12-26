@@ -83,4 +83,10 @@ export async function createPcmCapture(ctx,input,{channel='1',onError,onChunk,on
   };
 }
 
+// Round trip announced by the browser: what is heard late (output) plus what the microphone delivers late (input).
+// An estimate, used only while no compensation has been typed or measured (0 = automatic).
+export function estimatedRecordingLatency({outputLatency,baseLatency,inputLatency}={}){
+ const seconds=value=>Number.isFinite(value)&&value>0?value:0,total=(seconds(outputLatency)||seconds(baseLatency))+seconds(inputLatency);
+ return Math.round(Math.min(.5,total)*10000)/10;
+}
 export function recordingPlacement(startBar,duration,bpm,latencyMs=0){const secondsPerBar=240/bpm,corrected=startBar-latencyMs/1000/secondsPerBar,sourceOffset=Math.max(0,-corrected*secondsPerBar);return {start:Math.max(0,corrected),sourceOffset,length:Math.max(0,(duration-sourceOffset)/secondsPerBar)};}

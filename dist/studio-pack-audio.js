@@ -16,6 +16,8 @@ import {circuitColorCurve} from './circuit-color-model.js';
 import {addCircuit,syncCircuit,circuitBindings} from './analog-circuit-audio.js';
 import {STUDIO_EFFECTS} from './studio-packs.js';
 import {createVoxBC,syncVoxBC} from './vox-bc-audio.js';
+import {createExoEffects,syncExoEffect} from './exo-audio.js';
+import {VOX_MIX_PARTS,VOX_MIX_LAWS,voxMixParts} from './vox-mix-model.js';
 const db=x=>10**(x/20),curve=fn=>Float32Array.from({length:4097},(_,i)=>fn(i/2048-1)),prepared=new WeakMap();
 export async function prepareStudioContext(ctx){await measureOversamplingLatency();if(!ctx.audioWorklet)return;if(!prepared.has(ctx)){const task=Promise.all([
  ctx.audioWorklet.addModule(new URL('./vocal-worklet.js',import.meta.url)),
@@ -28,10 +30,22 @@ export async function prepareStudioContext(ctx){await measureOversamplingLatency
  ctx.audioWorklet.addModule(new URL('./console-worklet.js',import.meta.url)),
  ctx.audioWorklet.addModule(new URL('./relay-worklet.js',import.meta.url))
  ]).catch(error=>{prepared.delete(ctx);throw error;});prepared.set(ctx,task);}await prepared.get(ctx);}
+// VOX MIX: the stages of a vocal mix in series. Every node belongs to the caller's scope, like any other module.
+function createVoxMix(ctx,scope){
+ const input=scope.node('createGain'),output=scope.node('createGain'),trim=scope.node('createGain'),level=scope.node('createGain');
+ const parts={...createStudioEffects(ctx,scope,VOX_MIX_PARTS),...createExoEffects(ctx,scope,['exospace'])};
+ input.connect(trim);let last=trim;for(const id of VOX_MIX_PARTS){last.connect(parts[id].input);last=parts[id].output;}
+ last.connect(level);level.connect(output);
+ const L=VOX_MIX_LAWS,{voxclean:clean,voxlevel:dyn,circuiteq:eq,voxwarm:warm,voxdoubler:dbl,alterecho:echo}=parts,mapped=(targets,law)=>targets.map(t=>{const [param,fn=x=>x]=Array.isArray(t)?t:[t];return [param,x=>fn(law(x))];});
+ const bindings={input:[[trim.gain,db,true]],output:[[level.gain,db,true]],highpass:clean.bindings.highpass,
+  presence:eq.bindings.presence,air:eq.bindings.air,body:eq.bindings.low,mud:mapped(eq.bindings.body||[],x=>-x),
+  double:mapped(dbl.bindings.mix,L.doubleMix),echo:mapped(echo.bindings.mix,L.echoMix)};
+ return {input,output,trim,level,parts,bindings};
+}
 export function createStudioEffects(ctx,scope,types=null){const modules={},node=(kind,...args)=>scope.node(kind,...args),join=(a,b)=>a.connect(b),
  // Dry path beside an oversampled shaper: delayed like the shaped path since DSP revision 4 (no comb filter).
  alignDry=(m,mode)=>{const align=dryAlignment(ctx,mode);if(!align){join(m.input,m.dry);return;}m.dryDelay=node('createDelay',.05);m.dryDelay.delayTime.value=align;join(m.input,m.dryDelay);join(m.dryDelay,m.dry);};
- for(const id of Object.keys(STUDIO_EFFECTS)){if(types&&!types.includes(id))continue;if(id==='voxaireq'||id==='voxambience'){modules[id]=createVoxBC(ctx,scope,id);continue;}const m=modules[id]={input:node('createGain'),output:node('createGain'),bindings:{}};
+ for(const id of Object.keys(STUDIO_EFFECTS)){if(types&&!types.includes(id))continue;if(id==='voxaireq'||id==='voxambience'){modules[id]=createVoxBC(ctx,scope,id);continue;}if(id==='voxmix'){modules[id]=createVoxMix(ctx,scope);continue;}const m=modules[id]={input:node('createGain'),output:node('createGain'),bindings:{}};
   if(id==='circuiteq'||id==='vectoreq'){m.bands=[];let last=m.input;const keys=id==='circuiteq'?['low','body','presence','air']:Array.from({length:6},(_,i)=>'g'+i);keys.forEach((key,i)=>{const band=node('createBiquadFilter');band.type=id==='circuiteq'&&i===0?'lowshelf':id==='circuiteq'&&i===3?'highshelf':'peaking';join(last,band);last=band;m.bands.push(band);m.bindings[key]=[band.gain];m.bindings[id==='circuiteq'?['lowFreq','bodyFreq','presenceFreq','airFreq'][i]:'f'+i]=[band.frequency];if(id==='vectoreq')m.bindings['q'+i]=[band.Q];});if(id==='circuiteq'){m.shapes=[0,1].map(()=>{const band=node('createBiquadFilter');band.type='peaking';band.gain.value=0;join(last,band);last=band;return band;});
    // Automation of a band also moves its shape filter, following the circuit chosen (circuit-eq-model.js).
    const shape=(key,index,field)=>[m.shapes[index][field],x=>circuitEqFilters({...m.lastState,[key]:x},ctx.sampleRate/2)[4+index][field==='gain'?'gain':'frequency']];
@@ -103,6 +117,11 @@ export function createStudioEffects(ctx,scope,types=null){const modules={},node=
 }
 export function syncStudioEffect(ctx,id,m,s,bpm,now,initial,inputChannels=1){const set=(p,v)=>initial?p.setValueAtTime(v,now):p.setTargetAtTime(v,now,.02);m.output.channelCountMode='explicit';m.output.channelCount=inputChannels;
  if(id==='voxaireq'||id==='voxambience'){syncVoxBC(ctx,id,m,s,now,initial);return;}
+ if(id==='voxmix'){set(m.trim.gain,db(s.input));set(m.level.gain,db(s.output));
+  // The doubler and the reverb open a mono voice in stereo: from there the channel stays stereo.
+  m.output.channelCount=2;const states=voxMixParts(s);let channels=inputChannels;
+  for(const part of VOX_MIX_PARTS){if(['voxdoubler','alterecho','exospace'].includes(part))channels=2;const state={enabled:true,...states[part]};if(part==='exospace')syncExoEffect(ctx,part,m.parts[part],state,now,initial,channels);else syncStudioEffect(ctx,part,m.parts[part],state,bpm,now,initial,channels);}
+  return;}
  if(id==='circuiteq'){m.lastState={...s};circuitEqFilters(s,ctx.sampleRate/2).forEach((f,i)=>{const band=i<4?m.bands[i]:m.shapes[i-4];set(band.frequency,f.frequency);set(band.gain,f.gain);set(band.Q,f.Q);});set(m.level.gain,db(s.output));}
   else if(id==='vectoreq'){m.bands.forEach((band,i)=>{const g=id==='circuiteq'?['low','body','presence','air'][i]:'g'+i,f=id==='circuiteq'?['lowFreq','bodyFreq','presenceFreq','airFreq'][i]:'f'+i;set(band.frequency,Math.min(ctx.sampleRate*.45,s[f]));set(band.gain,s[g]);set(band.Q,id==='circuiteq'?.5+Math.abs(s[g])/5:s['q'+i]);});set(m.level.gain,db(s.output));}
  if(['circuitbus','vectorcomp','voxlevel'].includes(id)){set(m.comp.threshold,id==='voxlevel'?s.peakThreshold:s.threshold);set(m.comp.ratio,id==='voxlevel'?6:s.ratio);set(m.comp.attack,id==='voxlevel'?(Number.isFinite(s.peakAttack)?s.peakAttack:2)/1000:s.attack/1000);set(m.comp.release,id==='voxlevel'?.08:s.release/1000);set(m.comp.knee,id==='voxlevel'?3:s.knee);if(id==='vectorcomp'||id==='circuitbus')m.comp.model.setValueAtTime(Math.round(s.character??0),now);

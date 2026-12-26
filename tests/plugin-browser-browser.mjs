@@ -10,8 +10,8 @@ try{
  const open=async(slot=0)=>{await page.locator('#mixerView [data-mixer-track]').first().locator('.insert-slot.empty [data-insert-slot]').first().click();await page.locator('.plugin-browser .picker-tree').waitFor();};
  await open();
  const tree=page.locator('.plugin-browser .picker-tree'),rows=page.locator('#pluginPickerResults [data-picker-load]'),status=page.locator('.plugin-browser .picker-status');
- const total=await rows.count();assert.equal(total,68,'all effects in one flat list');assert.match(await status.textContent(),/^68 plugins/);
- assert.equal(await tree.locator('[data-picker-node="all"] small').textContent(),'68');
+ const total=await rows.count();assert.equal(total,70,'all effects in one flat list');assert.match(await status.textContent(),/^70 plugins/);
+ assert.equal(await tree.locator('[data-picker-node="all"] small').textContent(),'70');
  // Alphabetical list with Type and Collection columns.
  const names=await rows.locator('strong').allTextContents();assert.deepEqual(names,[...names].sort((a,b)=>a.localeCompare(b,'fr')));
  assert.equal(await page.locator('[data-picker-load="voxtune"] em').textContent(),'VOX LAB');assert.equal(await page.locator('[data-picker-load="voxtune"] small').textContent(),'Voix');
@@ -39,7 +39,7 @@ try{
  await tree.locator('[data-picker-node="all"]').click();await page.screenshot({path:'artifacts/plugin-browser/desktop.png'});
  // Mobile: the tree folds into a compact folder list, the list stays usable.
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(300);assert.equal(await tree.isVisible(),false,'tree folds on phones');const pick=page.locator('#pickerTreeSelect');const box=await pick.boundingBox();assert.ok(box&&box.x>=0&&box.x+box.width<=391,'compact folder list fits '+JSON.stringify(box));
-await pick.selectOption({label:'VOX LAB (10)'});await page.waitForTimeout(100);assert.equal(await rows.count(),10,'compact folder list filters');assert.match(await pick.locator('option:checked').textContent(),/VOX LAB/);
+await pick.selectOption({label:'VOX LAB (11)'});await page.waitForTimeout(100);assert.equal(await rows.count(),11,'compact folder list filters');assert.match(await pick.locator('option:checked').textContent(),/VOX LAB/);
  await page.screenshot({path:'artifacts/plugin-browser/mobile.png'});
  assert.deepEqual(errors,[]);console.log('PASS: REAPER-style plug-in browser (tree, list, favorites, recent, keyboard, mobile)');
 }finally{await browser.close();}

@@ -47,7 +47,8 @@ try{
  assert.ok(Math.abs(timing.play.when-timing.capture.time)<1e-9,'transport and PCM must start on the same audio-clock instant');assert.ok(timing.capture.time-timing.capture.postedAt>1.5,'capture is scheduled before the countdown ends');
  await page.waitForFunction(()=>window.countInQA.engine.ctx.currentTime>=window.countInQA.starts.at(-1).time+.5);
  await page.locator('#stop').click();await quiet();await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('2 prise(s) PCM enregistrée(s) et sauvegardée(s)'));
- const recorded=await save();assert.equal(recorded.assets.length,2);const clips=recorded.project.tracks.map(t=>t.clips[0]);assert.equal(clips[0].start,4);assert.equal(clips[1].start,4);assert.equal(clips[0].length,clips[1].length);
+ const recorded=await save();assert.equal(recorded.assets.length,2);const clips=recorded.project.tracks.map(t=>t.clips[0]);// The take is moved earlier by the delay the browser announces (automatic compensation), both tracks alike.
+ const early=(4-clips[0].start)*240/recorded.project.bpm;assert.ok(early>=0&&early<=.5,'automatic compensation: '+early+' s');assert.equal(clips[1].start,clips[0].start);assert.equal(clips[0].length,clips[1].length);
  const metrics=await page.evaluate(async state=>{
   const ctx=new AudioContext(),result=[];
   try{for(const [i,a] of state.assets.entries()){

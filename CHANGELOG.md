@@ -3,6 +3,24 @@
 Notes de version et descriptions détaillées des fonctions, de la plus récente à la plus ancienne.
 Pour démarrer, tester ou déployer, voir le [README](README.md).
 
+## 0.20.0 — VOX MIX, la tranche vocale complète
+
+- **VOX MIX** : un seul insert pour mixer une voix. Coupe-bas et sifflantes, deux compresseurs en série, égalisation, saturation, doublage, écho calé au tempo et réverbération, avec 16 réglages.
+- **14 presets de voix** visibles dans la fenêtre : rap / trap, drill, afro, amapiano, R&B, pop, rumba, gospel, rock, voix intime, doubles, chœurs, ad-libs, voix parlée.
+- **Mise à niveau sur ta prise** : choisir un preset mesure la voix de la piste, l’amène au niveau prévu (−18 LUFS à l’entrée du traitement) et règle la sortie pour garder le volume d’origine.
+- Les traitements sont ceux de WarLike (VOX CLEAN, VOX LEVEL, CIRCUIT EQ, VOX WARM, VOX DOUBLER, ALTER ECHO, EXO SPACE), réunis : aucun code ni preset d’une autre marque.
+
+Mesure : sur les neuf voix enregistrées des démos, chaque preset garde le niveau moyen à 0,3 dB près, sans saturer. Pas de comparaison à l’écoute avec un plugin du commerce.
+
+Limites : délai d’environ 12 ms, compensé en lecture ; pendant une prise avec retour micro, il est mis hors circuit comme VOX LEVEL.
+
+## 0.19.0 — AUTOKEY et projets cloud en fichier
+
+- **FORGE AUTOKEY**, un nouvel insert : il lit le tempo et la tonalité de l’instrumental de la piste (ou de la prod de la session), avec moitié / double, et les applique à la session d’un clic. L’analyse se fait sur l’appareil, sur l’audio d’origine du clip ; le son n’est pas modifié. La lecture est une estimation, à vérifier à l’oreille.
+- **Voix en retard sur l’instru** : tant que la compensation d’enregistrement vaut 0, la prise est avancée de la latence annoncée par le navigateur (estimation, ajustable). Appuyer sur Enregistrer pendant la lecture ne garde plus le grand tampon d’écoute.
+- **Recaler les prises voix…** (menu Clip) : avance ou recule la prise sélectionnée, les prises d’une piste ou toutes les prises déjà enregistrées.
+- **Mes projets cloud › Télécharger en fichier** : enregistre directement un `.chayah` avec ses sons, sans ouvrir le projet ni créer de copie dans le navigateur.
+
 ## 0.18.5 — Projets cloud visibles et téléchargement fiable
 
 - **Onglet « Ouvrir »** : les projets du compte cloud connecté y sont listés sous les projets de l’appareil, avec « Télécharger et ouvrir ». Sans compte connecté, un bouton propose de l’associer.

@@ -52,6 +52,7 @@ Object.assign(AUTOMATION_CONTROLS,{
  vectorcomp:'threshold ratio attack release knee mix output'.split(' '),
  vectorlimit:'drive ceiling release'.split(' '),
  voxtune:'key scale speed amount mix humanize flex range notes reference'.split(' '),
+ voxmix:'input highpass body mud presence air double echo output'.split(' '),
  voxlevel:'peakThreshold levelThreshold ratio release mix output peakAttack character'.split(' '),
  voxclean:'highpass frequency threshold air output gate listen'.split(' '),
  exostrip:'highpass body presence air threshold ratio attack release mix output'.split(' '),

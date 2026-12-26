@@ -49,6 +49,7 @@ export function createForgeEffects(ctx,scope,types=null){
     if(types&&!types.includes(id))continue;
     const m=modules[id]={input:node('createGain'),output:node('createGain'),dry:node('createGain'),wet:node('createGain'),trim:node('createGain')};
     m.wet.connect(m.trim);m.trim.connect(m.output);m.dry.connect(m.output);
+    if(id==='forgekey')m.input.connect(m.wet);
     if(id==='forgepunch'){m.proc=worklet(ctx,scope,'forge-punch');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);}
     if(id==='forgecrush'){m.proc=worklet(ctx,scope,'forge-crush');m.dark=node('createBiquadFilter');m.dark.type='lowpass';m.dark.Q.value=.6;m.input.connect(m.proc);m.proc.connect(m.dark);m.dark.connect(m.wet);m.input.connect(m.dry);}
     if(id==='forgetremor'){m.proc=worklet(ctx,scope,'forge-tremor');m.input.connect(m.proc);m.proc.connect(m.wet);m.input.connect(m.dry);m.setOrigin=(origin,now)=>m.proc.parameters.get('origin').setValueAtTime(origin,now);if(Number.isFinite(ctx.__songOrigin))m.proc.parameters.get('origin').value=ctx.__songOrigin;}
@@ -106,7 +107,8 @@ export function createForgeEffects(ctx,scope,types=null){
 export function tuneKeyScale(s,session){const key=Math.round(s.key)>=12?Number(session?.key??9):Math.round(s.key),scale=Math.round(s.scale)>=3?({major:1,chromatic:2}[session?.scale]??0):Math.round(s.scale);return {key:((key%12)+12)%12,scale};}
 export function syncForgeEffect(id,m,s,bpm,now=0,initial=false,session=null){
   const set=(p,v)=>initial?p.setValueAtTime(v,now):p.setTargetAtTime(v,now,.02);
-  const on=s.enabled!==false,mix=on?(s.mix??1):0;
+  // AUTOKEY is a reader: unity wire whether it is on or bypassed.
+  const on=s.enabled!==false,mix=id==='forgekey'?1:on?(s.mix??1):0;
   set(m.wet.gain,mix);set(m.dry.gain,1-mix);set(m.trim.gain,db(s.output??0));
   const p=name=>m.proc?.parameters.get(name);
   if(id==='forgepunch'){set(p('attack'),s.attack);set(p('sustain'),s.sustain);}

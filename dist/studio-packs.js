@@ -1,3 +1,4 @@
+import {VOX_MIX_CONTROLS,VOX_MIX_PRESETS} from './vox-mix-model.js';
 import {VOXPRO_PACK,VOXPRO_STARTER_MODULES,VOXPRO_MODULES} from './voxlab-pro-spec.js';
 const c=(key,name,min,max,step,value,unit='dB')=>({key,name,min,max,step,default:value,unit});
 const comp=[c('threshold','Seuil',-60,0,.5,-20),c('ratio','Ratio',1,20,.1,3,':1'),c('attack','Attaque',1,100,1,20,'ms'),c('release','Release',20,1000,5,180,'ms'),c('knee','Knee',0,30,1,6),c('mix','Mix',0,1,.01,1,'%'),c('output','Sortie',-18,18,.5,0)];
@@ -6,11 +7,13 @@ export const STUDIO_PACKS={
  alter:{name:'ALTER',label:'CRÉATIF / VOIX & EFFETS',color:'#d89971',description:'Approche créative inspirée de Soundtoys : doublage modulé, écho avec ducking et filtre animé.',modules:['alterdouble','alterecho','alterfilter']},
  vector:{name:'VECTOR',label:'PRÉCISION / MIX & MASTER',color:'#87c6bb',description:'Façades analogiques vectorielles WarLike : EQ six bandes, compression parallèle et plafond de crête sur échantillons.',modules:['vectoreq','vectorcomp','vectorlimit']},
  voxlab:{name:'VOX LAB',label:'VOIX / JUSTESSE & CONTRÔLE',color:'#b89dd1',description:'Traitements vocaux originaux WarLike : correction monophonique, compression en deux étages et nettoyage de voix.',modules:['voxtune','voxlevel','voxclean']},
+ voxmix:{name:'VOX MIX',label:'VOIX / MIX COMPLET',color:'#e2bf78',description:'Une tranche vocale entière dans un seul plugin : nettoyage, compression, timbre, chaleur, doublage, écho et espace, avec un preset par style de voix.',modules:['voxmix']},
  voicefx:{name:'VOICE FX',label:'VOIX / PITCH & FORMANT COLOR',color:'#d8a3ca',description:'Processeurs natifs de transformation vocale WarLike. Pitch granulaire et couleur formantique approchée, sans imitation de timbre individuel.',modules:['voxshift','voxformant']},
  voxpro:{...VOXPRO_PACK,modules:[...VOXPRO_STARTER_MODULES,'voxmicmodel','voxwarm','voxdoubler','voxaireq','voxambience'],description:'VOX LAB PRO avec 7 processeurs existants et 5 effets DSP originaux supplémentaires. Le plan des 12 modules dédiés est documenté séparément dans voxlab-pro-spec.js ; ces modules avancés ne sont pas encore intégrés au DSP.'}
 };
 const def=(name,subtitle,pack,description,controls)=>({name,subtitle,pack,color:STUDIO_PACKS[pack].color,defaultEnabled:false,description,controls});
 export const STUDIO_EFFECTS={
+ voxmix:def('VOX MIX','COMPLETE VOCAL CHANNEL','voxmix','Tranche vocale complète : coupe-bas et sifflantes, deux compresseurs en série, égalisation, saturation, doublage, écho calé au tempo et réverbération. Choisis un preset de voix, puis « Mesurer la piste et régler » cale l’entrée et la sortie sur ta prise. Délai compensé, comme VOX LEVEL.',VOX_MIX_CONTROLS),
  voxshift:def('VOX SHIFT','GRANULAR PITCH SHIFTER','voicefx','Transposition monophonique stéréo à grains croisés. Conserve la durée ; les formants ne sont pas garantis. Pour effets rap aigus/graves et doublages.',[
   c('semitones','Transposition',-12,12,.5,4,'st'),c('mix','Mix',0,1,.01,1,'%'),{key:'tone',name:'Tone',min:1500,max:20000,step:50,default:20000,unit:'Hz'},{key:'output',name:'Output',min:-12,max:6,step:0.25,default:0,unit:'dB'}]),
  voxformant:def('VOX FORMANT COLOR','VOCAL RESONANCE COLOR','voicefx','Coloration de la résonance vocale par filtre de présence et deux résonateurs ajustables. Ne prétend pas isoler ni décaler les vrais formants du locuteur.',[
@@ -38,6 +41,7 @@ export const STUDIO_EFFECTS={
  voxclean:def('VOX CLEAN','VOCAL CLEANUP & AIR','voxlab','Coupe-bas, atténuation dynamique des sifflantes et shelf d’air. Le détecteur agit sur la bande aiguë, sans prétendre retirer tous les bruits. Expandeur de bruit entre les phrases (seuil sur le niveau moyen, détente 1:2, atténuation bornée) et écoute de ce que retire le de-esser.',[c('highpass','Coupe-bas',40,350,5,80,'Hz'),c('frequency','Sifflantes Hz',3000,10000,100,6500,'Hz'),c('threshold','Seuil sifflantes',-48,-6,1,-25),c('range','Réduction max',0,18,.5,6),c('air','Air',-6,9,.25,0),c('output','Sortie',-12,12,.5,0),c('gate','Seuil bruit',-90,-30,1,-90,'gatedb'),c('gateRange','Atténuation bruit',0,30,1,12),c('listen','Écoute sifflantes',0,1,1,0,'onoff')])
 };
 const variations={
+ voxmix:VOX_MIX_PRESETS,
  voxaireq:[['Natural air',{air:1.5,presence:1,highpass:85}],['Bright lead',{air:4,presence:2,highpass:100}],['Dark cleanup',{air:-3,presence:-2}],['Mix bus air',{air:1,presence:0,mix:.6}],['Warm vocal',{air:-1,presence:1.5}]],
  voxambience:[['Lead intimate',{slap:90,feedback:.08,room:.15,mix:.15}],['R&B room',{slap:118,feedback:.15,room:.5,mix:.35}],['Trap slap',{slap:95,feedback:.2,room:.12,mix:.32}],['Afro chorus space',{slap:127,feedback:.18,room:.35,mix:.3}],['Short chamber',{slap:77,feedback:0,room:.7,mix:.23}]],
  voxmicmodel:[['Warm close',{source:0,target:1,proximity:1,air:-1}],['Bright condenser',{source:0,target:1,air:2}],['Soft dynamic',{source:2,target:0,presence:-2}],['Neutral',{source:0,target:0,mix:0}],['Radio focus',{source:3,target:1,proximity:-2,presence:3}]],
