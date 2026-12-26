@@ -10,8 +10,8 @@ try{
  const open=async(slot=0)=>{await page.locator('#mixerView [data-mixer-track]').first().locator('.insert-slot.empty [data-insert-slot]').first().click();await page.locator('.plugin-browser .picker-tree').waitFor();};
  await open();
  const tree=page.locator('.plugin-browser .picker-tree'),rows=page.locator('#pluginPickerResults [data-picker-load]'),status=page.locator('.plugin-browser .picker-status');
- const total=await rows.count();assert.equal(total,68,'all effects in one flat list');assert.match(await status.textContent(),/^68 plugins/);
- assert.equal(await tree.locator('[data-picker-node="all"] small').textContent(),'68');
+ const total=await rows.count();assert.equal(total,69,'all effects in one flat list');assert.match(await status.textContent(),/^69 plugins/);
+ assert.equal(await tree.locator('[data-picker-node="all"] small').textContent(),'69');
  // Alphabetical list with Type and Collection columns.
  const names=await rows.locator('strong').allTextContents();assert.deepEqual(names,[...names].sort((a,b)=>a.localeCompare(b,'fr')));
  assert.equal(await page.locator('[data-picker-load="voxtune"] em').textContent(),'VOX LAB');assert.equal(await page.locator('[data-picker-load="voxtune"] small').textContent(),'Voix');
