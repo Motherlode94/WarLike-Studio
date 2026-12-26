@@ -70,3 +70,24 @@ test('Clean idle shortcut waits again after a character mode wrote the look-ahea
  for(let i=0;i<c.delayFrames+10;i++)c.process(0,0,-20,3,6,.02,.18);assert.ok(c.idle());
  for(let i=0;i<20;i++)c.process(.001,.001,-20,3,6,.02,.18,undefined,1);assert.equal(c.idle(),false,'FET wrote audio into the line');
 });
+
+test('song without loop resumes the remaining long audio clip after a stall',()=>{
+ const p=emptyProject();p.bars=32;p.bpm=120;const e=new AudioEngine(()=>p,()=>new Map());
+ e.ctx={currentTime:12.03};e.startTime=0;e.scheduledStep=0;e.playing=true;e.loop=false;
+ let stopped=0;e.voices.add({stop(){stopped++;}});let resumed;
+ e.schedulePartialAudio=position=>resumed=position;e.scheduleAutomation=()=>{};const steps=[];e.scheduleStep=(...a)=>steps.push(a);
+ e.scheduler();
+ assert.equal(stopped,1);assert.ok(Math.abs(resumed-96.24)<.00001);
+ assert.ok(steps.every(a=>a[3]>=12.034));assert.ok(e.playing);
+ assert.ok(e.startTime+resumed*e.stepDuration>=12.06-1e-8);
+});
+test('a late callback after the end of a non-looping song does not restart audio',()=>{
+ const p=emptyProject();p.bars=1;p.bpm=120;const e=new AudioEngine(()=>p,()=>new Map());
+ e.ctx={currentTime:10};e.playing=true;e.startTime=0;e.scheduledStep=0;e.loop=false;
+ e.schedulePartialAudio=()=>assert.fail('must not restart finished audio');e.scheduleStep=()=>assert.fail('must not schedule beyond the end');e.scheduler();
+ assert.equal(e.playing,false);assert.equal(e.position,0);
+});
+test('buffer mode rebuild preserves song position, pattern mode and pending play request',async()=>{
+ const e=new AudioEngine(()=>emptyProject(),()=>new Map());e.ctx={state:'running',close:async()=>{}};e.ctxLatencyHint='interactive';e.position=48;e.patternMode='pattern';e.playRequest=8;
+ assert.equal(await e.ensureLatency('playback'),true);assert.equal(e.position,48);assert.equal(e.patternMode,'pattern');assert.equal(e.playRequest,8);
+});

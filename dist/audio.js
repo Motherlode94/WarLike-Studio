@@ -1,4 +1,5 @@
 import {noteIgnored} from './ignored-errors.js';
+import {routeOutput,savedOutput,saveOutput,activeOutput,normalizeOutput} from './output-device.js';
 import {butterQ,DSP_REVISION} from './filter-q.js';import {instrumentTrackIsStereo} from './stereo-instruments.js';import {seededNoise} from './seeded-noise.js';import {calibrationStage,calibrationGain} from './analog-calibration.js';import {dryAlignment,oversamplingCompensated,measureOversamplingLatency} from './oversampling-latency.js';
 import {masterRackLatency} from './master-rack-model.js';
 import {createCompressor} from './compressor-audio.js';
@@ -85,7 +86,7 @@ export class AudioEngine {
     });
   }
   async initSessionPreviewContext(){
-    if(!this.sessionPreviewContext||this.sessionPreviewContext.state==='closed')this.sessionPreviewContext=new AudioContext({latencyHint:'interactive'});
+    if(!this.sessionPreviewContext||this.sessionPreviewContext.state==='closed'){this.sessionPreviewContext=new AudioContext({latencyHint:'interactive'});await this.restoreOutput(this.sessionPreviewContext);}
     if(this.sessionPreviewContext.state==='suspended')await this.sessionPreviewContext.resume();
     return this.sessionPreviewContext;
   }
@@ -103,7 +104,9 @@ export class AudioEngine {
     if(!this.ctx||this.ctx.state==='closed'){this.wantedLatency=want;return false;}
     // Only contexts this engine created (known mode) are switched; injected/test contexts are left alone.
     if(!this.ctxLatencyHint||this.ctxLatencyHint===want||this.playing||this.recordingTrackId||this.initPromise)return false;
-    this.resetSession();
+    // A buffer-mode change rebuilds DSP nodes, not the current song or the pending Play request.
+    const transport={position:this.position,patternMode:this.patternMode,clipPreview:this.clipPreview,takePreview:this.takePreview,playRequest:this.playRequest};
+    this.resetSession();Object.assign(this,transport);
     const old=this.ctx;this.ctx=null;this.graph=null;this.master=null;this.masterAnalyser=null;this.channels=new Map();
     await old.close().catch(()=>{});
     this.wantedLatency=want;this.onContextRebuilt?.(want);
@@ -121,12 +124,49 @@ export class AudioEngine {
       const hint=this.wantedLatency||this.latencyNeed?.()||'interactive';this.wantedLatency=null;
       this.ctx=new AudioContext({latencyHint:hint});this.ctxLatencyHint=hint;this.bindImpulses(this.ctx);
       // Playback engine output device (I/O Setup > Output), kept per browser like Pro Tools' Playback Engine.
-      const sink=this.outputDevice?.();if(sink&&typeof this.ctx.setSinkId==='function')this.ctx.setSinkId(sink).catch(()=>{});
-      try{await prepareStudioContext(this.ctx);this.graph=this.buildGraph(this.ctx);}catch(error){await this.ctx.close().catch(()=>{});this.ctx=null;this.graph=null;throw error;}
+      try{await this.restoreOutput(this.ctx);await prepareStudioContext(this.ctx);this.graph=this.buildGraph(this.ctx);}catch(error){await this.ctx.close().catch(()=>{});this.ctx=null;this.graph=null;throw error;}
       this.master=this.graph.master; this.masterAnalyser=this.graph.analyser; this.channels=this.graph.channels;
     }
-    if(this.ctx.state==='suspended') await this.ctx.resume();
+    if(this.ctx.state==='suspended'||this.ctx.state==='interrupted') await this.ctx.resume();
+    if(this.ctx.state!=='running')throw Error('Le moteur audio est suspendu. Vérifie la sortie puis relance la lecture.');
     this.sync(); return this.ctx;
+  }
+  async restoreOutput(ctx){
+    const preferred=normalizeOutput(this.outputDevice?.()??savedOutput());
+    try{if(preferred||activeOutput(ctx))await routeOutput(ctx,preferred);}
+    catch(error){
+      await routeOutput(ctx,'');
+      this.onOutputStatus?.('Sortie choisie indisponible : sortie système utilisée. '+error.message);
+    }
+    return activeOutput(ctx);
+  }
+  get activeOutputDevice(){return this.ctx&&this.ctx.state!=='closed'?activeOutput(this.ctx):savedOutput();}
+  async selectOutputDevice(id){
+    if(this.recordingTrackId)throw Error('Termine la prise avant de changer de sortie.');
+    if(this.outputSelection)throw Error('Changement de sortie déjà en cours.');
+    this.outputSelection=true;
+    try{
+      const ctx=await this.init(),previous=activeOutput(ctx);
+      try{await routeOutput(ctx,id);}
+      catch(error){
+        // Keep the last working route and preference if selection was refused.
+        if(activeOutput(ctx)!==previous)try{await routeOutput(ctx,previous);}catch(recovery){noteIgnored(recovery,'audio · restore previous output');}
+        throw error;
+      }
+      saveOutput(normalizeOutput(id));
+      if(this.sessionPreviewContext&&this.sessionPreviewContext.state!=='closed')try{await this.restoreOutput(this.sessionPreviewContext);}catch(error){noteIgnored(error,'audio · preview output');}
+      return this.activeOutputDevice;
+    }finally{this.outputSelection=false;}
+  }
+  async refreshOutputDevice(){
+    if(!this.ctx||this.ctx.state==='closed'||this.recordingTrackId||this.outputSelection||this.initPromise)return;
+    try{await this.restoreOutput(this.ctx);}catch(error){this.onOutputStatus?.('Sortie audio indisponible : '+error.message);}
+  }
+  async testOutputDevice(){
+    if(this.playing||this.recordingTrackId)throw Error('Arrête la lecture ou la prise avant le test.');
+    const ctx=await this.init(),osc=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime+.02;
+    osc.frequency.value=440;gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.035,t+.04);gain.gain.setValueAtTime(.035,t+.3);gain.gain.linearRampToValueAtTime(0,t+.38);
+    osc.connect(gain);gain.connect(ctx.destination);osc.onended=()=>{osc.disconnect();gain.disconnect();};osc.start(t);osc.stop(t+.4);
   }
   // AE.18: a track's pan stage. From DSP revision 7, or once a console color is chosen, it is the WAR Analog
   // Console strip (balance law for stereo signals, optional analog color); otherwise the StereoPannerNode.
@@ -418,13 +458,14 @@ export class AudioEngine {
       this.onAudioUnderrun?.({overdueSeconds:overdue,hardRecovery,count:this.audioUnderruns});
       // A small timer delay must not cut off notes and recorded clips still
       // sustaining. Only a genuine background-tab gap needs a full resync.
-      if(hardRecovery)this.killVoices();
+      if(hardRecovery&&!this.recordingTrackId&&!this.midiRecordingExtend)this.killVoices();
       this.scheduledStep=Math.max(0,Math.ceil(current));
-      if(hardRecovery&&this.loop&&!this.patternMode&&!this.clipPreview){
-        const local=loopPosition(this.scheduledStep,this.playbackLoopBounds());
+      if(hardRecovery&&!this.recordingTrackId&&!this.midiRecordingExtend&&!this.patternMode&&!this.clipPreview&&(this.loop||current<total)){
+        // Song mode without a loop also needs to restart an audio clip that crossed the gap.
+        const local=this.loop?loopPosition(Math.max(0,current),this.playbackLoopBounds()):Math.max(0,current);
         const resumeAt=now+.03;
         if(this.liveBpm){this.liveBpm=tempoAtStep(this.getProject(),local);sd=15/this.liveBpm;}
-        this.startTime=resumeAt-local*sd;this.scheduledStep=local;this.applyTransportOrigin(this.graph,this.startTime,this.ctx);
+        this.startTime=resumeAt-local*sd;this.scheduledStep=Math.ceil(local);this.applyTransportOrigin(this.graph,this.startTime,this.ctx);
         if(this.liveBpm)this.tempoAnchors=[{at:-Infinity,startTime:this.startTime,bpm:this.liveBpm}];
         this.schedulePartialAudio(local);
         this.scheduleAutomation(this.ctx,this.graph,local/16,p.bars,resumeAt);

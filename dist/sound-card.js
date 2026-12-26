@@ -1,5 +1,5 @@
 import {noteIgnored} from './ignored-errors.js';
-import {OUTPUT_DEVICE_KEY} from './io-setup.js';
+import {savedOutput} from './output-device.js';
 // Sound card shortcut (F4 or the CARTE SON button of the transport).
 // The browser lists every input and every output separately, with the system aliases
 // ("Default - …", "Communications - …") repeated on top. Here they are folded back into
@@ -24,16 +24,16 @@ const key=name=>name.toLowerCase().replace(/\s+/g,' ');
 // A card: {id,name,inputs:[{id,label}],outputs:[{id,label}],systemInput,systemOutput}.
 export function groupSoundCards(devices){
   const audio=(devices||[]).filter(v=>v&&(v.kind==='audioinput'||v.kind==='audiooutput'));
-  const real=audio.filter(v=>v.deviceId&&!ALIASES.has(v.deviceId)&&v.label);
-  const needsPermission=audio.some(v=>v.kind==='audioinput')&&!real.some(v=>v.kind==='audioinput');
+  const real=audio.filter(v=>v.deviceId&&!ALIASES.has(v.deviceId) );
+  const needsPermission=!real.some(v=>v.kind==='audioinput'&&v.label);
   // The "default" alias names the device the system currently uses.
   const system={audioinput:'',audiooutput:''};
   for(const v of audio)if(v.deviceId==='default'&&v.label)system[v.kind]=key(cleanDeviceLabel(v.label));
   const groups=new Map();
   for(const v of real){
-    const name=cardName(v.label),id=v.groupId||'name:'+key(name);
+    const name=cardName(v.label)||('Périphérique '+(v.kind==='audioinput'?'d’entrée':'de sortie')+' '+v.deviceId.slice(0,6)),id=v.groupId||(v.label?'name:'+key(name):v.deviceId);
     if(!groups.has(id))groups.set(id,{id,name,inputs:[],outputs:[],systemInput:false,systemOutput:false});
-    const card=groups.get(id),list=v.kind==='audioinput'?card.inputs:card.outputs,label=cleanDeviceLabel(v.label);
+    const card=groups.get(id),list=v.kind==='audioinput'?card.inputs:card.outputs,label=cleanDeviceLabel(v.label)||name;
     if(list.some(x=>x.id===v.deviceId))continue;
     list.push({id:v.deviceId,label});
     if(system[v.kind]===key(label)){if(v.kind==='audioinput')card.systemInput=true;else card.systemOutput=true;}
@@ -67,8 +67,8 @@ export function inputMissing(cards,needsPermission,inputId){
 export function installSoundCard(d){
   const $=id=>document.getElementById(id),button=$('soundCard'),media=()=>navigator.mediaDevices;
   const sinkSupported=()=>typeof AudioContext!=='undefined'&&'setSinkId' in AudioContext.prototype;
-  const storedOutput=()=>{try{return localStorage.getItem(OUTPUT_DEVICE_KEY)||'';}catch(error){noteIgnored(error,'sound-card · localStorage');return '';}};
-  const state=()=>({inputId:d.project()?.audioSetup?.deviceId||'',outputId:sinkSupported()?storedOutput():''});
+  const state=()=>({inputId:d.project()?.audioSetup?.deviceId||'',outputId:sinkSupported()?(d.engine().activeOutputDevice??savedOutput()):''});
+  d.engine().onOutputStatus=message=>d.toast(message);
   async function scan(){
     if(!media()?.enumerateDevices)return {cards:[],needsPermission:false,unsupported:true};
     try{return groupSoundCards(await media().enumerateDevices());}catch(error){noteIgnored(error,'sound-card · enumerateDevices');return {cards:[],needsPermission:false,unsupported:true};}
@@ -78,10 +78,9 @@ export function installSoundCard(d){
     d.checkpoint();project.audioSetup={channel:'1',monitor:false,latencyMs:0,keepTakes:true,...project.audioSetup,deviceId:id};d.changed();
   }
   async function setOutput(id){
-    if(!sinkSupported()||storedOutput()===id)return true;
-    try{if(id)localStorage.setItem(OUTPUT_DEVICE_KEY,id);else localStorage.removeItem(OUTPUT_DEVICE_KEY);}catch(error){noteIgnored(error,'sound-card · localStorage');}
-    const ctx=d.engine().ctx;if(!ctx?.setSinkId)return true;
-    try{await ctx.setSinkId(id);return true;}catch(error){d.toast('Sortie indisponible : '+error.message);return false;}
+    if(!sinkSupported())return false;
+    try{await d.engine().selectOutputDevice(id);return true;}
+    catch(error){d.toast('Sortie indisponible : '+error.message);return false;}
   }
   async function refreshButton(found){
     if(!button)return;
@@ -105,28 +104,32 @@ export function installSoundCard(d){
     const notes=[
       unsupported?'<p class="sc-note warn">Ce navigateur ne donne pas la liste des périphériques audio.</p>':'',
       needsPermission?'<p class="sc-note warn">Le navigateur cache le nom des cartes son tant que le micro n’est pas autorisé.</p><button type="button" class="primary-btn" data-sc-allow>Autoriser le micro et afficher les cartes son</button>':'',
+      savedOutput()!==now.outputId?'<p class="sc-note warn">La sortie préférée est indisponible : la sortie active est celle indiquée ci-dessous.</p>':'',
       missing?'<p class="sc-note warn">La carte son choisie pour cette session n’est plus branchée. Rebranche-la ou choisis-en une autre.</p>':'',
       !unsupported&&!sinkSupported()?'<p class="sc-note">Ce navigateur ne permet pas de choisir la sortie : le son part vers la sortie du système. Le choix règle l’entrée.</p>':''
     ].join('');
-    d.modal('Carte son',`<div class="sound-card"><p class="sc-note">Un clic règle l’entrée d’enregistrement et la sortie d’écoute sur la même carte. Raccourci : <kbd>F4</kbd>.</p>${notes}<div class="sc-list" role="group" aria-label="Cartes son">${rows}</div>${pickers?`<div class="sc-pickers">${pickers}</div>`:''}<div class="sc-actions"><button type="button" class="outline-btn" data-sc-refresh>Actualiser</button><button type="button" class="outline-btn" data-sc-mic>Réglages micro…</button><button type="button" class="outline-btn" data-sc-io>Configuration E/S…</button></div></div>`,'WARLIKE / AUDIO');
+    d.modal('Carte son',`<div class="sound-card"><p class="sc-note">Un clic règle l’entrée d’enregistrement et la sortie d’écoute sur la même carte. Raccourci : <kbd>F4</kbd>.</p>${notes}<p class="sc-note">Sortie MASTER 1–2 : <strong>${esc(cards.flatMap(c=>c.outputs).find(x=>x.id===now.outputId)?.label||(now.outputId?'Périphérique sélectionné':'Système'))}</strong>${d.engine().ctx?'':' (à activer)'}</p><div class="sc-list" role="group" aria-label="Cartes son">${rows}</div>${pickers?`<div class="sc-pickers">${pickers}</div>`:''}<div class="sc-actions"><button type="button" class="outline-btn" data-sc-test>Tester la sortie</button><button type="button" class="outline-btn" data-sc-refresh>Actualiser</button><button type="button" class="outline-btn" data-sc-mic>Réglages micro…</button><button type="button" class="outline-btn" data-sc-io>Configuration E/S…</button></div></div>`,'WARLIKE / AUDIO');
     const root=document.querySelector('.sound-card');
     root.querySelectorAll('[data-sc-card]').forEach(b=>b.onclick=async()=>{
-      if(b.dataset.scCard==='system'){setInput('');await setOutput('');d.toast('Carte son du système.');}
+      root.querySelectorAll('button').forEach(button=>button.disabled=true);
+      if(b.dataset.scCard==='system'){if(!sinkSupported()||await setOutput('')){setInput('');d.toast('Carte son du système.');}}
       else{
         const chosen=cards[Number(b.dataset.scCard)],pick=cardSelection(chosen,state());
+        const outputOk=pick.outputId===null||!sinkSupported()||await setOutput(pick.outputId);
+        if(!outputOk){await open();return;}
         if(pick.inputId!==null)setInput(pick.inputId);
-        const outputOk=pick.outputId===null||await setOutput(pick.outputId);
         const done=[pick.inputId!==null?'entrée':'',pick.outputId!==null&&outputOk&&sinkSupported()?'sortie':''].filter(Boolean).join(' et ');
         d.toast(chosen.name+(done?' · '+done+' réglée'+(done.includes(' et ')?'s':''):'')+(pick.inputId===null?' · l’entrée ne change pas':''));
       }
       await open();
     });
     root.querySelector('[data-sc-input]')?.addEventListener('change',e=>{setInput(e.target.value);refreshButton();});
-    root.querySelector('[data-sc-output]')?.addEventListener('change',async e=>{if(await setOutput(e.target.value))d.toast('Sortie MASTER 1–2 changée.');});
+    root.querySelector('[data-sc-output]')?.addEventListener('change',async e=>{if(await setOutput(e.target.value))d.toast('Sortie MASTER 1–2 changée.');await open();});
     root.querySelector('[data-sc-allow]')?.addEventListener('click',async()=>{
       try{const stream=await media().getUserMedia({audio:true});stream.getTracks().forEach(t=>t.stop());await open();}
       catch(error){d.toast('Micro refusé : '+error.message);}
     });
+    root.querySelector('[data-sc-test]').onclick=async()=>{try{await d.engine().testOutputDevice();d.toast('Signal de test envoyé à la sortie active.');}catch(error){d.toast('Test impossible : '+error.message);}};
     root.querySelector('[data-sc-refresh]').onclick=()=>open();
     root.querySelector('[data-sc-mic]').onclick=()=>d.openRecordingSettings();
     root.querySelector('[data-sc-io]').onclick=()=>d.openIoSetup();
@@ -140,6 +143,6 @@ export function installSoundCard(d){
     if(isOpen())$('modal').close();else if(!$('modal').open)open();
   });
   // A card plugged in or removed: keep the button and the open list true.
-  media()?.addEventListener?.('devicechange',()=>{if(isOpen())open();else refreshButton();});
+  media()?.addEventListener?.('devicechange',async()=>{await d.engine().refreshOutputDevice();if(isOpen())open();else refreshButton();});
   return {open,refresh:()=>refreshButton()};
 }

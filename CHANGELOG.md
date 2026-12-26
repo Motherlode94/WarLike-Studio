@@ -3,6 +3,13 @@
 Notes de version et descriptions détaillées des fonctions, de la plus récente à la plus ancienne.
 Pour démarrer, tester ou déployer, voir le [README](README.md).
 
+## 0.18.1 — Lecture stable et sortie audio vérifiable
+
+- Reprise des clips audio longs après un retard du planificateur, même sans boucle ; les événements périmés ne sont pas rejoués en rafale.
+- Changement du tampon audio sans perdre le curseur ni annuler la demande de lecture.
+- La carte son et la configuration E/S appliquent la sortie au moteur avant d'enregistrer la préférence ; retour signalé vers la sortie système si nécessaire.
+- F4 propose l'autorisation micro même si la liste des périphériques est vide, indique la sortie active et fournit un signal de test.
+
 ## 0.18.0 — Raccourci Carte son, import REAPER par dossier
 
 ### Carte son

@@ -45,3 +45,10 @@ test('choosing a card keeps a valid current device, takes the first otherwise, a
  assert.deepEqual(cardSelection(scarlett,{}),{inputId:'in-scar',outputId:'out-scar'});
  assert.deepEqual(cardSelection(cam,{inputId:'in-scar',outputId:'out-scar'}),{inputId:'in-cam',outputId:null});
  assert.equal(inputMissing(cards,false,'gone'),true);assert.equal(inputMissing(cards,false,'in-cam'),false);assert.equal(inputMissing(cards,false,''),false);});
+
+test('an empty enumeration still offers microphone permission',()=>{
+ assert.equal(groupSoundCards([]).needsPermission,true);
+});
+test('outputs with a stable id but no label remain selectable',()=>{
+ const r=groupSoundCards([dev('audiooutput','usb-out','')]);assert.equal(r.cards.length,1);assert.equal(r.cards[0].outputs[0].id,'usb-out');
+});

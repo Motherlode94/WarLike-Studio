@@ -26,7 +26,8 @@ try{
   // Until the microphone is allowed a browser hides identifiers and labels.
   media.enumerateDevices=async()=>qa.allowed?qa.list:qa.list.map(v=>({kind:v.kind,deviceId:'',label:'',groupId:''}));
   media.getUserMedia=async()=>{qa.asked++;qa.allowed=true;return {getTracks:()=>[]};};
-  AudioContext.prototype.setSinkId=async function(id){qa.sinks.push(id);};
+  Object.defineProperty(AudioContext.prototype,'sinkId',{configurable:true,get(){return this.__qaSink||'';}});
+  AudioContext.prototype.setSinkId=async function(id){qa.sinks.push(id);if(qa.failSink===id)throw Error('QA sortie refusée');if(id&&!qa.list.some(v=>v.deviceId===id))throw Error('QA sortie débranchée');this.__qaSink=id;};
  });
  await page.goto('http://127.0.0.1:8765/');await page.locator('html[data-app-ready=true]').waitFor({state:'attached'});
  const project=emptyProject();project.name='Carte son QA';
@@ -58,6 +59,12 @@ try{
  assert.equal(await input(),'in-scar');assert.equal(await stored(),'out-scar');
  assert.equal((await button.innerText()).trim(),'Scarlett 2i2 USB');assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth+1),'no overflow with a card name');
  assert.equal(await page.locator('.sc-pickers select').count(),0,'a card with one input and one output needs no second menu');
+ // A rejected output must not overwrite a working input or preference.
+ await page.evaluate(()=>window.soundCardQA.failSink='out-real');
+ await cards.nth(1).click();await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('QA sortie refusée'));
+ assert.equal(await stored(),'out-scar');assert.equal(await input(),'in-scar');
+ await page.evaluate(()=>window.soundCardQA.failSink=null);
+ await page.locator('[data-sc-test]').click();await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('Signal de test envoyé'));
  // A card with two inputs shows only its own inputs.
  await cards.nth(1).click();await page.locator('[data-sc-input]').waitFor();
  assert.deepEqual(await page.locator('[data-sc-input] option').allInnerTexts(),['Microphone (Realtek(R) Audio)','Entrée ligne (Realtek(R) Audio)']);
@@ -80,7 +87,7 @@ try{
  // Back to the system card from the button.
  await button.click();await cards.first().click();await page.waitForFunction(()=>document.querySelector('.sc-card')?.getAttribute('aria-pressed')==='true'&&!document.querySelector('#soundCard').classList.contains('missing'));
  assert.equal(await input(),'');assert.equal(await stored(),null);
- assert.deepEqual(await page.evaluate(()=>window.soundCardQA.sinks.filter(Boolean)),[],'no audio context yet: the output is applied when the engine starts');
+ assert.ok(await page.evaluate(()=>window.soundCardQA.sinks.includes('out-scar')&&window.soundCardQA.sinks.includes('out-real')&&window.soundCardQA.sinks.at(-1)===''),'output choices were applied to a live AudioContext');
  assert.deepEqual(errors,[]);
  console.log('Sound card shortcut verified: F4 and button, 3 cards from 10 browser entries, input + output set together.');
 }finally{await browser.close();}
