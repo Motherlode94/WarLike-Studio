@@ -61,6 +61,11 @@ export function emptyProject(){
   return {version:1,dspRevision:DSP_REVISION,name:'Nouvelle session',bpm:120,bars:16,swing:0,masterVolume:0,recording:{gainDb:0,autoLevel:true},mastering:{inserts:[]},tracks:[track]};
 }
 
+// Output buffer of each mode. 'interactive' (about 10 ms) is for recording and live monitoring only: any hiccup of
+// the computer longer than the buffer is heard as a cut, even with a single track. The browser's own 'playback'
+// mode gives barely more (about 20 ms), so listening asks for a real one; it doubles after dropouts.
+export const PLAYBACK_BUFFER=.1,PLAYBACK_BUFFER_MAX=.2;
+export const latencyHintFor=(mode,seconds=PLAYBACK_BUFFER)=>mode==='stable'?seconds:mode;
 export const SCHEDULE_AHEAD_LIVE=.14,SCHEDULE_AHEAD_PLAYBACK=.45;
 export class AudioEngine {
   get masterVolume(){return this.getProject().masterVolume??-2;}
@@ -86,7 +91,7 @@ export class AudioEngine {
     });
   }
   async initSessionPreviewContext(){
-    if(!this.sessionPreviewContext||this.sessionPreviewContext.state==='closed'){this.sessionPreviewContext=new AudioContext({latencyHint:'interactive'});await this.restoreOutput(this.sessionPreviewContext);}
+    if(!this.sessionPreviewContext||this.sessionPreviewContext.state==='closed'){this.sessionPreviewContext=new AudioContext({latencyHint:PLAYBACK_BUFFER});await this.restoreOutput(this.sessionPreviewContext);}
     if(this.sessionPreviewContext.state==='suspended')await this.sessionPreviewContext.resume();
     return this.sessionPreviewContext;
   }
@@ -98,18 +103,19 @@ export class AudioEngine {
     if(acousticDrums){
       this.recordedDrums=await loadRecordedDrumKit(ctx,{onProgress:(done,total)=>{if(done===total)this.onSampleStatus?.({type:'drums',done,total});}});
     }}
-  latencySwitchPending(want=this.latencyNeed?.()||'interactive'){return !!(this.ctx&&this.ctx.state!=='closed'&&this.ctxLatencyHint&&this.ctxLatencyHint!==want&&!this.playing&&!this.recordingTrackId&&!this.initPromise);}
+  latencySwitchPending(want=this.latencyNeed?.()||'interactive'){return !!(this.ctx&&this.ctx.state!=='closed'&&this.ctxLatencyHint&&(this.ctxLatencyHint!==want||want==='stable'&&this.widenBuffer)&&!this.playing&&!this.recordingTrackId&&!this.initPromise);}
   /** Switch the audio buffer mode ('interactive' | 'playback') while stopped. Never during a take. */
   async ensureLatency(want=this.latencyNeed?.()||'interactive'){
     if(!this.ctx||this.ctx.state==='closed'){this.wantedLatency=want;return false;}
     // Only contexts this engine created (known mode) are switched; injected/test contexts are left alone.
-    if(!this.ctxLatencyHint||this.ctxLatencyHint===want||this.playing||this.recordingTrackId||this.initPromise)return false;
+    const wider=want==='stable'&&this.widenBuffer;
+    if(!this.ctxLatencyHint||this.ctxLatencyHint===want&&!wider||this.playing||this.recordingTrackId||this.initPromise)return false;
     // A buffer-mode change rebuilds DSP nodes, not the current song or the pending Play request.
     const transport={position:this.position,patternMode:this.patternMode,clipPreview:this.clipPreview,takePreview:this.takePreview,playRequest:this.playRequest};
     this.resetSession();Object.assign(this,transport);
     const old=this.ctx;this.ctx=null;this.graph=null;this.master=null;this.masterAnalyser=null;this.channels=new Map();
     await old.close().catch(()=>{});
-    this.wantedLatency=want;this.onContextRebuilt?.(want);
+    this.widenBuffer=false;this.wantedLatency=want;this.onContextRebuilt?.(want);
     return true;
   }
   async init() {
@@ -122,7 +128,7 @@ export class AudioEngine {
       // Audio buffer like Pro Tools' H/W Buffer Size: small while recording/monitoring (latency), large for
       // playback and mixing (stability: no dropouts/crackles with many channels and plug-ins).
       const hint=this.wantedLatency||this.latencyNeed?.()||'interactive';this.wantedLatency=null;
-      this.ctx=new AudioContext({latencyHint:hint});this.ctxLatencyHint=hint;this.bindImpulses(this.ctx);
+      this.playbackBuffer??=PLAYBACK_BUFFER;this.ctx=new AudioContext({latencyHint:latencyHintFor(hint,this.playbackBuffer)});this.ctxLatencyHint=hint;this.dropoutsSeen=0;this.bindImpulses(this.ctx);
       // Playback engine output device (I/O Setup > Output), kept per browser like Pro Tools' Playback Engine.
       try{await this.restoreOutput(this.ctx);await prepareStudioContext(this.ctx);this.graph=this.buildGraph(this.ctx);}catch(error){await this.ctx.close().catch(()=>{});this.ctx=null;this.graph=null;throw error;}
       this.master=this.graph.master; this.masterAnalyser=this.graph.analyser; this.channels=this.graph.channels;
@@ -416,7 +422,7 @@ export class AudioEngine {
     if(!this.patternMode&&!this.clipPreview)this.schedulePartialAudio(this.position);this.scheduleAutomation(this.ctx,this.graph,this.position/16,this.takePreview?.range?.end??this.getProject().bars,when);
     try{this.scheduler();if(this.playing)this.timer=setInterval(()=>{try{this.scheduler();}catch(error){this.pause();this.onError?.(error);}},25);}catch(error){this.pause();throw error;}
   }
-  pause() {this.stopLiveNotes();this.stopPreview();this.stopReference();this.playRequest=(this.playRequest||0)+1;if(this.playing)this.position=this.getPosition();this.playing=false;clearInterval(this.timer);this.killVoices();if(this.ctx&&this.graph)this.clearAutomation(this.graph,this.ctx.currentTime);}
+  pause() {this.stopLiveNotes();this.stopPreview();this.stopReference();this.playRequest=(this.playRequest||0)+1;if(this.playing){this.position=this.getPosition();const cuts=this.checkDropouts();if(cuts>1)this.onDropouts?.({cuts,buffer:this.ctx.baseLatency,widened:!!this.widenBuffer});}this.playing=false;clearInterval(this.timer);this.killVoices();if(this.ctx&&this.graph)this.clearAutomation(this.graph,this.ctx.currentTime);}
   stop() {this.pause();this.position=0;}
   seek(step) {const was=this.playing;this.pause();this.position=clamp(step,0,this.getPlaybackProject().bars*16-1);if(was)this.play();}
   killVoices() {for(const src of this.voices){try{src.stop()}catch(ignoredError){noteIgnored(ignoredError,'audio · stop')}}this.voices.clear();this.audioLevels.clear();}
@@ -442,6 +448,21 @@ export class AudioEngine {
   // (mixer, meters, plugin windows) for longer than this, the notes due in that time are skipped and the sound
   // cuts. Playback gets a wide margin (0.45 s, like a DAW's playback buffer); recording, live input monitoring
   // and record-armed tracks keep the short one so what is played and heard stays tight.
+  // Cuts the browser itself counted on the output (Chrome: AudioContext.playbackStats). They cannot be repaired
+  // while playing: the next Play uses a wider buffer.
+  checkDropouts(){
+    const events=this.ctx?.playbackStats?.underrunEvents;if(!Number.isFinite(events))return 0;
+    const fresh=events-(this.dropoutsSeen||0);if(fresh<=0)return 0;this.dropoutsSeen=events;
+    if(this.ctxLatencyHint==='stable'&&this.playbackBuffer<PLAYBACK_BUFFER_MAX&&fresh>1){this.playbackBuffer=PLAYBACK_BUFFER_MAX;this.widenBuffer=true;}
+    return fresh;
+  }
+  // What is heard now: the clock runs ahead of the loudspeakers by the output latency.
+  getHeardPosition(){
+    const position=this.getPosition();if(!this.playing||this.recordingTrackId)return position;
+    const delay=this.ctx?.outputLatency||this.ctx?.baseLatency||0,back=delay/this.stepDuration;
+    if(this.loop){const b=this.playbackLoopBounds();if(position-back<b.start&&position>=b.start)return position;}
+    return Math.max(0,position-back);
+  }
   scheduleAhead(){return this.recordingTrackId||this.latencyNeed?.()==='interactive'?SCHEDULE_AHEAD_LIVE:SCHEDULE_AHEAD_PLAYBACK;}
   scheduler() {
     if(!this.playing)return;

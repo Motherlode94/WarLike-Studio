@@ -413,7 +413,10 @@ function showProjectLibrary(){
 
 const engine=new AudioEngine(()=>project,()=>assets);
 // Pro Tools-style buffer: small while a take is armed, monitored or running; large for playback and mixing.
-engine.latencyNeed=()=>recording||recordFinalizing||micPending||project?.audioSetup?.monitor||project?.tracks?.some(t=>t.recordArm)?'interactive':'playback';
+// An armed track is not a take in progress: record() asks for the small buffer itself when the take starts. Listening
+// uses the large one, unless an instrument is selected (played live, it cannot wait 100 ms).
+engine.latencyNeed=()=>recording||recordFinalizing||micPending||project?.audioSetup?.monitor?'interactive':['audio','bus'].includes(project?.tracks?.find(t=>t.id===selectedTrack)?.type??'audio')?'stable':'playback';
+engine.onDropouts=({cuts,buffer,widened})=>toast(cuts+' coupures de la sortie audio pendant l’écoute (tampon '+Math.round(buffer*1000)+' ms).'+(widened?' La prochaine lecture utilise un tampon plus grand.':''));
 engine.onContextRebuilt=()=>{try{closeAllPluginWindows();}catch(ignoredError){noteIgnored(ignoredError,'app · cleanup')}};
 const sidechainUI=installSidechainUI({getProject:()=>project,checkpoint,changed});
 const divinityUI=createDivinityUI({getProject:()=>project,getTrack:()=>currentTrack(),engine,checkpoint,changed,toast,renderMastering,renderLibrary});
@@ -1711,7 +1714,7 @@ document.addEventListener('click',e=>{
 });
 function meter(analyser){if(!analyser)return 0;analyser.getByteTimeDomainData(meterData);let sum=0;for(let i=0;i<meterData.length;i++){const x=(meterData[i]-128)/128;sum+=x*x;}return Math.sqrt(sum/meterData.length);}
 function frame(now){workflow.updateFrame();piano?.updateFrame();if(engine.sessionPreview.state.status==='playing')syncSessionPreview();
-  const position=engine.getPosition(),counted=meterPosition(project,position),bar=counted.bar,beat=counted.beat,sixteenth=counted.sixteenth;updateTempoReadout(position,counted);
+  const position=engine.getHeardPosition(),counted=meterPosition(project,position),bar=counted.bar,beat=counted.beat,sixteenth=counted.sixteenth;updateTempoReadout(position,counted);
   $('positionDisplay').innerHTML=`${String(bar).padStart(3,'0')}<span>.</span>${beat}<span>.</span>${sixteenth}`;
   const sec=hasTempoMap(project)&&!engine.patternMode&&!engine.clipPreview?secondsAtStep(project,position):position*engine.stepDuration;$('secondsDisplay').textContent=`${String(Math.floor(sec/60)).padStart(2,'0')}:${(sec%60).toFixed(2).padStart(5,'0')}`;
   const lane=$('ruler');if(lane){const offset=lane.offsetLeft+position/(project.bars*16)*lane.clientWidth,ph=$('playhead');ph.style.left=offset+'px';if(engine.playing&&view==='arrange')viewOptions?.follow(offset);
