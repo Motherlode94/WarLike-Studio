@@ -12,6 +12,16 @@ export function pickProdClip(project,exceptTrackId,durationOf,minimum=20){
  }
  return best;
 }
+// AUTOKEY reads the longest audio clip of its own track; on a track without audio, the prod of the session.
+export function autoKeySource(project,track,durationOf){
+ let best=null;const barSeconds=240/(project.bpm||120);
+ for(const clip of track.clips||[]){
+  if(!clip.audioId||clip.muted)continue;
+  const seconds=Math.min(Math.max(0,(durationOf(clip.audioId)||0)-(clip.sourceOffset||0)),clip.length*barSeconds);
+  if(seconds>=2&&(!best||seconds>best.seconds))best={track,clip,seconds};
+ }
+ return best||pickProdClip(project,track.id,durationOf);
+}
 // Key and Scale values of each pitch corrector for a detected key ({root:0..11, scale:'major'|'minor'}).
 // Both use 0 = minor, 1 = major.
 export function tunerValuesForKey(type,key){

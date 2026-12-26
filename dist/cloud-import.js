@@ -46,3 +46,14 @@ export async function restoreCloudBackups({files,cloud,owner,read=readCloudBacku
  }
  return {done,failed,total:selected.length};
 }
+
+// A cloud project written straight to a .chayah file, without creating a local copy. Same format as
+// “Télécharger le projet”, so it opens with a normal import.
+export function cloudBackupFile(remote){
+ const project=structuredClone(remote.project);delete project.__cloudAssets;delete project.__cloudUploadPending;
+ const ids=new Set(remote.media.map(a=>a.id));
+ if([...audioAssetIds(project)].some(id=>!ids.has(id)))throw Error('Fichiers audio manquants dans le cloud : fichier non créé.');
+ const assets=remote.media.map(a=>{const bytes=new Uint8Array(a.data);let text='';for(let i=0;i<bytes.length;i+=32768)text+=String.fromCharCode(...bytes.subarray(i,i+32768));return {id:a.id,name:a.name,data:btoa(text)};});
+ const name=String(project.name||'').replace(/[^\p{L}\p{N}\-_ ]/gu,'').trim()||'Warlike-session';
+ return {name:name+'.chayah',text:JSON.stringify({format:'chayah-studio',project,masterVolume:Number.isFinite(project.masterVolume)?project.masterVolume:0,assets})};
+}
