@@ -1,0 +1,20 @@
+/* Sound card shortcut: transport button and its list (dist/sound-card.js). */
+.sound-card-btn{width:auto!important;min-width:0;max-width:150px;padding:0 8px;gap:6px;display:inline-flex;align-items:center;font:700 9px/1 system-ui,sans-serif;letter-spacing:.06em;white-space:nowrap}
+.sound-card-btn b{font-weight:700;opacity:.62}
+.sound-card-btn span{overflow:hidden;text-overflow:ellipsis;font-weight:600;letter-spacing:0}
+.sound-card-btn.missing{box-shadow:inset 0 -2px #e0763f}.sound-card-btn.missing span{color:#c2501c}
+.sound-card{display:flex;flex-direction:column;gap:12px;min-width:min(460px,78vw)}
+.sc-note{margin:0;color:#a2b38f;line-height:1.6;font-size:11px}.sc-note.warn{color:#f0b48c}
+.sc-note kbd{border:1px solid #5d7049;border-radius:3px;padding:1px 5px;font:600 10px monospace;color:#e2ecd4}
+.sc-list{display:flex;flex-direction:column;gap:6px;max-height:46dvh;overflow-y:auto;scrollbar-width:thin}
+.sc-card{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:9px 12px;text-align:left;background:#2a3423;border:1px solid #45553a;border-radius:6px}
+.sc-card:hover{background:#313d29}.sc-card.on{background:#34462c;border-color:#8fc46b}
+.sc-dot{flex:none;width:12px;height:12px;border-radius:50%;border:2px solid #6c7f58}.sc-card.on .sc-dot{border-color:#a8e07f;background:#a8e07f;box-shadow:inset 0 0 0 2px #34462c}
+.sc-text{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.sc-text strong{font-size:12px;font-weight:600;color:#e6efd9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-text small{font-size:10px;color:#93a582}
+.sc-card em{flex:none;font-style:normal;font-size:9px;color:#b9c8a6;border:1px solid #55683f;border-radius:10px;padding:2px 7px}
+.sc-pickers{display:grid;gap:8px}.sc-pickers label{display:grid;gap:4px;font-size:10px;color:#a2b38f}
+.sc-pickers select{background:#2d3826;border:1px solid #4d5f3e;border-radius:4px;padding:6px 7px;font-size:11px;width:100%}
+.sc-actions{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:900px){.sound-card-btn b{display:none}.sound-card-btn{max-width:96px}}

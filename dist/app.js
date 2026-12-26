@@ -155,6 +155,7 @@ import {renderMarkerFlags,installMarkers,addMarker} from './markers.js';
 import {linkVolume,linkState,linkAutomationMode} from './mix-groups.js';
 import {decorateGroups,installGroups} from './mix-groups-ui.js';
 import {installIoSetup,labelInputSelectors,OUTPUT_DEVICE_KEY} from './io-setup.js';
+import {installSoundCard} from './sound-card.js';
 import {DRUM_GROOVES,SESSION_TEMPLATES,createContentTrack,createContentClip,createFactorySession,contentCounts,FACTORY_STYLES} from './content.js';
 import {validateProject as validateProjectData} from './project-validation.js';
 
@@ -2216,6 +2217,8 @@ installTrimVca({project:()=>project,checkpoint,changed,render:()=>renderMixer(),
 const ioSetup=installIoSetup({project:()=>project,engine:()=>engine,assets:()=>assets,modal,checkpoint,changed,toast,uid,addTrack,busy:()=>!!(recording||recordFinalizing||micPending)});
 engine.outputDevice=()=>{try{return localStorage.getItem(OUTPUT_DEVICE_KEY)||'';}catch{return '';}};
 document.addEventListener('click',e=>{if(e.target.closest?.('[data-io-open]'))ioSetup.open();});
+// Sound card shortcut: F4 or the CARTE SON button of the transport.
+const soundCard=installSoundCard({project:()=>project,engine:()=>engine,modal,checkpoint,toast,busy:()=>!!(recording||recordFinalizing||micPending),changed:()=>{changed();const bar=$('recordWorkspaceBar');if(bar)bar.dataset.deviceId=project.audioSetup?.deviceId||'';},openRecordingSettings:()=>recordingModal(),openIoSetup:()=>ioSetup.open('input')});soundCard.refresh();
 const markers=installMarkers({project:()=>project,modal,checkpoint,changed,toast,uid,seek:step=>{engine.seek(step);updateTransport();},position:()=>engine.getPosition()});
 const stripSilence=installStripSilence({project:()=>project,track:()=>currentTrack(),clip:()=>currentClip(),assets:()=>assets,stretch:clipStretch,modal,close:()=>$('modal').close(),checkpoint,changed,toast,uid});
 const demoMode=installDemoMode({toast});

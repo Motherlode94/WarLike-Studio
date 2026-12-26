@@ -3,6 +3,21 @@
 Notes de version et descriptions détaillées des fonctions, de la plus récente à la plus ancienne.
 Pour démarrer, tester ou déployer, voir le [README](README.md).
 
+## 0.18.0 — Raccourci Carte son
+
+Choisir sa carte son ne demande plus de passer par deux menus.
+
+- **Bouton CARTE SON** dans la barre de transport, à côté des réglages micro, et **touche F4** : une seule liste, une ligne par carte son. Le bouton affiche la carte en cours.
+- **Une carte, un clic** : l’entrée d’enregistrement et la sortie d’écoute MASTER 1–2 passent ensemble sur la carte choisie. Une carte sans sortie (webcam, micro USB) ne change que l’entrée.
+- **Liste rangée** : les entrées et les sorties que le navigateur liste séparément sont regroupées par carte ; les doublons « Par défaut » et « Communications » disparaissent, comme les identifiants USB dans les noms. La carte utilisée par le système est indiquée.
+- Une carte à plusieurs entrées ou sorties propose seulement les siennes dans un second menu.
+- **Carte débranchée** : le bouton l’indique.
+- Les listes de *Réglages micro* et de *Configuration E/S › Sorties* n’affichent plus le doublon « Communications ».
+
+Limites : le navigateur ne montre le nom des cartes qu’une fois le micro autorisé (un bouton le demande). Le choix de la sortie demande Chrome ou Edge ; ailleurs le son suit la sortie du système. Le format des projets ne change pas.
+
+Validation : `npm test` (regroupement testé sur une liste Windows type) ; `tests/sound-card-browser.mjs` dans Chromium avec des périphériques simulés. Pas vérifié sur une vraie carte son.
+
 ## Non publié — Durcissement après audit
 
 - **Un module, une URL** : les suffixes `?v=` sont retirés des imports, workers, worklets et feuilles de style. Douze modules étaient chargés deux fois sous deux adresses.
