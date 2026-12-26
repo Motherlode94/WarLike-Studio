@@ -3,6 +3,11 @@
 Notes de version et descriptions détaillées des fonctions, de la plus récente à la plus ancienne.
 Pour démarrer, tester ou déployer, voir le [README](README.md).
 
+## 0.18.3 — Reprise des transferts cloud interrompus
+
+- La restauration retrouve le projet privé incomplet correspondant à la sauvegarde, vérifie les octets des médias déjà transférés et ne renvoie que ceux qui manquent.
+- Les limites de débit sont signalées ; l'import s'arrête sans créer d'autres transferts incomplets lorsque le quota est atteint.
+
 ## 0.18.2 — Restauration directe de sauvegardes cloud
 
 - Import explicite des fichiers .chayah et archives ZIP dans le compte cloud connecté, sans exiger une copie IndexedDB supplémentaire.

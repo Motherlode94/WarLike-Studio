@@ -61,3 +61,16 @@ test('a restored project retains its media association across a local metadata s
  await sync.push({project:local,assets:restored.media,cloudId:restored.cloudId,revision:restored.cloudRevision,ownerId:restored.cloudOwner});
  assert.equal(uploads,0);assert.deepEqual(saved.__cloudAssets,{voice:id});
 });
+test('pending restore verifies bytes and resumes the same project without reuploading confirmed media',async()=>{
+ const p={name:'PETALE (4)',tracks:[],bpm:92};
+ const a={id:'a',name:'voice.wav',data:Uint8Array.of(1,2,3).buffer},b={id:'b',name:'voice.wav',data:Uint8Array.of(4,5,6).buffer};
+ const assetId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',otherId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+ let uploads=0,saved,created=0;
+ const api={identity:async()=>({userId:'alice',studioAccess:true}),listProjects:async()=>[{id,name:p.name}],getProject:async()=>({project:{...p,__cloudUploadPending:true},revision:1,pendingAssets:[{id:assetId,filename:a.name,size:3}]}),
+ downloadAsset:async()=>a.data,createProject:async()=>{created++;return {id,revision:1}},uploadAsset:async()=>{uploads++;return{id:otherId}},saveProject:async(_id,project,revision)=>{saved=project;return {revision:revision+1}}};
+ const sync=createStudioSync({api});await sync.connect();const resume=await sync.recoverPending({project:p,assets:[a,b],ownerId:'alice'});
+ assert.equal(resume.cloudId,id);assert.deepEqual(resume.cloudAssets,{a:assetId});
+ await sync.push({project:{...p,__cloudAssets:resume.cloudAssets},assets:[a,b],cloudId:resume.cloudId,revision:resume.revision,ownerId:'alice'});
+ assert.equal(created,0);assert.equal(uploads,1);assert.deepEqual(saved.__cloudAssets,{a:assetId,b:otherId});
+ assert.equal(await sync.recoverPending({project:{...p,bpm:100},assets:[a,b],ownerId:'alice'}),null);
+});

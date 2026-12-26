@@ -91,6 +91,45 @@ export function createStudioSync({baseUrl=typeof location==='undefined'?'https:/
   knownRevision.set(id,saved.revision);knownAssets.set(id,mapping);
   return {cloudId:id,cloudRevision:saved.revision,cloudOwner:userId,cloudAssets:mapping};
  }
+ // Compare the actual remote bytes, never just filenames or a claimed asset ID.
+ const equalBytes=(a,b)=>{if(a.byteLength!==b.byteLength)return false;const x=new Uint8Array(a),y=new Uint8Array(b);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return false;return true;};
+ const canonical=value=>JSON.stringify(value,(_key,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+ const plainProject=project=>{const {__cloudAssets,__cloudUploadPending,...rest}=project;return rest;};
+ async function recoverPending({project,assets,ownerId}){
+  if(!identity||identity.userId!==ownerId)throw changed();
+  const session=generation,userId=identity.userId;
+  const check=()=>{if(session!==generation||identity?.userId!==userId)throw changed();};
+  const rows=await checked(()=>client.listProjects({signal:controller.signal,expectedAccount:userId}),session);check();
+  const candidates=[];
+  for(const row of rows.filter(r=>r.name===project.name)){
+   const value=await checked(()=>client.getProject(row.id,{signal:controller.signal,expectedAccount:userId}),session);check();
+   if(value.project?.__cloudUploadPending===true&&canonical(plainProject(value.project))===canonical(plainProject(project)))candidates.push({id:row.id,value});
+  }
+  if(candidates.length>1)throw Error('Plusieurs transferts incomplets identiques : aucune version n’a été modifiée.');
+  if(!candidates.length)return null;
+  const {id,value}=candidates[0],available=Array.isArray(value.pendingAssets)?value.pendingAssets:[],used=new Set(),mapping={};
+  if(!Array.isArray(value.pendingAssets))throw Error('Le serveur ne fournit pas encore les médias du transfert incomplet.');
+  async function match(name,data){
+   for(const a of available){
+    if(used.has(a.id)||a.filename!==name.slice(0,180)||a.size!==data.byteLength)continue;
+    const remote=await checked(()=>client.downloadAsset(id,a.id,{signal:controller.signal,expectedAccount:userId}),session);check();
+    if(equalBytes(remote,data)){used.add(a.id);return a.id;}
+   }
+   return null;
+  }
+  for(const asset of assets){
+   if(asset.data.byteLength>CLOUD_AUDIO_LIMIT){
+    const plan=planWavParts(asset.data),parts=[];let index=0;
+    for(const chunk of plan.parts()){const found=await match((asset.name||'Prise')+'.part-'+(index+1)+'.wav',chunk);if(found)parts[index]=found;index++;}
+    if(parts.length===plan.count&&parts.filter(Boolean).length===plan.count)mapping[asset.id]={kind:WAV_PARTS_KIND,size:plan.size,dataSize:plan.dataSize,parts,name:asset.name||'Prise.wav'};
+    else if(parts.some(Boolean))pendingParts.set(id+':'+asset.id,{size:plan.size,parts});
+   }else{
+    const found=await match(asset.name||('audio-'+asset.id+'.wav'),asset.data);if(found)mapping[asset.id]=found;
+   }
+  }
+  knownAssets.set(id,mapping);knownRevision.set(id,value.revision);
+  return {cloudId:id,revision:value.revision,ownerId:userId,cloudAssets:mapping};
+ }
  async function fetchProject(id){
   if(!identity)throw Error('Connexion requise.');
   const session=generation,userId=identity.userId;
@@ -115,7 +154,7 @@ export function createStudioSync({baseUrl=typeof location==='undefined'?'https:/
  return {connect,verifyIdentity,invalidate,identity:()=>identity,list:async()=>{if(!identity)throw changed();const session=generation,userId=identity.userId;const rows=await checked(()=>client.listProjects({signal:controller.signal,expectedAccount:userId}),session);if(session!==generation)throw changed();return rows},push:args=>{
   const session=generation;
   return enqueue(()=>{if(session!==generation)throw Error('Compte cloud modifié. Copie locale conservée.');return push(args);});
- },fetchProject,logout:async()=>{
+ },fetchProject,recoverPending,logout:async()=>{
   invalidate();const response=await fetch('/api/studio/session',{method:'DELETE',credentials:'same-origin'});if(!response.ok)throw Error('Déconnexion locale effectuée ; révocation serveur non confirmée.');const result=await response.json();if(result.revoked!==true)throw Error('Déconnexion locale effectuée ; révocation serveur non confirmée.');
  }};
 }

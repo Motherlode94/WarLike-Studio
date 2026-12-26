@@ -37,10 +37,12 @@ export async function restoreCloudBackups({files,cloud,owner,read=readCloudBacku
    onProgress({index:i+1,total:selected.length,name:file.name});
    const data=await read(file);
    // Each imported backup is a NEW private cloud copy; no earlier revision is overwritten.
-   const result=await cloud.push({...data,ownerId:owner,onCreated:created=>{pendingId=created.cloudId;},onProgress:part=>onProgress({index:i+1,total:selected.length,name:file.name,part})});
+   const resume=cloud.recoverPending?await cloud.recoverPending({...data,ownerId:owner}):null;
+   if(resume){pendingId=resume.cloudId;data.project.__cloudAssets=resume.cloudAssets;}
+   const result=await cloud.push({...data,...(resume?{cloudId:resume.cloudId,revision:resume.revision}:{}),ownerId:owner,onCreated:created=>{pendingId=created.cloudId;},onProgress:part=>onProgress({index:i+1,total:selected.length,name:file.name,part})});
    if(result.cloudOwner!==owner||!result.cloudId)throw Error('Enregistrement cloud non confirmé.');
    done.push({name:data.project.name,id:result.cloudId});
-  }catch(error){failed.push({file:file.name,error:error.message,pendingId});if(!cloud.identity()||cloud.identity().userId!==owner)break;}
+  }catch(error){failed.push({file:file.name,error:error.message,pendingId});if(error.status===429||!cloud.identity()||cloud.identity().userId!==owner)break;}
  }
  return {done,failed,total:selected.length};
 }

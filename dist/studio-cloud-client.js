@@ -12,7 +12,8 @@ export class StudioCloudError extends Error {
     this.code = code;
   }
 }
-const fail = (status, code) => {
+const fail = (status, code, retryAfter) => {
+  if(status===429){const seconds=Number(retryAfter),hint=Number.isFinite(seconds)&&seconds>0?' Réessaie dans '+Math.ceil(seconds/60)+' min.':'';return new StudioCloudError('Limite d’envoi atteinte.'+hint+' Réimporte la même sauvegarde pour reprendre le transfert.',429,code);}
   if(code==='ACCOUNT_CHANGED')return new StudioCloudError('Le compte WarLike a changé. Reconnecte Studio avant tout envoi.',401,code);
   if(code==='IDENTITY_REQUIRED')return new StudioCloudError('Reconnecte Studio pour vérifier ton compte.',428,code);
   if (status === 401) return new StudioCloudError('Connexion WarLike requise.', status, code);
@@ -54,7 +55,7 @@ export class StudioCloudClient {
       let code;
       try { const errorBody = await response.json(); if (errorBody && typeof errorBody === 'object' && !Array.isArray(errorBody) && typeof errorBody.code === 'string') code = errorBody.code; } catch(ignoredError){noteIgnored(ignoredError,'studio-cloud-client · response-json')}
       if([401,403,428].includes(response.status)&&account===this.#account)this.clearIdentity();
-      throw fail(response.status, code);
+      throw fail(response.status, code,response.headers?.get?.('Retry-After'));
     }
     if (response.status === 204) return null;
     let value;
@@ -107,7 +108,7 @@ export class StudioCloudClient {
       if(signal?.aborted)throw cause;
       throw new StudioCloudError('Envoi audio interrompu : copie locale conservée.',0,'NETWORK');
     }
-    if(!response.ok){let code;try{code=(await response.json())?.code}catch(ignoredError){noteIgnored(ignoredError,'studio-cloud-client · response-json')}if([401,403,428].includes(response.status)&&account===this.#account)this.clearIdentity();throw fail(response.status,code);}
+    if(!response.ok){let code;try{code=(await response.json())?.code}catch(ignoredError){noteIgnored(ignoredError,'studio-cloud-client · response-json')}if([401,403,428].includes(response.status)&&account===this.#account)this.clearIdentity();throw fail(response.status,code,response.headers?.get?.('Retry-After'));}
     let asset;
     try { asset=await response.json(); }
     catch { throw new StudioCloudError('Réponse d’envoi audio invalide.',502,'INVALID_RESPONSE'); }
@@ -125,7 +126,7 @@ export class StudioCloudClient {
       if(signal?.aborted)throw cause;
       throw new StudioCloudError('Téléchargement audio interrompu.',0,'NETWORK');
     }
-    if(!response.ok){let code;try{code=(await response.json())?.code}catch(ignoredError){noteIgnored(ignoredError,'studio-cloud-client · response-json')}if([401,403,428].includes(response.status)&&account===this.#account)this.clearIdentity();throw fail(response.status,code);}
+    if(!response.ok){let code;try{code=(await response.json())?.code}catch(ignoredError){noteIgnored(ignoredError,'studio-cloud-client · response-json')}if([401,403,428].includes(response.status)&&account===this.#account)this.clearIdentity();throw fail(response.status,code,response.headers?.get?.('Retry-After'));}
     return response.arrayBuffer();
   }
 
