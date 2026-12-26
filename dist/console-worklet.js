@@ -12,9 +12,7 @@ class ConsoleProcessor extends AudioWorkletProcessor {
  process(inputs,outputs,parameters){
   if(!this.alive)return false;
   const input=inputs[0]||[],out=outputs[0];
-  // Nothing connected is playing on this track: let the browser stop calling it until sound comes back. An empty
-  // track otherwise costs as much as a full one.
-  if(!input.length){for(const ch of out)ch.fill(0);return false;}
+  if(!input.length){for(const ch of out)ch.fill(0);return true;}
   this.strip.process(input[0],input.length>1?input[1]:null,out[0],out[1],parameters.pan,Math.round(parameters.law[0]),parameters.model[0],parameters.drive[0]);
   return true;
  }
