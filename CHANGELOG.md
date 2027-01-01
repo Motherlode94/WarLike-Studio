@@ -3,6 +3,10 @@
 Notes de version et descriptions détaillées des fonctions, de la plus récente à la plus ancienne.
 Pour démarrer, tester ou déployer, voir le [README](README.md).
 
+## 0.21.1 — Démarrage plus léger
+
+- **53 feuilles de style bloquantes deviennent 4.** La page principale chargeait 53 feuilles CSS (531 887 octets, revalidées à chaque visite) avant le premier affichage. Elles sont regroupées en deux paquets générés, `styles-core.css` et `styles-faces.css`, autour des deux feuilles du design-system, dans le même ordre de cascade : aucun style ne change, seules les requêtes diminuent. Les feuilles sources restent dans `dist/` ; `node scripts/css-bundles.mjs` régénère les paquets et `npm run build` vérifie qu'ils sont à jour.
+
 ## 0.21.0 — Export MP3
 
 - **Exporter › Format** : MP3 à 128, 192, 256 ou 320 kbit/s, en plus du WAV, pour le mix, une piste ou les stems (ZIP). L’encodage se fait sur l’appareil avec LAME (lamejs, LGPL-3.0). En MP3, pas de 96 kHz ni de certificat AE.20.
