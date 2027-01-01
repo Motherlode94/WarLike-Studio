@@ -1,6 +1,6 @@
 # WarLike Studio
 
-Station de création musicale qui tourne entièrement dans le navigateur : instruments, effets, enregistrement, mixage, mastering et export WAV ou MP3, avec les processeurs de la CHAYAH Suite. Version **0.21.0**.
+Station de création musicale qui tourne entièrement dans le navigateur : instruments, effets, enregistrement, mixage, mastering et export WAV ou MP3, avec les processeurs de la CHAYAH Suite. Version **0.21.1**.
 
 Tout l’audio est traité sur l’appareil. Les projets sont enregistrés dans le navigateur (IndexedDB) et peuvent être téléchargés en fichier portable `.chayah` ; la sauvegarde Studio Cloud est facultative.
 
@@ -50,6 +50,7 @@ Chaque scénario doit être lancé par un workflow de `.github/workflows/` ; un 
 
 ## Règles du code
 
+- **Feuilles de style regroupées.** La page principale charge quatre feuilles : `dist/styles-core.css` et `dist/styles-faces.css` (paquets générés par `scripts/css-bundles.mjs` à partir des feuilles sources, qui restent dans `dist/`) autour des deux feuilles `design-system/`. Après avoir modifié une feuille source, relancer `node scripts/css-bundles.mjs` ; `npm run build` échoue si un paquet n'est plus à jour.
 - **Un module, une URL.** Les fichiers locaux sont référencés sans suffixe `?v=` : un navigateur traite `./plugins.js` et `./plugins.js?v=1` comme deux modules distincts. La fraîcheur est assurée par `Cache-Control: no-cache` dans `dist/_headers`.
 - **Content-Security-Policy.** `dist/_headers` n’autorise que nos scripts. Un script en ligne dans une page HTML doit être épinglé par son empreinte dans `script-src` (le test indique l’empreinte attendue) ou déplacé dans un fichier. Pas de gestionnaire en ligne (`onclick=…`), pas d’`eval`.
 - **Pas de `catch` vide.** Pour ignorer une erreur, appeler `noteIgnored(error, 'module · contexte')` de `dist/ignored-errors.js`.
