@@ -67,10 +67,32 @@ export function emptyProject(){
 export const PLAYBACK_BUFFER=.1,PLAYBACK_BUFFER_MAX=.2;
 export const latencyHintFor=(mode,seconds=PLAYBACK_BUFFER)=>mode==='stable'?seconds:mode;
 export const SCHEDULE_AHEAD_LIVE=.14,SCHEDULE_AHEAD_PLAYBACK=.45;
+const CLIP_EDGE_SECONDS=.004;
+
+// Cut only the live clip envelope. Keep the track, clip gain automation and export untouched.
+// Rebuild the interrupted linear segment because cancelScheduledValues removes its endpoint.
+function releaseClip(src,voice,end) {
+  const {ctx,start,gain,points}=voice;
+  if(end>=voice.end)return;
+  const at=Math.max(ctx.currentTime,start,end-CLIP_EDGE_SECONDS);
+  if(at>=end){src.stop();voice.end=at;return;}
+  while(points.length>1&&points.at(-2).time>=at)points.pop();
+  const next=points.pop(),prev=points.at(-1);
+  const value=prev?prev.value+(next.value-prev.value)*(at-prev.time)/(next.time-prev.time):next.value;
+  gain.cancelScheduledValues(at);
+  if(prev)gain.linearRampToValueAtTime(value,at);
+  else gain.setValueAtTime(value,at);
+  gain.linearRampToValueAtTime(0,end);
+  points.push({time:at,value},{time:end,value:0});
+  voice.end=end;
+  src.stop(end);
+}
+
 export class AudioEngine {
   get masterVolume(){return this.getProject().masterVolume??-2;}
   set masterVolume(value){this.getProject().masterVolume=value;}
   constructor(getProject,getAssets) {
+    this.clipEnvelopes=new WeakMap();
     this.getProject=getProject; this.getAssets=getAssets; this.ctx=null; this.playing=false;
     this.position=0; this.loop=true; this.metronome=false; if(!Number.isFinite(this.getProject().masterVolume))this.masterVolume=-2; this.channels=new Map(); this.voices=new Set();this.audioLevels=new Map(); this.scheduledStep=0;
     this.sessionPreview=new SessionPreview({
@@ -128,7 +150,7 @@ export class AudioEngine {
       // Audio buffer like Pro Tools' H/W Buffer Size: small while recording/monitoring (latency), large for
       // playback and mixing (stability: no dropouts/crackles with many channels and plug-ins).
       const hint=this.wantedLatency||this.latencyNeed?.()||'interactive';this.wantedLatency=null;
-      this.playbackBuffer??=PLAYBACK_BUFFER;this.ctx=new AudioContext({latencyHint:latencyHintFor(hint,this.playbackBuffer)});this.ctxLatencyHint=hint;this.dropoutsSeen=0;this.bindImpulses(this.ctx);
+      this.playbackBuffer??=PLAYBACK_BUFFER;this.ctx=new AudioContext({latencyHint:latencyHintFor(hint,this.playbackBuffer)});this.ctxLatencyHint=hint;this.dropoutsSeen=0;this.stableCuts=0;this.bindImpulses(this.ctx);
       // Playback engine output device (I/O Setup > Output), kept per browser like Pro Tools' Playback Engine.
       try{await this.restoreOutput(this.ctx);await prepareStudioContext(this.ctx);this.graph=this.buildGraph(this.ctx);}catch(error){await this.ctx.close().catch(()=>{});this.ctx=null;this.graph=null;throw error;}
       this.master=this.graph.master; this.masterAnalyser=this.graph.analyser; this.channels=this.graph.channels;
@@ -422,10 +444,20 @@ export class AudioEngine {
     if(!this.patternMode&&!this.clipPreview)this.schedulePartialAudio(this.position);this.scheduleAutomation(this.ctx,this.graph,this.position/16,this.takePreview?.range?.end??this.getProject().bars,when);
     try{this.scheduler();if(this.playing)this.timer=setInterval(()=>{try{this.scheduler();}catch(error){this.pause();this.onError?.(error);}},25);}catch(error){this.pause();throw error;}
   }
-  pause() {this.stopLiveNotes();this.stopPreview();this.stopReference();this.playRequest=(this.playRequest||0)+1;if(this.playing){this.position=this.getPosition();const cuts=this.checkDropouts();if(cuts>1)this.onDropouts?.({cuts,buffer:this.ctx.baseLatency,widened:!!this.widenBuffer});}this.playing=false;clearInterval(this.timer);this.killVoices();if(this.ctx&&this.graph)this.clearAutomation(this.graph,this.ctx.currentTime);}
+  pause() {this.stopLiveNotes();this.stopPreview();this.stopReference();this.playRequest=(this.playRequest||0)+1;if(this.playing){this.position=this.getPosition();const cuts=this.checkDropouts();if(cuts>1||(cuts===1&&this.widenBuffer))this.onDropouts?.({cuts,buffer:this.ctx.baseLatency,widened:!!this.widenBuffer});}this.playing=false;clearInterval(this.timer);this.killVoices();if(this.ctx&&this.graph)this.clearAutomation(this.graph,this.ctx.currentTime);}
   stop() {this.pause();this.position=0;}
   seek(step) {const was=this.playing;this.pause();this.position=clamp(step,0,this.getPlaybackProject().bars*16-1);if(was)this.play();}
-  killVoices() {for(const src of this.voices){try{src.stop()}catch(ignoredError){noteIgnored(ignoredError,'audio · stop')}}this.voices.clear();this.audioLevels.clear();}
+  killVoices() {
+    for(const src of this.voices){
+      const voice=this.clipEnvelopes.get(src);
+      if(voice&&voice.start<voice.ctx.currentTime&&voice.end>voice.ctx.currentTime){
+        try{releaseClip(src,voice,voice.ctx.currentTime+CLIP_EDGE_SECONDS);continue;}
+        catch(error){noteIgnored(error,'audio · release clip');}
+      }
+      try{src.stop();}catch(error){noteIgnored(error,'audio · stop');}
+    }
+    this.voices.clear();this.audioLevels.clear();
+  }
   setClipGain(id,gainDb){for(const node of this.audioLevels.get(id)||[])node.gain.setTargetAtTime(dbGain(clampClipGain(gainDb)),this.ctx.currentTime,.01);}
   remember(src) {this.voices.add(src);src.addEventListener('ended',()=>{this.voices.delete(src);this.previewVoices?.delete(src);});}
   playReference(buffer,{offset=0,gainDb=0}={}){this.pause();if(!this.ctx||offset>=buffer.duration)return;this.graph.monitor.gain.setValueAtTime(0,this.ctx.currentTime);const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();source.buffer=buffer;gain.gain.value=dbGain(gainDb);source.connect(gain);gain.connect(this.ctx.destination);this.referenceSource=source;this.referenceGain=gain;source.onended=()=>this.stopReference();source.start(0,Math.max(0,offset));}
@@ -452,8 +484,13 @@ export class AudioEngine {
   // while playing: the next Play uses a wider buffer.
   checkDropouts(){
     const events=this.ctx?.playbackStats?.underrunEvents;if(!Number.isFinite(events))return 0;
-    const fresh=events-(this.dropoutsSeen||0);if(fresh<=0)return 0;this.dropoutsSeen=events;
-    if(this.ctxLatencyHint==='stable'&&this.playbackBuffer<PLAYBACK_BUFFER_MAX&&fresh>1){this.playbackBuffer=PLAYBACK_BUFFER_MAX;this.widenBuffer=true;}
+    const previous=this.dropoutsSeen||0;
+    this.dropoutsSeen=events;
+    const fresh=events<previous?events:events-previous;
+    if(fresh<=0)return 0;
+    // Two separate plays with one underrun each also indicate unstable playback.
+    if(this.ctxLatencyHint==='stable')this.stableCuts=(this.stableCuts||0)+fresh;
+    if(this.ctxLatencyHint==='stable'&&this.playbackBuffer<PLAYBACK_BUFFER_MAX&&this.stableCuts>1){this.playbackBuffer=PLAYBACK_BUFFER_MAX;this.widenBuffer=true;}
     return fresh;
   }
   // What is heard now: the clock runs ahead of the loudspeakers by the output latency.
@@ -503,7 +540,15 @@ export class AudioEngine {
       const time=this.startTime+this.scheduledStep*sd;
       // Skipped steps are never rescheduled in the past.
       if(time<earliest){this.scheduledStep++;continue;}
-      if(this.loop&&local===bounds.start&&this.scheduledStep>=bounds.end){const origin=this.startTime;this.startTime=time-local*sd;this.schedulePartialAudio(local);this.startTime=origin;this.scheduleAutomation(this.ctx,this.graph,local/16,bounds.end/16,time);}
+      if(this.loop&&local===bounds.start&&this.scheduledStep>=bounds.end){
+        // A clip spanning the loop must not keep playing under its next pass.
+        for(const src of this.voices){
+          const voice=this.clipEnvelopes.get(src);
+          if(voice&&voice.start<time)releaseClip(src,voice,time);
+        }
+        const origin=this.startTime;this.startTime=time-local*sd;this.schedulePartialAudio(local);this.startTime=origin;
+        this.scheduleAutomation(this.ctx,this.graph,local/16,bounds.end/16,time);
+      }
       this.scheduleStep(this.ctx,this.channels,local,time,true,earliest);
       const tick=this.metronome&&!this.patternMode&&!this.clipPreview?clickAt(this.getProject(),local):this.metronome&&local%4===0?{accent:local%16===0}:null;if(tick)this.click(time,tick.accent);
       this.scheduledStep++;
@@ -594,10 +639,24 @@ export class AudioEngine {
     // Elastic Varispeed / preview: playbackRate scales buffer time; `duration` stays in output seconds.
     const rate=Number.isFinite(envelope.rate)&&envelope.rate>0?envelope.rate:1;
     const src=ctx.createBufferSource(),g=ctx.createGain(),level=ctx.createGain();src.buffer=buffer;if(rate!==1)src.playbackRate.value=rate;src.connect(g);g.connect(level);level.connect(out);
+    const requested=duration;
     level.gain.value=dbGain(clampClipGain(gainDb));duration=Math.min(duration,(buffer.duration-offset)/rate);
     const elapsed=envelope.elapsed||0,total=envelope.total??duration,points=new Set([0,duration,Math.max(0,(envelope.fadeIn??.005)-elapsed),Math.max(0,total-(envelope.fadeOut??.005)-elapsed)]);
     if(envelope.fadeCurve==='equalPower'||envelope.fadeInTension||envelope.fadeOutTension)for(let i=1;i<64;i++){const a=(envelope.fadeIn??.005)*i/64-elapsed,b=total-(envelope.fadeOut??.005)*i/64-elapsed;if(a>0&&a<duration)points.add(a);if(b>0&&b<duration)points.add(b);}
-    const times=[...points].filter(x=>x>=0&&x<=duration).sort((a,b)=>a-b);times.forEach((delta,i)=>g.gain[i?'linearRampToValueAtTime':'setValueAtTime'](fadeValue(envelope,elapsed+delta,total),t+delta));
+    // A seek enters mid-waveform; a short asset can end before its authored fade-out.
+    const edge=Math.min(CLIP_EDGE_SECONDS,duration/2);
+    const resume=live&&elapsed>0,short=live&&(elapsed+duration<total-1e-7||duration<requested-1e-7);
+    if(resume)points.add(edge);
+    if(short)points.add(duration-edge);
+    const times=[...points].filter(x=>x>=0&&x<=duration).sort((a,b)=>a-b);
+    const events=[];
+    times.forEach((delta,i)=>{
+      const scale=Math.min(1,resume?delta/edge:1,short?(duration-delta)/edge:1);
+      const value=fadeValue(envelope,elapsed+delta,total)*scale,time=t+delta;
+      g.gain[i?'linearRampToValueAtTime':'setValueAtTime'](value,time);
+      if(live)events.push({time,value});
+    });
+    if(live)this.clipEnvelopes.set(src,{ctx,start:t,end:t+duration,gain:g.gain,points:events});
     if(live&&clipId){if(!this.audioLevels.has(clipId))this.audioLevels.set(clipId,new Set());this.audioLevels.get(clipId).add(level);src.addEventListener('ended',()=>{const nodes=this.audioLevels.get(clipId);nodes?.delete(level);if(nodes?.size===0)this.audioLevels.delete(clipId);});}
     src.start(t,offset,duration*rate);if(live)this.remember(src);
   }

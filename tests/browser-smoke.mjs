@@ -8,6 +8,41 @@ try {
  const page=await browser.newPage({viewport:{width:1440,height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:8765/',{waitUntil:'load'});
+ // Render a constant test signal. A hard cut produces a half-scale jump in one sample.
+ const edges=await page.evaluate(async()=>{
+   const {AudioEngine,emptyProject}=await import('./audio.js'),results=[];
+   for(const hz of [44100,48000])for(const mode of ['resume','short','pause','loop']){
+     const ctx=new OfflineAudioContext(1,Math.round(hz*.32),hz);
+     const buffer=ctx.createBuffer(1,Math.round(hz*(mode==='short'?.04:.6)),hz);
+     buffer.getChannelData(0).fill(.5);
+     const p=emptyProject(),track=p.tracks[0],engine=new AudioEngine(()=>p,()=>new Map([['asset',{buffer}]]));
+     engine.ctx=ctx;engine.loop=mode==='loop';
+     if(engine.loop){
+       p.loopRange={start:1/16,end:2/16};
+       track.clips=[{id:'a',start:0,length:.25,audioId:'asset'}];
+       engine.channels.set(track.id,{input:ctx.destination});engine.scheduleAutomation=()=>{};
+       engine.playing=true;engine.startTime=.01-.125;engine.scheduledStep=1;
+       engine.schedulePartialAudio(1);engine.scheduler();
+     }else{
+       const elapsed=mode==='resume'?.1:0;
+       engine.audioVoice(ctx,ctx.destination,buffer,.01,elapsed,.18-elapsed,true,0,'a',{elapsed,total:.18});
+     }
+     const pause=mode==='pause'?ctx.suspend(.034):null,render=ctx.startRendering();
+     if(pause){await pause;engine.pause();await ctx.resume();}
+     const data=(await render).getChannelData(0);
+     let jump=0,peak=0,tail=0;
+     for(let i=1;i<data.length;i++){
+       jump=Math.max(jump,Math.abs(data[i]-data[i-1]));peak=Math.max(peak,Math.abs(data[i]));
+       if(i>.1*hz)tail=Math.max(tail,Math.abs(data[i]));
+     }
+     results.push({hz,mode,jump,peak,tail});
+   }
+   return results;
+ });
+ for(const r of edges){
+   assert.ok(r.jump<.01&&r.peak>.49&&r.peak<.51,JSON.stringify(r));
+   assert.ok(r.mode==='loop'?r.tail>.49:r.tail===0,JSON.stringify(r));
+ }
  for(const id of ['play','stop','record','bpm','projectName','projectMenuBtn','sessionTrackList','exportWav']) {
   assert.ok(await page.locator('#'+id).count(),id+' must exist');
  }
